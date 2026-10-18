@@ -1,10 +1,17 @@
 package btcrenaud.gui.editor.states
 
+import btcrenaud.gui.api.CompositeLayout
+import btcrenaud.gui.api.FrameLayout
 import btcrenaud.gui.api.GuiSlot
+import btcrenaud.gui.api.GuiText
 import btcrenaud.gui.api.MenuLayout
+import btcrenaud.gui.api.PaginatedLayout
+import btcrenaud.gui.api.ScrollableLayout
 import btcrenaud.gui.api.Viewport
 import btcrenaud.gui.services.MenuSessionService
-import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.text.Component
+import org.bukkit.Material
+import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 
@@ -14,10 +21,12 @@ import org.bukkit.inventory.meta.ItemMeta
  * At render time, resolves the active state for the player and applies
  * layer overrides (visibility, texture, text, color, etc.) before
  * returning the slot list.
+ *
+ * [menuId] and [entryId] are kept for source compatibility; the rules no longer read them.
  */
 class StateAwareLayout(
-    private val menuId: String,
-    private val entryId: String,
+    @Suppress("unused") private val menuId: String,
+    @Suppress("unused") private val entryId: String,
     private val states: Map<String, MenuStateDefinition>,
     private val baseLayout: MenuLayout
 ) : MenuLayout {
@@ -33,55 +42,70 @@ class StateAwareLayout(
     override fun getSlots(session: MenuSessionService.ActiveSession, viewport: Viewport): List<GuiSlot> {
         // `gui:state <id>` forces a state for the session, bypassing conditions.
         val activeState = session.forcedStateId?.let { states[it] }
-            ?: evaluator.resolveActiveState(states, session.player, entryId)
-        val activeSubStates = activeState?.let {
-            evaluator.resolveActiveSubStates(it, session.player, entryId)
-        } ?: emptyList()
+            ?: evaluator.resolveActiveState(states, session.player)
+        val activeSubStates = activeState?.let { evaluator.resolveActiveSubStates(it, session.player) }.orEmpty()
 
-        // Start with base slots
+        // Collect all overrides: every ancestor first, then state, then sub-states.
+        // The old implementation only copied the immediate parent, so a three-level
+        // state tree silently lost the root's visual contract.
+        val stateChain = activeState?.let { stateChain(states, it) }.orEmpty()
+        val layoutOverrides = mergedLayoutOverrides(stateChain)
+        // BEFORE the base render: a paginated grid reads its page during that render.
+        applyPageOnEntry(session, activeState?.id, layoutOverrides.activePage)
+
         val baseSlots = baseLayout.getSlots(session, viewport)
-
         if (activeState == null) return baseSlots
 
-        // Collect all overrides: parent first, then state, then sub-states
-        val allOverrides = mutableMapOf<String, LayerOverride>()
+        val allOverrides = mergedLayerOverrides(stateChain, activeSubStates)
 
-        // Apply parent state overrides (inheritance)
-        activeState.parentId?.let { parentId ->
-            states[parentId]?.layerOverrides?.let { allOverrides.putAll(it) }
+        if (allOverrides.isEmpty() && layoutOverrides.visibleSlots == null && layoutOverrides.hiddenSlots == null) {
+            return baseSlots
         }
 
-        // Apply current state overrides
-        allOverrides.putAll(activeState.layerOverrides)
+        val visible = layoutOverrides.visibleSlots?.toSet()
+        val hidden = layoutOverrides.hiddenSlots?.toSet().orEmpty()
 
-        // Apply sub-state overrides (later sub-states override earlier ones)
-        for (sub in activeSubStates) {
-            allOverrides.putAll(sub.layerOverrides)
-        }
-
-        if (allOverrides.isEmpty()) return baseSlots
-
-        // Apply overrides to each slot
-        return baseSlots.map { slot ->
-            applyOverrides(slot, allOverrides)
-        }
+        // Apply layout visibility and coordinate-keyed slot overrides. A key like
+        // `3:2` is unambiguous in the virtual layout space and is also usable by
+        // the web editor without exposing serialized JSON.
+        return baseSlots
+            .filter { slot ->
+                val index = slot.x + slot.y * virtualWidth
+                (visible == null || index in visible) && index !in hidden
+            }
+            .map { slot -> applyOverrides(slot, allOverrides, session.player) }
     }
 
-    private fun applyOverrides(slot: GuiSlot, overrides: Map<String, LayerOverride>): GuiSlot {
-        val slotKey = (slot.x + slot.y * virtualWidth).toString()
-        val override = overrides[slotKey] ?: return slot
+    /**
+     * The page of a state is forced on every paginated grid of the menu, on ENTERING the state only:
+     * rewritten at every render, it nailed the navigation to that page.
+     */
+    private fun applyPageOnEntry(session: MenuSessionService.ActiveSession, stateId: String?, page: Int?) {
+        val bearer = stateId?.takeIf { page != null }
+        val entering = pageOnStateEntry(bearer, page, session.pageStateAppliedFor)
+        session.pageStateAppliedFor = bearer
+        entering ?: return
+        paginatedIds(baseLayout).forEach { session.pageStates[it] = entering }
+    }
 
-        var item = slot.item.clone()
-        val meta: ItemMeta = item.itemMeta ?: return slot
+    private fun applyOverrides(slot: GuiSlot, overrides: Map<String, LayerOverride>, viewer: Player): GuiSlot {
+        val override = slotOverride(overrides, slot.x, slot.y, virtualWidth) ?: return slot
+
+        val item = slot.item.clone()
 
         // Apply visibility override — if not visible, return AIR
         if (override.visible == false) {
-            return slot.copy(item = ItemStack(org.bukkit.Material.AIR))
+            return slot.copy(item = ItemStack(Material.AIR))
         }
 
+        override.material?.let { item.type = it }
+        override.amount?.coerceIn(1, item.maxStackSize)?.let { item.amount = it }
+
+        val meta: ItemMeta = item.itemMeta ?: return slot
+
         // Apply custom model data for texture swap
-        override.src?.let { src ->
-            src.toIntOrNull()?.let { cmd ->
+        (override.customModelData?.toString() ?: override.src)?.let { source ->
+            source.toIntOrNull()?.let { cmd ->
                 @Suppress("DEPRECATION")
                 meta.setCustomModelData(cmd)
             }
@@ -89,23 +113,81 @@ class StateAwareLayout(
 
         // Apply display name override
         override.text?.let { text ->
-            val resolved = resolveMiniMessage(text)
-            meta.displayName(resolved)
+            meta.displayName(resolveItemText(text, viewer))
         }
 
-        // Apply color override
-        override.color?.let { colorHex ->
-            val resolved = resolveMiniMessage("<color:$colorHex>")
-            meta.displayName(resolved)
+        override.lore?.map { resolveItemText(it, viewer) }?.let { lore -> meta.lore(lore) }
+
+        // A colour is meaningful when a state also supplies replacement text;
+        // otherwise keep the existing item name instead of replacing it with an
+        // empty component.
+        if (override.color != null && override.text != null) {
+            meta.displayName(resolveItemText("<color:${override.color}>${override.text}</color>", viewer))
         }
 
         item.itemMeta = meta
-        return slot.copy(item = item)
+        return slot.copy(
+            x = override.x?.toInt() ?: slot.x,
+            y = override.y?.toInt() ?: slot.y,
+            item = item,
+        )
     }
 
-    private fun resolveMiniMessage(text: String): net.kyori.adventure.text.Component {
-        return runCatching {
-            MiniMessage.miniMessage().deserialize(text)
-        }.getOrDefault(net.kyori.adventure.text.Component.text(text))
+    /** Same path as the name and lore of a slot: the player's placeholders, italic removed. */
+    private fun resolveItemText(text: String, viewer: Player): Component =
+        runCatching { GuiText.item(text, viewer) }.getOrDefault(Component.text(text))
+
+    companion object {
+        /** Inheritance chain of [state], root first; a cycle is cut. */
+        internal fun stateChain(states: Map<String, MenuStateDefinition>, state: MenuStateDefinition): List<MenuStateDefinition> {
+            val chain = mutableListOf<MenuStateDefinition>()
+            val seen = mutableSetOf<String>()
+            var current: MenuStateDefinition? = state
+            while (current != null && seen.add(current.id)) {
+                chain += current
+                current = current.parentId?.let { states[it] }
+            }
+            return chain.asReversed()
+        }
+
+        /**
+         * The override that applies to the slot (x, y): key `x:y`, otherwise the slot index. Any other
+         * key (a decorative layer id) touches no slot: the title is compiled once, without layers.
+         */
+        internal fun slotOverride(overrides: Map<String, LayerOverride>, x: Int, y: Int, virtualWidth: Int): LayerOverride? =
+            overrides["$x:$y"] ?: overrides[(x + y * virtualWidth).toString()]
+
+        /** The closest to the active state wins, field by field. */
+        internal fun mergedLayoutOverrides(chain: List<MenuStateDefinition>): LayoutOverrides = LayoutOverrides(
+            visibleSlots = chain.asReversed().firstNotNullOfOrNull { it.layoutOverrides.visibleSlots },
+            hiddenSlots = chain.asReversed().firstNotNullOfOrNull { it.layoutOverrides.hiddenSlots },
+            activePage = chain.asReversed().firstNotNullOfOrNull { it.layoutOverrides.activePage },
+        )
+
+        /** Ancestors, then the state, then its active sub-states: a later override replaces the whole entry of its key. */
+        internal fun mergedLayerOverrides(
+            chain: List<MenuStateDefinition>,
+            subStates: List<SubStateDefinition>,
+        ): Map<String, LayerOverride> =
+            (chain.map { it.layerOverrides } + subStates.map { it.layerOverrides }).fold(emptyMap()) { acc, next -> acc + next }
+
+        /**
+         * The page to force now, or `null`. [stateId] is the active state that carries a page,
+         * [appliedFor] the one whose page was already forced in this session.
+         */
+        internal fun pageOnStateEntry(stateId: String?, page: Int?, appliedFor: String?): Int? =
+            if (stateId == null || page == null || page < 0 || stateId == appliedFor) null else page
+
+        /** The ids of every paginated grid of the tree, in walking order. */
+        internal fun paginatedIds(layout: MenuLayout): List<String> {
+            val own = listOfNotNull(layout.id?.takeIf { layout is PaginatedLayout })
+            val nested = when (layout) {
+                is CompositeLayout -> layout.children.flatMap(::paginatedIds)
+                is FrameLayout -> layout.frames.flatMap { paginatedIds(it.layout) }
+                is ScrollableLayout -> paginatedIds(layout.layout)
+                else -> layout.innerLayout?.let(::paginatedIds).orEmpty()
+            }
+            return own + nested
+        }
     }
 }

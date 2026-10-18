@@ -22,6 +22,10 @@ dependencies {
     testImplementation(kotlin("test"))
     // TextAlphabets starts its background reads on a coroutine scope; the engine does not export it at runtime here.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    // The engine plugin class (allocated by EngineLoggerStub) extends SuspendingJavaPlugin.
+    testImplementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.22.0")
+    // Same Paper API the engine is compiled against; it is compile-only in the engine metadata, so absent at test runtime.
+    testRuntimeOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation("com.google.code.gson:gson:2.13.1")
     // Same Adventure line the engine resolves: lets the tests prove that source texts cannot inject tags.
     testImplementation("net.kyori:adventure-text-minimessage:5.1.1")

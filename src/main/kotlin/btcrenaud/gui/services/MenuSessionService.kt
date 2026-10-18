@@ -133,6 +133,9 @@ object MenuSessionService : Listener {
          * this class does not change; written by `gui:viewport <name> <dx> <dy>`.
          */
         val viewportPositions: MutableMap<String, ViewportPosition> = mutableMapOf()
+
+        /** The state whose forced page (`activePage`) was already applied; `null` outside such a state. */
+        var pageStateAppliedFor: String? = null
     }
 
     /**

@@ -26,7 +26,7 @@ object MenuStateLoader {
     /**
      * Parses the `_gui_states` JSON from an entry's data map.
      */
-    private fun parseEntryStates(json: String?): Map<String, MenuStateDefinition> {
+    internal fun parseEntryStates(json: String?): Map<String, MenuStateDefinition> {
         if (json.isNullOrBlank()) return emptyMap()
         return try {
             val type = object : TypeToken<Map<String, Map<String, Any>>>() {}.type
@@ -47,22 +47,25 @@ object MenuStateLoader {
 
         @Suppress("UNCHECKED_CAST")
         val conditions = (map["conditions"] as? List<Map<String, Any>>)
-            ?.mapNotNull { parseCondition(it) } ?: emptyList()
+            ?.map { parseCondition(it) } ?: emptyList()
 
         @Suppress("UNCHECKED_CAST")
         val overrides = (map["layerOverrides"] as? Map<String, Map<String, Any>>)
             ?.mapValues { (_, v) -> parseLayerOverride(v) } ?: emptyMap()
 
         @Suppress("UNCHECKED_CAST")
+        val layoutOverrides = parseLayoutOverrides(map["layoutOverrides"] as? Map<String, Any>)
+
+        @Suppress("UNCHECKED_CAST")
         val subStates = (map["subStates"] as? List<Map<String, Any>>)
-            ?.mapNotNull { parseSubState(it) } ?: emptyList()
+            ?.map { parseSubState(it) } ?: emptyList()
 
         return MenuStateDefinition(
             id = id, name = name, description = description,
             parentId = parentId, priority = priority,
             conditions = conditions, layerOverrides = overrides,
             subStates = subStates
-        )
+        ).also { it.layoutOverrides = layoutOverrides }
     }
 
     private fun parseSubState(map: Map<String, Any>): SubStateDefinition {
@@ -71,7 +74,7 @@ object MenuStateLoader {
 
         @Suppress("UNCHECKED_CAST")
         val conditions = (map["conditions"] as? List<Map<String, Any>>)
-            ?.mapNotNull { parseCondition(it) } ?: emptyList()
+            ?.map { parseCondition(it) } ?: emptyList()
 
         @Suppress("UNCHECKED_CAST")
         val overrides = (map["layerOverrides"] as? Map<String, Map<String, Any>>)
@@ -80,11 +83,15 @@ object MenuStateLoader {
         return SubStateDefinition(id = id, name = name, conditions = conditions, layerOverrides = overrides)
     }
 
-    private fun parseCondition(map: Map<String, Any>): StateCondition? {
-        val type = map["type"] as? String ?: return null
+    /**
+     * An unreadable condition is [StateCondition.NEVER], never dropped: a dropped condition left its
+     * state with fewer gates, up to none (fail-open). `not` does not invert an unreadable condition.
+     */
+    internal fun parseCondition(map: Map<String, Any>): StateCondition {
+        val type = map["type"] as? String ?: return unreadable("no type")
         return when (type) {
             "fact" -> {
-                val factKey = map["factKey"] as? String ?: return null
+                val factKey = map["factKey"] as? String ?: return unreadable("fact without factKey")
                 val operator = StateCondition.Operator.fromKey(map["operator"] as? String ?: "EQ")
                 val value = (map["value"] as? Number)?.toInt() ?: 0
                 StateCondition.FactCondition(factKey, operator, value)
@@ -92,28 +99,35 @@ object MenuStateLoader {
             "and" -> {
                 @Suppress("UNCHECKED_CAST")
                 val children = (map["conditions"] as? List<Map<String, Any>>)
-                    ?.mapNotNull { parseCondition(it) } ?: emptyList()
+                    ?.map { parseCondition(it) } ?: emptyList()
                 StateCondition.AndCondition(children)
             }
             "or" -> {
                 @Suppress("UNCHECKED_CAST")
                 val children = (map["conditions"] as? List<Map<String, Any>>)
-                    ?.mapNotNull { parseCondition(it) } ?: emptyList()
+                    ?.map { parseCondition(it) } ?: emptyList()
                 StateCondition.OrCondition(children)
             }
             "not" -> {
                 @Suppress("UNCHECKED_CAST")
-                val inner = (map["condition"] as? Map<String, Any>)
-                val innerCondition = inner?.let { parseCondition(it) }
-                if (innerCondition != null) StateCondition.NotCondition(innerCondition) else null
+                val inner = (map["condition"] as? Map<String, Any>)?.let { parseCondition(it) }
+                if (inner == null) unreadable("not without condition")
+                // Identity, not equality: a written `not(always)` equals NEVER but must still be inverted.
+                else if (inner === StateCondition.NEVER) inner
+                else StateCondition.NotCondition(inner)
             }
             "always" -> StateCondition.AlwaysTrue
-            else -> null
+            else -> unreadable("unknown type '$type'")
         }
     }
 
+    private fun unreadable(reason: String): StateCondition {
+        logger.warning("[GUI-Editor] Unreadable state condition ($reason): it is never satisfied")
+        return StateCondition.NEVER
+    }
+
     private fun parseLayerOverride(map: Map<String, Any>): LayerOverride {
-        return LayerOverride(
+        val override = LayerOverride(
             visible = map["visible"] as? Boolean,
             src = map["src"] as? String,
             unicode = map["unicode"] as? String,
@@ -124,6 +138,22 @@ object MenuStateLoader {
             width = (map["width"] as? Number)?.toDouble(),
             height = (map["height"] as? Number)?.toDouble(),
             opacity = (map["opacity"] as? Number)?.toDouble()
+        )
+        override.material = (map["material"] as? String)?.let(org.bukkit.Material::matchMaterial)
+        override.customModelData = (map["customModelData"] as? Number)?.toInt()
+        override.amount = (map["amount"] as? Number)?.toInt()
+        override.lore = (map["lore"] as? List<*>)?.filterIsInstance<String>()
+        return override
+    }
+
+    private fun parseLayoutOverrides(map: Map<String, Any>?): LayoutOverrides {
+        if (map == null) return LayoutOverrides()
+        fun intList(key: String): List<Int>? = (map[key] as? List<*>)
+            ?.mapNotNull { (it as? Number)?.toInt() }
+        return LayoutOverrides(
+            visibleSlots = intList("visibleSlots"),
+            hiddenSlots = intList("hiddenSlots"),
+            activePage = (map["activePage"] as? Number)?.toInt(),
         )
     }
 }

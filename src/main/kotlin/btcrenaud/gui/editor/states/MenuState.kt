@@ -17,7 +17,17 @@ data class MenuStateDefinition(
     val conditions: List<StateCondition> = emptyList(),
     val layerOverrides: Map<String, LayerOverride> = emptyMap(),
     val subStates: List<SubStateDefinition> = emptyList()
-)
+) {
+    /**
+     * Runtime layout controls of this state (visible / hidden slots, forced page).
+     *
+     * A body property, not a constructor parameter, so the constructor of this public class does not
+     * change; the loader sets it. Like any body property of a data class it is not part of
+     * `equals` / `copy`.
+     */
+    var layoutOverrides: LayoutOverrides = LayoutOverrides()
+        internal set
+}
 
 /**
  * Sub-state that refines a parent state with additional overrides.
@@ -33,6 +43,9 @@ data class SubStateDefinition(
  * Visual overrides for a single layer within a state.
  *
  * Only the non-null fields are applied — null means "keep the default value."
+ *
+ * The key of the override is a virtual coordinate `x:y`, or a slot index; any other key (a decorative
+ * layer id) touches no slot, because the title is compiled once, without layers.
  */
 data class LayerOverride(
     val visible: Boolean? = null,
@@ -45,7 +58,25 @@ data class LayerOverride(
     val width: Double? = null,         // Resize
     val height: Double? = null,
     val opacity: Double? = null        // 0.0 to 1.0
-)
+) {
+    /*
+     * Slot content overrides. Body properties, not constructor parameters, so the constructor of this
+     * public class does not change; the loader sets them (not part of `equals` / `copy`).
+     */
+
+    /** Replacement material, resolved when the state is loaded: an unknown name reads `null`. */
+    var material: org.bukkit.Material? = null
+        internal set
+
+    var customModelData: Int? = null
+        internal set
+
+    var amount: Int? = null
+        internal set
+
+    var lore: List<String>? = null
+        internal set
+}
 
 /**
  * Optional layout-level overrides for a state.

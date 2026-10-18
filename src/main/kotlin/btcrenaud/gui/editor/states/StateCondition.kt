@@ -55,4 +55,15 @@ sealed interface StateCondition {
 
     /** Always true — used as a default/fallback state. */
     data object AlwaysTrue : StateCondition
+
+    companion object {
+        /**
+         * A condition the loader could not read: never satisfied.
+         *
+         * Dropping it instead made a state with a broken condition "always active" (fail-open). Built
+         * from existing variants, not a new one: other extensions match this sealed type exhaustively
+         * and are compiled separately, so a new variant would break them at runtime.
+         */
+        val NEVER: StateCondition = NotCondition(AlwaysTrue)
+    }
 }
