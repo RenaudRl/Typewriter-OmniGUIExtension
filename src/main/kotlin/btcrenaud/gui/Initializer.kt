@@ -5,6 +5,7 @@ import btcrenaud.gui.editor.api.ButtonTypeRegistry
 import btcrenaud.gui.editor.api.GuiButtonTypeProvider
 import btcrenaud.gui.editor.api.GuiStateProvider
 import btcrenaud.gui.editor.api.GuiStateRegistry
+import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.validation.StartupMenuValidation
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
 import com.typewritermc.core.extension.Initializable
@@ -65,6 +66,8 @@ object Initializer : Initializable {
         // Text alphabets of <gui_line> are read off the game threads, so the first title that opens
         // finds them in memory (the Vanilla one is embedded and needs no read).
         TextAlphabets.warmUp(TextAlphabets.configured())
+        // The validation runs off the game threads, where reading an alphabet from disk is allowed.
+        MenuValidationService.textAlphabetAvailable = { TextAlphabets.find(it) != null }
 
         // Register GUI state providers (discovered via Koin)
         try {

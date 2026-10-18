@@ -3,9 +3,14 @@ package btcrenaud.gui.editor.validation
 import btcrenaud.gui.GuiType
 import btcrenaud.gui.InventorySize
 import btcrenaud.gui.api.MenuViewSupport.VIEW_FRAME_PLACEHOLDER
+import btcrenaud.gui.editor.assets.GuiFontSet
+import btcrenaud.gui.resourcepack.font.GuiLineSpec
+import btcrenaud.gui.viewport.ViewportSpec
+import btcrenaud.gui.viewport.ViewportTitle
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
+import net.kyori.adventure.key.Key
 
 /**
  * Server-side validation of staged `open_gui` entries (the authority — the web
@@ -71,6 +76,90 @@ object MenuValidationService {
 
     @Volatile
     var strictButtonTypes: Boolean = false
+
+    /**
+     * "Does this text alphabet exist in the packs?" Wired by the initializer; null off-server, in which
+     * case the `title.line.alphabetUnavailable` check is skipped. May read the disk: never call it
+     * from a game thread.
+     */
+    @Volatile
+    var textAlphabetAvailable: ((Key) -> Boolean)? = null
+
+    /**
+     * Refuses a compiled title whose font provider the client would drop. The pack generator already
+     * discards these providers, silently for the author; saying WHY at save time lets them fix it.
+     * Same rules as the pack: [GuiFontSet.rejectionOf].
+     */
+    internal fun validateCompiledFonts(entry: JsonObject, issues: MutableList<Issue>) {
+        GuiFontSet.compiledOf(entry).forEachIndexed { index, provider ->
+            val reason = GuiFontSet.rejectionOf(provider.file, provider.char, provider.ascent, provider.height)
+                ?: return@forEachIndexed
+            issues += Issue(
+                Severity.ERROR, "title.compiledFont.invalid",
+                "Title glyph refused ($reason): '${provider.file}'.",
+                path = "_compiled_font_providers[$index]",
+            )
+        }
+    }
+
+    /**
+     * Refuses a compiled viewport the pack would discard (size, positions, ascent...): same rules as
+     * the generation ([ViewportSpec.parse]), told to the author while they can still fix it.
+     */
+    internal fun validateCompiledViewports(entry: JsonObject, issues: MutableList<Issue>) {
+        val compiled = entry.get(ViewportSpec.COMPILED_FIELD)?.takeIf { it.isJsonArray }?.asJsonArray ?: JsonArray()
+        val declared = compiled.mapNotNull {
+            (it as? JsonObject)?.get("key")?.takeIf { key -> key.isJsonPrimitive }?.asString
+        }.toSet()
+        for ((path, title) in GuiLineSpec.titles(entry)) {
+            for (key in ViewportTitle.keysIn(title) - declared) {
+                issues += Issue(
+                    Severity.WARNING, "title.viewport.missing",
+                    "<${ViewportTitle.TAG}:$key> has no compiled viewport: nothing will be drawn in its place (recompile the title).",
+                    path = path,
+                )
+            }
+        }
+        compiled.forEachIndexed { index, element ->
+            val refused = ViewportSpec.parse(element) as? ViewportSpec.Parsed.Refused ?: return@forEachIndexed
+            issues += Issue(
+                Severity.ERROR, "title.viewport.invalid",
+                "Viewport refused: ${refused.reason}.",
+                path = "${ViewportSpec.COMPILED_FIELD}[$index]",
+            )
+        }
+    }
+
+    /**
+     * Flags a title `<gui_line>` that will not display as written: unreadable arguments (the tag stays
+     * literal for the player) or an unknown alphabet (the text stays on the title line).
+     * A null [alphabetAvailable] skips the second check, like [textAlphabetAvailable].
+     */
+    internal fun validateTitleLines(
+        entry: JsonObject,
+        issues: MutableList<Issue>,
+        alphabetAvailable: ((Key) -> Boolean)? = textAlphabetAvailable,
+    ) {
+        for ((path, title) in GuiLineSpec.titles(entry)) {
+            for ((tag, spec) in GuiLineSpec.scan(title)) {
+                if (spec == null) {
+                    issues += Issue(
+                        Severity.WARNING, "title.line.invalid",
+                        "$tag: unreadable arguments (expected <gui_line:T:left|center|right:W:namespace:path>); " +
+                            "the tag will stay as written for the player.",
+                        path = path,
+                    )
+                } else if (alphabetAvailable != null && !alphabetAvailable(spec.alphabet)) {
+                    issues += Issue(
+                        Severity.WARNING, "title.line.alphabetUnavailable",
+                        "$tag: the alphabet '${spec.alphabet.asString()}' was not found in the CraftEngine packs; " +
+                            "the text will stay on the title line.",
+                        path = path,
+                    )
+                }
+            }
+        }
+    }
 
     private val KNOWN_CASES = setOf(
         "simple", "flex", "paginated", "scrollable", "frame",
@@ -171,6 +260,9 @@ object MenuValidationService {
             ?.takeIf { it.isJsonPrimitive }?.asBoolean == true
 
         VisualLayerValidator.validate(entry, issues)
+        validateCompiledFonts(entry, issues)
+        validateCompiledViewports(entry, issues)
+        validateTitleLines(entry, issues)
 
         // ── Layout pool ─────────────────────────────────────────────────────
         val pool = parsePool(entry, issues)
@@ -282,6 +374,8 @@ object MenuValidationService {
             declaresExtended || promotedRoot != null -> EXTENDED_ROWS
             else -> physicalRows
         }
+        // An extended menu addresses ten rows: slots 54 to 89 are written in the open window.
+        StateGraphValidator.validate(entry, issues, inventoryRows * 9)
 
         // ── Reference walk: bounds, references, cycles, collisions ──────────
         val visited = mutableSetOf<String>()

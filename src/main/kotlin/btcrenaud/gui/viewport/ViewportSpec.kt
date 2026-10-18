@@ -50,6 +50,9 @@ data class ViewportSpec(
     val framePixels: Long get() = width.toLong() * height * frameCount
 
     companion object {
+        /** Entry field holding the compiled viewports (written by the web editor, read by the pack side). */
+        const val COMPILED_FIELD = "_compiled_viewports"
+
         private val KEY = Regex("[0-9a-f]{8}")
         private val NAME = Regex("[A-Za-z0-9_.-]{1,64}")
         private val ASSET_ID = Regex("[a-z0-9_.:/-]{1,128}")
