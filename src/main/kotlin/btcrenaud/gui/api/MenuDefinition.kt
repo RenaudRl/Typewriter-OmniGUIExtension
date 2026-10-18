@@ -44,6 +44,14 @@ data class MenuDefinition(
      * decision depends on the resolved root layout, which is only known once inheritance has run.
      */
     var extendToPlayerInventory: Boolean = false
+
+    /**
+     * Whether an open menu keeps its title in step with the placeholders / viewports it holds
+     * (resent when the compiled title changes). Set after construction like [extendToPlayerInventory],
+     * so the constructor does not change. A title carrying a `<gui_viewport>` is always followed,
+     * whatever this says ([btcrenaud.gui.services.TitleCompiler.followsTitle]).
+     */
+    internal var followsTitle: Boolean = false
 }
 
 data class MenuAudioConfig(

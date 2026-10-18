@@ -3,48 +3,83 @@ package btcrenaud.gui.services
 import btcrenaud.gui.api.MenuDefinition
 import btcrenaud.gui.api.Viewport
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
+import btcrenaud.gui.viewport.ViewportFrames
+import btcrenaud.gui.viewport.ViewportTitle
 import com.typewritermc.engine.paper.utils.asMiniWithResolvers
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.MiniMessage
 
 /**
  * Compiles a GUI title Component from a [MenuDefinition].
  *
- * The title MiniMessage string may contain CraftEngine tags ([shift], [image]) that
- * are resolved by CraftEngine's tag resolvers. For scrollable menus, the title is
- * rebuilt with viewport-adjusted offsets so visual elements scroll correctly.
+ * The title MiniMessage string may contain CraftEngine tags ([shift], [image]), our own
+ * `<gui_line>` and `<gui_viewport:KEY>`, all resolved by [GuiTitleTags]. For scrollable menus, the
+ * title is rebuilt with viewport-adjusted offsets so visual elements scroll correctly.
  */
 object TitleCompiler {
 
-    /** Regex to extract [shift:N] offsets from a MiniMessage string. */
-    private val SHIFT_REGEX = Regex("<shift:(-?\\d+)>")
-
     fun compile(definition: MenuDefinition, viewport: Viewport? = null): Component {
-        val rawTitle = definition.rawTitle
-
-        if (rawTitle == null) {
-            return definition.title ?: Component.empty()
-        }
-
-        return if (viewport != null && (viewport.x > 0 || viewport.y > 0)) {
-            val adjusted = adjustTitleForViewport(rawTitle, viewport)
-            parseTitle(adjusted)
-        } else {
-            parseTitle(rawTitle)
-        }
+        val rawTitle = definition.rawTitle ?: return definition.title ?: Component.empty()
+        return compileRaw(rawTitle, viewport, ::parseTitle)
     }
 
     /**
-     * Parses a MiniMessage title string into a Component.
-     * Re-parsing at render time ensures CraftEngine's tag resolvers are active.
+     * [compile] for an open session: every `<gui_viewport>` of the title receives the position of
+     * its viewport ([MenuSessionService.ActiveSession.viewportPositions]), hence the frame it shows.
      */
-    private fun parseTitle(miniMessage: String): Component {
-        return runCatching {
-            miniMessage.asMiniWithResolvers(*GuiTitleTags.resolvers().toTypedArray())
-        }.getOrElse {
-            // Fallback: return as plain text if MiniMessage parsing fails
-            Component.text(miniMessage)
+    internal fun compileFor(session: MenuSessionService.ActiveSession): Component {
+        val rawTitle = session.definition.rawTitle ?: return compile(session.definition, session.viewport)
+        val positioned = ViewportTitle.withPositions(rawTitle) { key ->
+            ViewportFrames[key]?.let { session.viewportPositions[it.name] }
         }
+        return compileRaw(positioned, session.viewport, ::parseTitle)
     }
+
+    /** True when the title must be followed: the entry asks for it, or a scrolling viewport is in it. */
+    internal fun followsTitle(definition: MenuDefinition): Boolean =
+        definition.followsTitle || ViewportTitle.keysIn(definition.rawTitle.orEmpty()).isNotEmpty()
+
+    /**
+     * [compile] without the definition (whose [btcrenaud.gui.GuiType] needs a running server).
+     * [parse] is the engine parse in game ([parseTitle]); the default is a plain MiniMessage (no engine,
+     * no resolver), which the tests use.
+     */
+    internal fun compileRaw(
+        rawTitle: String,
+        viewport: Viewport? = null,
+        parse: (String) -> Component = ::parsePlain,
+    ): Component {
+        val source = if (viewport != null && (viewport.x > 0 || viewport.y > 0)) {
+            adjustTitleForViewport(rawTitle, viewport)
+        } else {
+            rawTitle
+        }
+        // Fallback: plain text if MiniMessage parsing fails.
+        return runCatching { parse(source) }.getOrElse { Component.text(source) }
+    }
+
+    /**
+     * True when [current] is not the title the client already shows ([last], `null` = unknown).
+     *
+     * Compares the FULL Components, never their legacy text: two titles differing only by font
+     * (ascent variants) share the same legacy text and would never be resent.
+     */
+    internal fun differs(last: Component?, current: Component): Boolean = last != current
+
+    /**
+     * True when an open menu must resend its title: it follows it ([followsTitle]) and [current] is
+     * not the one the client shows ([last]). A resend reopens the client window then resyncs its
+     * content: never "just in case".
+     */
+    internal fun needsResend(followsTitle: Boolean, last: Component?, current: Component): Boolean =
+        followsTitle && differs(last, current)
+
+    /** Re-parsing at render time ensures the tag resolvers are active. */
+    private fun parseTitle(miniMessage: String): Component =
+        miniMessage.asMiniWithResolvers(*GuiTitleTags.resolvers().toTypedArray())
+
+    /** Plain MiniMessage parse, no engine and no resolver: for the tests. */
+    private fun parsePlain(miniMessage: String): Component = MiniMessage.miniMessage().deserialize(miniMessage)
 
     /**
      * Adjusts the title MiniMessage for a scrolled viewport.
@@ -54,7 +89,6 @@ object TitleCompiler {
      * scrolled-into-view elements into the visible area.
      */
     private fun adjustTitleForViewport(rawTitle: String, viewport: Viewport): String {
-        // Calculate the pixel offset induced by the viewport scroll.
         // Each slot is 18 pixels wide/tall in the Minecraft GUI coordinate space.
         val scrollOffsetX = viewport.x * 18
         val scrollOffsetY = viewport.y * 18

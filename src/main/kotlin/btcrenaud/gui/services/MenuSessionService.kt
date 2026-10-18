@@ -5,6 +5,9 @@ import btcrenaud.gui.GuiFactory
 import btcrenaud.gui.InventorySize
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
 import btcrenaud.gui.inventory.SplitWindowManager
+import btcrenaud.gui.viewport.ViewportFrames
+import btcrenaud.gui.viewport.ViewportPosition
+import btcrenaud.gui.viewport.ViewportTitle
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
@@ -123,7 +126,14 @@ object MenuSessionService : Listener {
         var openPending: Boolean = false,
         /** A render was requested while [openPending]; replay it once the window exists. */
         var renderQueuedWhilePending: Boolean = false
-    )
+    ) {
+        /**
+         * Scroll position of each title viewport (`<gui_viewport>`), by viewport NAME: two viewports
+         * of the same name scroll together. In the body, not the constructor, so the signature of
+         * this class does not change; written by `gui:viewport <name> <dx> <dy>`.
+         */
+        val viewportPositions: MutableMap<String, ViewportPosition> = mutableMapOf()
+    }
 
     /**
      * True when [inventory] was created by GuiFactory (it carries a GuiInventoryHolder).
@@ -419,7 +429,7 @@ object MenuSessionService : Listener {
 
         session.stateId++
 
-        val finalTitle = TitleCompiler.compile(session.definition, session.viewport)
+        val finalTitle = TitleCompiler.compileFor(session)
 
         val guiDef = btcrenaud.gui.GuiDefinition(
             type = session.definition.type,
@@ -888,6 +898,7 @@ object MenuSessionService : Listener {
                 debugLog("[GUI] gui:scroll dx=$dx, dy=$dy, target=$targetId")
                 scroll(player, dx, dy, targetId)
             }
+            cmd.startsWith("gui:viewport ") -> scrollViewport(player, session, cmd, interactionContext)
             // Shorthand scroll commands (legacy pages, backward compat)
             cmd == "gui:scroll_up" -> scroll(player, 0, -1, session.focusedId)
             cmd == "gui:scroll_down" -> scroll(player, 0, 1, session.focusedId)
@@ -981,6 +992,40 @@ object MenuSessionService : Listener {
             }
         }
 
+    }
+
+    /**
+     * `gui:viewport <name> <dx> <dy>` scrolls, by that many steps (set in the editor), the viewports
+     * of that name shown by the title, then repaints: the title changes frame.
+     */
+    private fun scrollViewport(
+        player: Player,
+        session: ActiveSession,
+        cmd: String,
+        interactionContext: com.typewritermc.core.interaction.InteractionContext,
+    ) {
+        val parts = cmd.split(" ").filter { it.isNotEmpty() }
+        val name = parts.getOrNull(1) ?: return
+        val dx = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        val dy = parts.getOrNull(3)?.toIntOrNull() ?: 0
+        val frames = ViewportTitle.keysIn(session.definition.rawTitle.orEmpty())
+            .mapNotNull { ViewportFrames[it] }
+            .filter { it.name == name }
+        if (frames.isEmpty()) {
+            // Once per name: a scroll button clicked in a burst must not flood the console.
+            if (ViewportFrames.firstReport("name:$name")) {
+                plugin.logger.warning(
+                    "[GUI] gui:viewport '$name' has no effect: the title of menu '${session.definition.id}' shows no generated viewport of that name."
+                )
+            }
+            return
+        }
+        val current = session.viewportPositions[name] ?: ViewportPosition()
+        val next = current.moved(dx, dy, frames)
+        if (next == current) return
+        session.viewportPositions[name] = next
+        playSound(player, session.definition.audio.onScroll, interactionContext)
+        render(player, session)
     }
 
     private fun showInputDialog(player: Player, session: ActiveSession, data: InputData) {

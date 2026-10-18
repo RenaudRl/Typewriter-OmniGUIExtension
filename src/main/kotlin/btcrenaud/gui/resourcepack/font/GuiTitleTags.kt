@@ -1,5 +1,6 @@
 package btcrenaud.gui.resourcepack.font
 
+import btcrenaud.gui.viewport.ViewportTitle
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import org.bukkit.Bukkit
 import java.util.logging.Logger
@@ -12,6 +13,7 @@ import java.util.logging.Logger
  *   `gui:space` font ([GuiTagResolvers.shift]).
  * - `<gui_line>`: always ours, CraftEngine has no counterpart. Without an alphabet in memory it
  *   leaves its content on the title line.
+ * - `<gui_viewport:KEY>`: the frame of a scrolling viewport ([ViewportTitle]).
  *
  * One list, so the compiler of a title and [btcrenaud.gui.api.GuiText] can never disagree on a tag.
  */
@@ -38,5 +40,6 @@ object GuiTitleTags {
     fun usesCraftEngine(): Boolean = craftEngineResolvers.isNotEmpty()
 
     fun resolvers(): List<TagResolver> =
-        craftEngineResolvers.ifEmpty { listOf(GuiTagResolvers.shift()) } + GuiTagResolvers.line(registry = null)
+        craftEngineResolvers.ifEmpty { listOf(GuiTagResolvers.shift()) } +
+            GuiTagResolvers.line(registry = null) + ViewportTitle.resolver()
 }
