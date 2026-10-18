@@ -170,6 +170,8 @@ object MenuValidationService {
         val declaresExtended = entry.get("extendToPlayerInventory")
             ?.takeIf { it.isJsonPrimitive }?.asBoolean == true
 
+        VisualLayerValidator.validate(entry, issues)
+
         // ── Layout pool ─────────────────────────────────────────────────────
         val pool = parsePool(entry, issues)
         val poolById = mutableMapOf<String, PoolLayout>()
