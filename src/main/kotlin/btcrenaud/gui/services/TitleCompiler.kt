@@ -2,8 +2,9 @@ package btcrenaud.gui.services
 
 import btcrenaud.gui.api.MenuDefinition
 import btcrenaud.gui.api.Viewport
+import btcrenaud.gui.resourcepack.font.GuiTitleTags
+import com.typewritermc.engine.paper.utils.asMiniWithResolvers
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.minimessage.MiniMessage
 
 /**
  * Compiles a GUI title Component from a [MenuDefinition].
@@ -38,7 +39,7 @@ object TitleCompiler {
      */
     private fun parseTitle(miniMessage: String): Component {
         return runCatching {
-            MiniMessage.miniMessage().deserialize(miniMessage)
+            miniMessage.asMiniWithResolvers(*GuiTitleTags.resolvers().toTypedArray())
         }.getOrElse {
             // Fallback: return as plain text if MiniMessage parsing fails
             Component.text(miniMessage)

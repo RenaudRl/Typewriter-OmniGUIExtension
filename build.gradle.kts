@@ -20,11 +20,19 @@ dependencies {
     // Used to read the held-item-change packet the client sends when the wheel is scrolled.
     compileOnly("com.github.retrooper:packetevents-spigot:2.11.0")
     testImplementation(kotlin("test"))
+    // TextAlphabets starts its background reads on a coroutine scope; the engine does not export it at runtime here.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation("com.google.code.gson:gson:2.13.1")
     // Same Adventure line the engine resolves: lets the tests prove that source texts cannot inject tags.
     testImplementation("net.kyori:adventure-text-minimessage:5.1.1")
     testImplementation("net.kyori:adventure-text-serializer-plain:5.1.1")
 }
+
+// The title-font code (TextAlphabets, GuiText) touches Typewriter and Adventure classes: the tests see exactly
+// the artifacts the main code is compiled against, so no version has to be kept in sync here.
+configurations["testImplementation"].extendsFrom(configurations["compileOnly"])
+// PacketEvents has no runtime artifact in the offline cache and no test touches it.
+configurations["testRuntimeClasspath"].exclude(group = "com.github.retrooper")
 
 typewriter {
     namespace = "renaud"

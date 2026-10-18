@@ -14,6 +14,7 @@ import org.bukkit.Bukkit
 import org.bukkit.plugin.Plugin
 import org.koin.java.KoinJavaComponent
 import btcrenaud.gui.migration.OpenGuiPageMigrator
+import btcrenaud.gui.resourcepack.font.TextAlphabets
 import btcrenaud.gui.entries.GuiLeaderboardEntry
 import btcrenaud.gui.entries.GuiLeaderboardPopulationEntry
 import com.typewritermc.core.entries.Query
@@ -60,6 +61,10 @@ object Initializer : Initializable {
         ExtendedInventoryPacketService.initialize()
         DragAndDropService.initialize(plugin)
         ScrollInputService.initialize(plugin)
+
+        // Text alphabets of <gui_line> are read off the game threads, so the first title that opens
+        // finds them in memory (the Vanilla one is embedded and needs no read).
+        TextAlphabets.warmUp(TextAlphabets.configured())
 
         // Register GUI state providers (discovered via Koin)
         try {

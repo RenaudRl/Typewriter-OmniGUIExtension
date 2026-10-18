@@ -948,42 +948,16 @@ data class FrameData(
     val layoutId: String? = null
 )
 
-private object CraftEngineResolvers {
-    private val resolvers: Array<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> by lazy {
-        try {
-            val cePlugin = org.bukkit.Bukkit.getPluginManager().getPlugin("CraftEngine") ?: return@lazy emptyArray()
-            val cl = cePlugin.javaClass.classLoader
-            val imageTag = cl.loadClass("net.momirealms.craftengine.core.plugin.text.minimessage.ImageTag")
-                .getField("INSTANCE").get(null) as net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
-            val shiftTag = cl.loadClass("net.momirealms.craftengine.core.plugin.text.minimessage.ShiftTag")
-                .getField("INSTANCE").get(null) as net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
-            arrayOf(imageTag, shiftTag)
-        } catch (_: Exception) {
-            Logger.getLogger("Typewriter-GUIExtension").warning(
-                "Failed to resolve CraftEngine tags for MiniMessage. Image/Shift tags will be unavailable. " +
-                "Ensure CraftEngine is installed and up to date."
-            )
-            emptyArray()
-        }
-    }
-
-    fun get(): Array<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> = resolvers
-}
-
 /**
- * Parses a MiniMessage string with `<shift>`/`<image>` support.
+ * Parses a MiniMessage string with the GUI tags (`<shift>`, `<image>`, `<gui_line>`).
  *
- * `<shift:N>` is always resolved internally
- * ([btcrenaud.gui.resourcepack.font.GuiTagResolvers.shift]): it is a self-contained pixel offset
- * backed by this extension's own Magic Digit font, so a compiled title keeps its alignment on a
- * server that has no CraftEngine. When CraftEngine IS installed its own tags are added and take
- * precedence, which keeps existing packs rendering exactly as before.
+ * The resolvers come from [btcrenaud.gui.resourcepack.font.GuiTitleTags]: `<shift:N>` is always
+ * resolved, by CraftEngine when it is installed (existing packs render exactly as before) and by
+ * the extension's own Magic Digit font otherwise, so a compiled title keeps its alignment on a
+ * server without CraftEngine.
  */
-private fun String.asMiniCE(): net.kyori.adventure.text.Component {
-    val ceResolvers = CraftEngineResolvers.get()
-    if (ceResolvers.isNotEmpty()) return asMiniWithResolvers(*ceResolvers)
-    return asMiniWithResolvers(btcrenaud.gui.resourcepack.font.GuiTagResolvers.shift())
-}
+private fun String.asMiniCE(): net.kyori.adventure.text.Component =
+    asMiniWithResolvers(*btcrenaud.gui.resourcepack.font.GuiTitleTags.resolvers().toTypedArray())
 
 /** The `gui_settings` default sounds; none when the entry does not exist or cannot be read. */
 private fun globalAudioDefaults(): btcrenaud.gui.api.MenuAudioConfig =

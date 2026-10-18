@@ -1,0 +1,101 @@
+package btcrenaud.gui.api
+
+import btcrenaud.gui.resourcepack.font.GuiLineSpec
+import btcrenaud.gui.resourcepack.font.GuiTitleTags
+import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
+import com.typewritermc.engine.paper.utils.asMiniWithResolvers
+import net.kyori.adventure.audience.Audience
+import net.kyori.adventure.pointer.Pointered
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
+import net.kyori.adventure.text.minimessage.tag.standard.StandardTags
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+import org.bukkit.entity.Player
+
+/**
+ * The one path by which a menu text (title, name, lore, book page) becomes a component.
+ *
+ * It parses the author's TEMPLATE in one pass, for the player looking at it: MiniMessage tags,
+ * PlaceholderAPI placeholders, `<shift:N>`, `<image:...>` and `<gui_line>` together.
+ *
+ * A PlaceholderAPI value is inserted as a COMPONENT, never read again as MiniMessage: a guild or
+ * profile name such as `<shift:-500>` cannot shift a whole title. Legacy `§` codes in a value are
+ * honoured. A placeholder that sits inside a tag argument (`<color:%x%>`) has to be a plain string,
+ * so it is replaced textually there.
+ */
+object GuiText {
+
+    /** Title, book page: the template as is. */
+    fun parse(template: String, viewer: Pointered?): Component {
+        val player = viewer as? Player
+        val audience = viewer as? Audience
+        val extra = mutableListOf<TagResolver>()
+        val body = if (player == null) template else substitutePlaceholders(template, player, extra)
+        val resolvers = (resolvers() + extra).toTypedArray()
+        return if (audience != null) body.asMiniWithResolvers(audience, *resolvers) else body.asMiniWithResolvers(*resolvers)
+    }
+
+    /**
+     * Item name and lore. Minecraft forces italic on custom item text; it is removed at the root,
+     * and an author who wants it writes `<italic>`, which wins.
+     */
+    fun item(template: String, viewer: Pointered?): Component =
+        parse(template, viewer).decoration(TextDecoration.ITALIC, false)
+
+    /**
+     * "Will [name] be interpreted by [parse]?" — so validation flags a tag the player would read
+     * as plain text (typo in a placeholder, missing extension).
+     *
+     * Same set as the engine's parser: standard tags EXCEPT `newline`/`br`, which it disables;
+     * its two own tags; `<shift>`/`<image>`/`<gui_line>`.
+     */
+    fun isKnownTag(name: String): Boolean {
+        val key = name.lowercase()
+        if (key in ENGINE_DISABLED) return false
+        if (key in ENGINE_TAGS) return true
+        if (StandardTags.defaults().has(key)) return true
+        return resolvers().any { it.has(key) }
+    }
+
+    /**
+     * Registered placeholder (variable value), as opposed to a formatting tag. OmniGUI cannot list
+     * PlaceholderAPI identifiers without a player, so no name is a placeholder here: validation
+     * leaves the `%...%` tokens to PlaceholderAPI.
+     */
+    fun isPlaceholder(name: String): Boolean = false
+
+    private val ENGINE_DISABLED = setOf("newline", "br")
+
+    /** Engine tags, plus `<gui_line>`: recognising it depends on no registry. */
+    private val ENGINE_TAGS = setOf("confirmation_key", "line", GuiLineSpec.TAG)
+
+    /**
+     * `<shift:N>` always (internal space font, or CraftEngine's own tag when installed);
+     * `<image:...>` by CraftEngine when present; `<gui_line>` always: without an alphabet in
+     * memory it leaves its content on the title line.
+     */
+    fun resolvers(): List<TagResolver> = GuiTitleTags.resolvers()
+
+    private val PLACEHOLDER = Regex("%[^%\\s<>]+%")
+
+    /**
+     * [template] with every PlaceholderAPI token outside a tag replaced by `<gui_papi_N>`, whose
+     * component is added to [into]. A token PlaceholderAPI leaves unchanged stays as is.
+     */
+    private fun substitutePlaceholders(template: String, player: Player, into: MutableList<TagResolver>): String =
+        PLACEHOLDER.replace(template) { match ->
+            val value = match.value.parsePlaceholders(player)
+            val insideTag = template.lastIndexOf('<', match.range.first) > template.lastIndexOf('>', match.range.first)
+            when {
+                value == match.value -> match.value
+                insideTag -> value
+                else -> {
+                    val tag = "gui_papi_${into.size}"
+                    into += Placeholder.component(tag, LegacyComponentSerializer.legacySection().deserialize(value))
+                    "<$tag>"
+                }
+            }
+        }
+}
