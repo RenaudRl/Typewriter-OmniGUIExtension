@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BTC GUI Editor</title>
+    <!-- Servi à l'exécution par Ktor, jamais bundlé : chemin absolu pour que Vite le laisse tel quel. -->
+    <script src="/gui-config.js" onerror="window.__GUI_CONFIG__ = window.__GUI_CONFIG__ || {}"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

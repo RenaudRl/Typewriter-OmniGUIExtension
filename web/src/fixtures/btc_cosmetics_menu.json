@@ -1,0 +1,403 @@
+{
+    "id":  "menu_cosmetics",
+    "name":  "Ouvrir les cosmetiques",
+    "type":  "btc_cosmetics_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "cosmetics_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PAPER"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{category_name}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#4DA6FF\u003e Debloques : \u003c!italic\u003e\u003c#FFFFFF\u003e{owned}\u003c!italic\u003e\u003c#4DA6FF\u003e/\u003c!italic\u003e\u003c#FFFFFF\u003e{total}\n\u003c!italic\u003e\u003c#B76BFF\u003e--------------------\n\u003c!italic\u003e\u003c#FFD24D\u003e Clic gauche \u003e afficher cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "CATEGORY_TAB",
+                                                           "buttonPrefix":  "cosmetics_button:",
+                                                           "direction":  "right",
+                                                           "count":  17,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "cosmetics_subviews_scroll",
+                                         "innerId":  "cosmetics_subviews",
+                                         "virtualWidth":  24,
+                                         "virtualHeight":  1,
+                                         "buttons":  [
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003e Autres categories"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Faire defiler le bandeau des categories"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "LEFT",
+                                                             "step":  1
+                                                         },
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003e Autres categories"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Faire defiler le bandeau des categories"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "RIGHT",
+                                                             "step":  1
+                                                         }
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "cosmetics_grid",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "GRAY_STAINED_GLASS_PANE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{cosmetic_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "COSMETIC_SLOT",
+                                                           "buttonPrefix":  "cosmetics_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  7
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "cosmetics_content",
+                                         "innerId":  "cosmetics_grid",
+                                         "virtualWidth":  9,
+                                         "virtualHeight":  21,
+                                         "buttons":  [
+
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "cosmetics_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "BARRIER"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003e Deséquiper"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Retirer le cosmétique de cette catégorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "CLEAR_CATEGORY",
+                                                           "buttonPrefix":  "cosmetics_button:"
+                                                       },
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003e Retour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Revenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ]
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  8,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "HOPPER"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e Tri : {current_filter}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Afficher tous les cosmetiques,\n\u003c!italic\u003e\u003c#FFFFFF\u003e ou seulement ceux que vous possedez.\n\u003c!italic\u003e\u003c#B76BFF\u003e--------------------\n\u003c!italic\u003e\u003c#FFD24D\u003e Clic gauche \u003e changer le tri"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "SORT_TOGGLE",
+                                                           "buttonPrefix":  "cosmetics_button:"
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "SPECTRAL_ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003e Pages \u003c#4DA6FF\u003e{page_indicator}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003e Feuilleter cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:scrollpage 0 1 cosmetics_content"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   },
+                                                                                   {
+                                                                                       "type":  "RIGHT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:scrollpage 0 -1 cosmetics_content"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ],
+                                                           "buttonType":  "PAGE_NAV",
+                                                           "buttonPrefix":  "cosmetics_button:"
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "categoryView":  {
+                         "id":  "",
+                         "name":  "{category_name}",
+                         "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                         "parentId":  "cosmetiques",
+                         "frames":  {
+                                        "content":  "cosmetics_content"
+                                    },
+                         "criteria":  [
+
+                                      ],
+                         "viewPermission":  null,
+                         "activeStyle":  {
+                                             "glint":  true,
+                                             "material":  null,
+                                             "customModelData":  0,
+                                             "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                             "loreSuffix":  [
+
+                                                            ]
+                                         }
+                     },
+    "categoryViewIdPrefix":  "cosmetic_",
+    "views":  [
+                  {
+                      "id":  "cosmetiques",
+                      "name":  "Cosmetiques",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "cosmetics_subviews_scroll",
+                                     "actions":  "cosmetics_actions"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false
+}

@@ -1,0 +1,75 @@
+{
+    "id":  "fastcrafting_test_integrated",
+    "name":  "FastCrafting - menu integre",
+    "type":  "fast_crafting",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003cwhite\u003eFastCrafting \u003cgray\u003e|\u003c/gray\u003e \u003cgold\u003eBTC RPGCORE\u003c/gold\u003e",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+
+                   ],
+    "mainLayoutId":  null,
+    "recipeGrid":  {
+                       "column":  0,
+                       "row":  0,
+                       "width":  0,
+                       "height":  0
+                   },
+    "classicCrafting":  {
+                            "enabled":  true,
+                            "row":  3,
+                            "column":  0,
+                            "outputRow":  4,
+                            "outputColumn":  5
+                        },
+    "craftAmountButton":  {
+                              "enabled":  true,
+                              "includeAuto":  true,
+                              "values":  [
+                                             1,
+                                             4,
+                                             8,
+                                             16,
+                                             32,
+                                             64
+                                         ],
+                              "defaultIndex":  0
+                          },
+    "integratedMenu":  {
+                           "enabled":  true,
+                           "quickCraftPermission":  "fastcrafting.quickcraft",
+                           "defaultTab":  "CRAFTING",
+                           "defaultSort":  "AVAILABLE_FIRST",
+                           "quickRecipesPerPage":  8,
+                           "recipesPerPage":  27,
+                           "categoryIds":  [
+                                               "combat",
+                                               "mining",
+                                               "woodcutting",
+                                               "farming",
+                                               "fishing",
+                                               "crafting",
+                                               "smelting",
+                                               "alchemy",
+                                               "enchanting"
+                                           ],
+                           "searchEnabled":  true
+                       },
+    "dropWhenInventoryFull":  true,
+    "autoRefreshTicks":  20,
+    "allowShiftCraftAll":  true,
+    "fastCraftPermission":  "",
+    "recipeNamespace":  "",
+    "disableVanillaRecipes":  false,
+    "useMMOItemsRecipes":  false,
+    "craftCooldownTicks":  0
+}

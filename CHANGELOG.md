@@ -137,6 +137,22 @@
 - The editor's server-side work never calls Bukkit from a Ktor thread: pack availability, the vocabulary and the
   online players are read on the global scheduler, and `testMenuInGame` opens the menu on the player's own scheduler.
 
+### New (editor front)
+
+- The web editor front now lives in `web/` (Vite/React/TypeScript) and the jar serves its build from `omnigui-editor/`.
+  `web/` is a plain folder, a history-less snapshot of the front kept in the BTC repository and copied here by its
+  `tools/export-editor-web.ps1` (the commit message carries the BTC commit SHA); there is no submodule. The export
+  leaves out `public/materials`, `public/container-textures` and `public/fonts/Minecraft.ttf` and is refused if any
+  Mojang-style asset or vector font remains. Edit the front in the BTC repository, not here.
+- The Gradle tasks `webEditorInstall` (`npm ci`) and `webEditorBuild` (`npm run build`) feed `processResources`. Unlike
+  a skip-if-missing setup, they FAIL when `web/` is missing, so a jar without editor cannot be built by accident.
+  Building needs Node.js and npm.
+- The asset guard no longer lists the built front file by file (the hashed names change at each build); it checks
+  that no binary hides in it as a base64 data URI, each one having to be listed as `inline:<name>` with the sha256
+  of its bytes. The original fallback pixel font sheet (`omnigui-fallback.png`) is registered that way.
+- Known gap until the front is adapted to the public contract (T9): the front still requests
+  `/fonts/Minecraft.ttf` and the material and container textures, which this repository does not ship.
+
 ### Behaviour changes (menu states)
 
 - When no state of a menu passes, the menu shows its base layout: the former fallback to the `default`

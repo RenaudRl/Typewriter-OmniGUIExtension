@@ -1,0 +1,14 @@
+{
+    "id":  "minigame_test_lobby_menu",
+    "name":  "Minigame custom - lobby menu",
+    "type":  "minigame_lobby_menu",
+    "arena":  "minigame_test_arena",
+    "title":  "\u003cbold\u003e\u003cgold\u003eLobby Minigame custom\u003c/gold\u003e\u003c/bold\u003e",
+    "showStartButton":  true,
+    "showTeamSelection":  true,
+    "showReadyCheck":  true,
+    "showPlayerList":  true,
+    "customButtons":  [
+
+                      ]
+}

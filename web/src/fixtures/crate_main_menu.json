@@ -1,0 +1,11 @@
+{
+    "id":  "crate_test_main_menu",
+    "name":  "crate_test_main_menu",
+    "size":  54,
+    "title":  "\u003cdark_purple\u003e\u003cbold\u003eBTC Crate custom test",
+    "buttons":  [
+
+                ],
+    "guiLayout":  "PAGINATED",
+    "type":  "crate_main_menu"
+}

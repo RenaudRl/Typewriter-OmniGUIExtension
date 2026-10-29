@@ -1,0 +1,55 @@
+{
+    "id":  "uNBHIyamdm9DLzt",
+    "name":  "gui_settings",
+    "type":  "gui_settings",
+    "audioDefaults":  {
+                          "onOpen":  {
+                                         "soundId":  {
+                                                         "type":  "default",
+                                                         "value":  "ui.button.click"
+                                                     },
+                                         "soundSource":  {
+                                                             "type":  "self"
+                                                         },
+                                         "track":  "MASTER",
+                                         "volume":  0.5,
+                                         "pitch":  1.0
+                                     },
+                          "onClose":  {
+                                          "soundId":  {
+                                                          "type":  "default",
+                                                          "value":  "ui.button.click"
+                                                      },
+                                          "soundSource":  {
+                                                              "type":  "self"
+                                                          },
+                                          "track":  "MASTER",
+                                          "volume":  0.5,
+                                          "pitch":  1.0
+                                      },
+                          "onScroll":  {
+                                           "soundId":  {
+                                                           "type":  "default",
+                                                           "value":  "ui.button.click"
+                                                       },
+                                           "soundSource":  {
+                                                               "type":  "self"
+                                                           },
+                                           "track":  "MASTER",
+                                           "volume":  0.3,
+                                           "pitch":  1.5
+                                       },
+                          "onClick":  {
+                                          "soundId":  {
+                                                          "type":  "default",
+                                                          "value":  "ui.button.click"
+                                                      },
+                                          "soundSource":  {
+                                                              "type":  "self"
+                                                          },
+                                          "track":  "MASTER",
+                                          "volume":  0.7,
+                                          "pitch":  1.0
+                                      }
+                      }
+}

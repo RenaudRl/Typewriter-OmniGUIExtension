@@ -1,0 +1,395 @@
+{
+    "id":  "menu_calendar",
+    "name":  "Ouvrir le calendrier",
+    "type":  "btc_calendar_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "calendar_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "CLOCK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFA640\u003eCalendrier"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eL\u0027almanach de l\u0027Archipel.\n\u003c#B76BFF\u003e--------------------\n\u003c#4DA6FF\u003eNous sommes le \u003c#FFFFFF\u003e{date_detailed}\n\u003c#4DA6FF\u003eAnnee : \u003c#FFFFFF\u003e{calendar_year}\n\u003c#4DA6FF\u003eIl est \u003c#FFFFFF\u003e{time_24h}\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e afficher le mois"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "CALENDAR_SUMMARY:calendrier",
+                                                           "buttonPrefix":  "calendar_button:"
+                                                       },
+                                                       {
+                                                           "x":  2,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "FIREWORK_ROCKET"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFA640\u003eEvenements"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eCe qui est prevu dans l\u0027Archipel,\n\u003c#FFFFFF\u003edu plus proche au plus lointain.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e afficher les evenements"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "calendrier_evenements",
+                                                           "buttonPrefix":  "view:"
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "calendar_content",
+                                         "items":  [
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "LIGHT_GRAY_STAINED_GLASS_PANE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#B76BFF\u003e{calendar_weekday_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "WEEKDAY",
+                                                           "buttonPrefix":  "calendar_button:",
+                                                           "direction":  "right",
+                                                           "count":  7,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       },
+                                                       {
+                                                           "x":  1,
+                                                           "y":  1,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PAPER"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFA640\u003eJour {calendar_day}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eSaison : \u003c#FFFFFF\u003e{calendar_day_month}\n\u003c#4DA6FF\u003eAnnee : \u003c#FFFFFF\u003e{calendar_day_year}\n\u003c#4DA6FF\u003eJour de la semaine : \u003c#FFFFFF\u003e{calendar_day_weekday}\n\u003c#B76BFF\u003e--------------------\n\u003c#4DA6FF\u003eEvenements : \u003c#FFFFFF\u003e{calendar_day_events}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "DAY",
+                                                           "buttonPrefix":  "calendar_button:",
+                                                           "direction":  "right",
+                                                           "count":  7,
+                                                           "gap":  1,
+                                                           "repeatY":  6
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "calendar_events_content",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "FIREWORK_ROCKET"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFA640\u003e{calendar_event_title}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003e{calendar_event_description}\n\u003c#B76BFF\u003e--------------------\n\u003c#4DA6FF\u003eDate : \u003c#FFFFFF\u003e{calendar_event_month}\u003c#4DA6FF\u003e, jour \u003c#FFFFFF\u003e{calendar_event_day}\n\u003c#4DA6FF\u003eAnnee : \u003c#FFFFFF\u003e{calendar_event_year}\n\u003c#4DA6FF\u003eC\u0027est \u003c#FFFFFF\u003e{calendar_event_when}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EVENT",
+                                                           "buttonPrefix":  "calendar_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  7
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "calendar_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFD24D\u003eRetour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRevenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ]
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "SPECTRAL_ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eMois \u003c#9BA3AF\u003e({calendar_view_month} {calendar_view_year})"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#9BA3AF\u003eClic gauche \u003c#FFFFFF\u003e» mois suivant\n\u003c!italic\u003e\u003c#9BA3AF\u003eClic droit \u003c#FFFFFF\u003e» mois précédent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "calendar month next %player%"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   },
+                                                                                   {
+                                                                                       "type":  "RIGHT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "calendar month prev %player%"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ],
+                                                           "buttonType":  "MONTH_NAV",
+                                                           "buttonPrefix":  "calendar_button:"
+                                                       },
+                                                       {
+                                                           "x":  8,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "COMPASS"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c#FFD24D\u003eMois actuel"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRevenir au mois en cours"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "calendar month current %player%"
+                                                                                                    ]
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "clockEntryId":  "btc_clock",
+    "views":  [
+                  {
+                      "id":  "calendrier",
+                      "name":  "Calendrier",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "content":  "calendar_content",
+                                     "actions":  "calendar_actions",
+                                     "subviews":  "calendar_subviews"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "calendrier_evenements",
+                      "name":  "Evenements",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "calendrier",
+                      "frames":  {
+                                     "content":  "calendar_events_content"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "calendrier",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false
+}

@@ -1,0 +1,447 @@
+{
+    "id":  "menu_wardrobe",
+    "name":  "Ouvrir la garde-robe",
+    "type":  "btc_wardrobe_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "wardrobe_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "LEATHER_CHESTPLATE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eTenue {outfit_index}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003ePieces : \u003c#FFFFFF\u003e{equipped_count}\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003e{slot_count}\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e enfiler cette tenue"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "OUTFIT_TAB",
+                                                           "buttonPrefix":  "wardrobe_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "wardrobe_subviews_scroll",
+                                         "innerId":  "wardrobe_subviews",
+                                         "virtualWidth":  11,
+                                         "virtualHeight":  1,
+                                         "buttons":  [
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eTenues precedentes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la gauche"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "LEFT",
+                                                             "step":  1
+                                                         },
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eTenues suivantes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la droite"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "RIGHT",
+                                                             "step":  1
+                                                         }
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "wardrobe_content",
+                                         "items":  [
+                                                       {
+                                                           "x":  4,
+                                                           "y":  2,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_HELMET"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eCasque"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eCasques et couvre-chefs portables\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:helmet",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  3,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_CHESTPLATE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003ePlastron"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003ePlastrons\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:chestplate",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  4,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_LEGGINGS"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eJambieres"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eJambieres\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:leggings",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  5,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_BOOTS"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eBottes"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eBottes\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:boots",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  5,
+                                                           "y":  2,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ELYTRA"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eAiles"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eElytre et objets d\u0027ailes\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:wings",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  3,
+                                                           "y":  3,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "AMETHYST_SHARD"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eBijou"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eBijoux\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:jewel",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  5,
+                                                           "y":  3,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ECHO_SHARD"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eRelique"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eReliques\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e poser ou reprendre\n\u003c#FFD24D\u003eClic droit \u003e reprendre la moitie\n\u003c#FFD24D\u003eMaj + clic \u003e ranger dans l\u0027inventaire"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "EQUIPMENT_SLOT:relic",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       },
+                                                       {
+                                                           "x":  0,
+                                                           "y":  2,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARMOR_STAND"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eTenue {outfit_index}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLa tenue que vous portez actuellement.\n\u003c#B76BFF\u003e--------------------\n\u003c#4DA6FF\u003ePieces equipees : \u003c#FFFFFF\u003e{equipped_count}\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003e{slot_count}\n\u003c#4DA6FF\u003eTenues disponibles : \u003c#FFFFFF\u003e{outfit_count}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "OUTFIT_SUMMARY",
+                                                           "buttonPrefix":  "wardrobe_button:"
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "outfitView":  {
+                       "id":  "",
+                       "name":  "Tenue {outfit_index}",
+                       "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                       "parentId":  "garde_robe",
+                       "frames":  {
+                                      "content":  "wardrobe_content"
+                                  },
+                       "criteria":  [
+
+                                    ],
+                       "viewPermission":  null,
+                       "activeStyle":  {
+                                           "glint":  true,
+                                           "material":  null,
+                                           "customModelData":  0,
+                                           "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                           "loreSuffix":  [
+
+                                                          ]
+                                       }
+                   },
+    "outfitViewIdPrefix":  "outfit_",
+    "views":  [
+                  {
+                      "id":  "garde_robe",
+                      "name":  "Garde-robe",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "wardrobe_subviews_scroll"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false
+}

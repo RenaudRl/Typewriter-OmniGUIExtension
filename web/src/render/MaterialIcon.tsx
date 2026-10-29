@@ -1,0 +1,73 @@
+import { useEffect, useState } from 'react'
+import { textureUrl } from '../assets/assetRegistry'
+
+/**
+ * Icône d'un slot, à la taille vanilla de 16×16.
+ *
+ * Trois sources, dans l'ordre de fidélité : la texture de l'item custom telle que le pack du
+ * serveur la déclare, puis l'icône vanilla embarquée du matériau, puis une pastille colorée. Sans
+ * la première, un slot portant une épée custom affichait le matériau qui la porte — souvent une
+ * pomme ou un bâton.
+ *
+ * @param modelKey id de l'item custom (`namespace:id`), quand le slot en nomme un.
+ */
+export function MaterialIcon({ material, modelKey }: { material: string; modelKey?: string }) {
+  const [failed, setFailed] = useState(false)
+  const [customFailed, setCustomFailed] = useState(false)
+
+  // Un changement d'item doit reprendre la résolution à zéro : sans cela, un slot ayant échoué une
+  // fois garderait sa pastille après correction de l'id.
+  useEffect(() => {
+    setFailed(false)
+    setCustomFailed(false)
+  }, [material, modelKey])
+
+  const custom = modelKey && modelKey.includes(':') ? modelKey : null
+  if (custom && !customFailed) {
+    return (
+      <img
+        src={textureUrl(`/item-textures?id=${encodeURIComponent(custom)}`)}
+        alt={custom}
+        draggable={false}
+        onError={() => setCustomFailed(true)}
+        style={{ width: 16, height: 16, imageRendering: 'pixelated' }}
+      />
+    )
+  }
+
+  if (failed) {
+    return (
+      <span className="slot-material" style={{ background: materialColor(material) }}>
+        {materialInitials(material)}
+      </span>
+    )
+  }
+
+  return (
+    <img
+      src={`./materials/${material.toLowerCase()}.png`}
+      alt={material}
+      draggable={false}
+      onError={() => setFailed(true)}
+      style={{ width: 16, height: 16, imageRendering: 'pixelated' }}
+    />
+  )
+}
+
+/** Deterministic placeholder color for a material (fallback for unknown ids). */
+function materialColor(material: string): string {
+  let hash = 0
+  for (let i = 0; i < material.length; i++) {
+    hash = (hash * 31 + material.charCodeAt(i)) | 0
+  }
+  const hue = Math.abs(hash) % 360
+  return `hsl(${hue}, 45%, 45%)`
+}
+
+function materialInitials(material: string): string {
+  return material
+    .split('_')
+    .slice(0, 2)
+    .map((word) => word[0] ?? '')
+    .join('')
+}

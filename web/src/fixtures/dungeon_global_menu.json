@@ -1,0 +1,88 @@
+{
+    "id":  "A5OkVKXbtYUCFzo",
+    "name":  "dungeon_global_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "category":  "AQcB4BGggmpluy8",
+    "inventoryTitle":  "\u003cwhite\u003e\u003cbold\u003eGlobal menu instance",
+    "inventoryRows":  6,
+    "findPartyEnabled":  true,
+    "findPartySlot":  45,
+    "findPartyItem":  {
+                          "case":  "custom_item",
+                          "value":  {
+                                        "components":  [
+                                                           {
+                                                               "case":  "material",
+                                                               "value":  {
+                                                                             "material":  "RECOVERY_COMPASS"
+                                                                         }
+                                                           }
+                                                       ]
+                                    }
+                      },
+    "findPartyName":  "\u003cgold\u003e\u003cbold\u003eFind Party",
+    "findPartyLore":  [
+                          "\u003cgreen\u003e",
+                          "\u003cyellow\u003eClick to find a party!"
+                      ],
+    "fillItem":  {
+                     "case":  "custom_item",
+                     "value":  {
+                                   "components":  [
+                                                      {
+                                                          "case":  "material",
+                                                          "value":  {
+                                                                        "material":  "GRAY_STAINED_GLASS_PANE"
+                                                                    }
+                                                      }
+                                                  ]
+                               }
+                 },
+    "fillName":  "",
+    "type":  "dungeon_global_menu",
+    "_genericBlueprint":  null,
+    "infoEnabled":  true,
+    "infoSlot":  54,
+    "infoItem":  {
+                     "case":  "custom_item",
+                     "value":  {
+                                   "components":  [
+                                                      {
+                                                          "case":  "material",
+                                                          "value":  {
+                                                                        "material":  "PAPER"
+                                                                    }
+                                                      }
+                                                  ]
+                               }
+                 },
+    "infoName":  "\u003cgold\u003eInformation",
+    "infoLore":  [
+                     "\u003cgray\u003eClick for dungeon info"
+                 ],
+    "inPartyItem":  {
+                        "case":  "custom_item",
+                        "value":  {
+                                      "components":  [
+                                                         {
+                                                             "case":  "material",
+                                                             "value":  {
+                                                                           "material":  "BARRIER"
+                                                                       }
+                                                         }
+                                                     ]
+                                  }
+                    },
+    "inPartyName":  "\u003cred\u003eLeave Party",
+    "inPartyLore":  [
+                        "\u003cgray\u003eClick to leave your current party"
+                    ]
+}

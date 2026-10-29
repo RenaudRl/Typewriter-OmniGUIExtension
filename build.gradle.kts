@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.ZipFile
 
 plugins {
@@ -114,13 +115,76 @@ tasks.shadowJar {
     exclude("custom.config.*", "META-INF/proguard/**")
 }
 
+// Web editor front (L5 T5). web/ holds the front exported from the custom repository by
+// tools/export-editor-web.ps1 (plain folder, no submodule, no separate mirror repository). The jar serves its Vite build
+// from omnigui-editor/ (EditorHost.FRONT_ROOT). Unlike the custom build, a missing web/ FAILS the build: skipping the
+// tasks would silently produce a jar without editor.
+val webEditorDir = layout.projectDirectory.dir("web").asFile
+val isWindowsHost = System.getProperty("os.name").lowercase().contains("win")
+
+fun npmCommand(vararg args: String) = (if (isWindowsHost) listOf("cmd", "/c", "npm") else listOf("npm")) + args
+
+fun requireWebEditor() {
+    if (!webEditorDir.resolve("package.json").isFile) {
+        throw GradleException(
+            "web/ is missing or empty ($webEditorDir): the jar would ship without the editor front. " +
+                "Run tools/export-editor-web.ps1 from the custom repository, or restore web/ from git.",
+        )
+    }
+}
+
+val webEditorInstall by tasks.registering(Exec::class) {
+    group = "web editor"
+    description = "Installs the npm dependencies of web/ (npm ci); fails when web/ is missing."
+    workingDir = webEditorDir
+    commandLine(npmCommand("ci"))
+    doFirst { requireWebEditor() }
+    // Up-to-date check only: a missing web/ or node_modules always runs the task.
+    onlyIf {
+        !webEditorDir.resolve("node_modules").exists() ||
+            webEditorDir.resolve("package-lock.json").lastModified() >
+            webEditorDir.resolve("node_modules/.package-lock.json").lastModified()
+    }
+}
+
+val webEditorBuild by tasks.registering(Exec::class) {
+    group = "web editor"
+    description = "Builds the front of web/ (eslint, tsc, Vite) into web/dist; fails when web/ is missing."
+    dependsOn(webEditorInstall)
+    workingDir = webEditorDir
+    commandLine(npmCommand("run", "build"))
+    doFirst { requireWebEditor() }
+    // Every source of the bundle: a stale dist would otherwise ship an outdated editor. fileTree of a missing web/ is
+    // empty, so the check above is what reports it.
+    inputs.files(fileTree(webEditorDir) { exclude("node_modules/**", "dist/**") })
+    outputs.dir(webEditorDir.resolve("dist"))
+}
+
+tasks.processResources {
+    dependsOn(webEditorBuild)
+    // A previously embedded build would leave stale hashed bundles next to the fresh ones.
+    doFirst { delete(layout.buildDirectory.dir("resources/main/omnigui-editor")) }
+    from(webEditorDir.resolve("dist")) {
+        into("omnigui-editor")
+        includeEmptyDirs = false
+    }
+}
+
 // Asset guard (L5d): no Mojang asset may enter the public jar. Every non-class entry of the jar and every main resource
 // must be listed in asset-provenance.txt (`jar path | sha256 | author | licence`, `#` comments), and some files are
 // refused whatever the list says. Pure function so the task body stays a thin wrapper.
+//
+// The built front (omnigui-editor/*.html|js|css|json|txt) is generated from web/ sources whose binaries the export
+// already checked, and its hashed file names change at every build, so those files are not listed one by one. What
+// could hide in them is a binary inlined as a base64 data URI (Vite inlines small PNGs): each one must be listed as
+// `inline:<name> | sha256 | ...`, the sha256 being that of the decoded bytes.
 fun assetProvenanceViolations(paths: Map<String, () -> ByteArray>, provenance: List<String>): List<String> {
     val listed = provenance.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { it.split("|").map(String::trim) }
         .associate { it[0] to it.getOrElse(1) { "" } }
+    val listedInline = listed.filterKeys { it.startsWith("inline:") }.values.map { it.lowercase() }.toSet()
+    val frontText = Regex("""^omnigui-editor/.+\.(html|js|css|json|txt)$""", RegexOption.IGNORE_CASE)
+    val inlineData = Regex("""data:[a-z]+/[a-z0-9.+-]+(?:;[a-z0-9=-]+)*;base64,([A-Za-z0-9+/=]{16,})""", RegexOption.IGNORE_CASE)
     val bannedFont = Regex("""\.(ttf|otf)$""", RegexOption.IGNORE_CASE)
     val bannedPng = Regex(
         """(^|/)(materials|vanilla-textures|container-textures)/|(^|/)textures/(item|block|gui/container)/|^assets/minecraft/""",
@@ -129,6 +193,15 @@ fun assetProvenanceViolations(paths: Map<String, () -> ByteArray>, provenance: L
     val ownNamespace = "assets/gui/"
     val problems = mutableListOf<String>()
     for ((path, bytes) in paths.toSortedMap()) {
+        if (frontText.matches(path)) {
+            for (match in inlineData.findAll(String(bytes(), Charsets.UTF_8))) {
+                val decoded = runCatching { Base64.getDecoder().decode(match.groupValues[1]) }.getOrNull()
+                val sha = decoded?.let { MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { b -> "%02x".format(b) } }
+                if (sha == null) problems += "$path: undecodable base64 data URI"
+                else if (sha !in listedInline) problems += "$path: inline data URI (sha256 $sha) not listed as inline:<name> in asset-provenance.txt"
+            }
+            continue
+        }
         val isPng = path.endsWith(".png", ignoreCase = true)
         when {
             bannedFont.containsMatchIn(path) -> problems += "$path: vector fonts (.ttf/.otf) are never allowed in the jar"

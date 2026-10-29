@@ -1,0 +1,406 @@
+{
+    "id":  "menu_shop",
+    "name":  "Magasin (grades boutique web)",
+    "triggers":  [
+
+                 ],
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "rows":  6,
+    "priceLore":  [
+
+                  ],
+    "currency":  "VAULT",
+    "balancePlaceholder":  "",
+    "addCommand":  "",
+    "removeCommand":  "",
+    "taxRate":  0,
+    "taxMode":  "PER_TRANSACTION",
+    "reset":  {
+                  "case":  "none"
+              },
+    "items":  [
+
+              ],
+    "itemPools":  [
+
+                  ],
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "shop_grades_content",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "STRUCTURE_VOID"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "SHOP_ITEM",
+                                                           "buttonPrefix":  "shop_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "repeatY":  3,
+                                                           "gap":  1,
+                                                           "interactionList":  [
+
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "shop_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eRetour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#FFFFFF\u003eRevenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "shop_cosmetiques_content",
+                                         "items":  [
+
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "shop_divers_content",
+                                         "items":  [
+
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "shop_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "NETHER_STAR"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eGrades"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLes grades de la boutique web"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+
+                                                                               ],
+                                                           "buttonType":  "shop_grades",
+                                                           "buttonPrefix":  "view:"
+                                                       },
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARMOR_STAND"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eCosmetiques"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eApparences, particules et compagnons"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+
+                                                                               ],
+                                                           "buttonType":  "shop_cosmetiques",
+                                                           "buttonPrefix":  "view:"
+                                                       },
+                                                       {
+                                                           "x":  2,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "CHEST"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eDivers"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLe reste de la boutique"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+
+                                                                               ],
+                                                           "buttonType":  "shop_divers",
+                                                           "buttonPrefix":  "view:"
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "views":  [
+                  {
+                      "id":  "magasin",
+                      "name":  "Magasin",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "shop_subviews",
+                                     "actions":  "shop_actions"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "shop_grades",
+                      "name":  "Grades",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "magasin",
+                      "frames":  {
+                                     "content":  "shop_grades_content",
+                                     "actions":  "shop_actions",
+                                     "subviews":  "shop_subviews"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "shop_cosmetiques",
+                      "name":  "Cosmetiques",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "magasin",
+                      "frames":  {
+                                     "content":  "shop_cosmetiques_content",
+                                     "actions":  "shop_actions",
+                                     "subviews":  "shop_subviews"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "shop_divers",
+                      "name":  "Divers",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "magasin",
+                      "frames":  {
+                                     "content":  "shop_divers_content",
+                                     "actions":  "shop_actions",
+                                     "subviews":  "shop_subviews"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "shop_grades",
+    "contentX":  0,
+    "contentY":  2,
+    "contentColumns":  9,
+    "contentRows":  3,
+    "subMenuLayoutId":  "",
+    "subMenuTitle":  "\u003cyellow\u003e{item_name} Options",
+    "interactionConfig":  {
+                              "buy1Click":  "LEFT_CLICK",
+                              "buyStackClick":  "LEFT_CLICK",
+                              "buyMaxClick":  "LEFT_CLICK",
+                              "buySubmenuClick":  "SHIFT_LEFT_CLICK",
+                              "buyCustomClick":  "LEFT_CLICK",
+                              "sell1Click":  "RIGHT_CLICK",
+                              "sellStackClick":  "LEFT_CLICK",
+                              "sellAllClick":  "LEFT_CLICK",
+                              "sellSubmenuClick":  "SHIFT_LEFT_CLICK",
+                              "sellCustomClick":  "LEFT_CLICK",
+                              "navigationClick":  "LEFT_CLICK",
+                              "openUrlClick":  "LEFT_CLICK"
+                          },
+    "globalPlayerLimit":  0,
+    "globalBuyLimit":  0,
+    "globalSellLimit":  0,
+    "defaultRefreshTicks":  20,
+    "perPlayer":  false,
+    "buySound":  null,
+    "sellSound":  null,
+    "deniedSound":  null,
+    "infoMessage":  [
+
+                    ],
+    "buyAmountPrompt":  "\u003cyellow\u003eEnter amount to buy:",
+    "sellAmountPrompt":  "\u003cyellow\u003eEnter amount to sell:",
+    "amountConfirmButton":  "\u003cgreen\u003eConfirm",
+    "amountInputLabel":  "\u003cwhite\u003eAmount",
+    "amountInputPlaceholder":  "",
+    "amountInputWidth":  4,
+    "amountInputMaxLength":  10,
+    "invalidAmountMessage":  "\u003cred\u003ePlease enter a valid amount",
+    "cannotAffordMessage":  "\u003cred\u003eYou cannot afford this purchase",
+    "inventoryFullMessage":  "\u003cred\u003eNot enough inventory space",
+    "purchaseMessage":  "\u003cgreen\u003ePurchased x{amount} for {price}",
+    "cannotSellMessage":  "\u003cred\u003eThis item cannot be sold",
+    "notEnoughItemsMessage":  "\u003cred\u003eYou don\u0027t have enough items to sell",
+    "sellMessage":  "\u003cgreen\u003eSold x{amount} for {price}",
+    "noEconomyMessage":  "\u003cred\u003eNo economy available",
+    "criteriaFailMessage":  "\u003cred\u003eYou cannot access this shop",
+    "limitReachedMessage":  "\u003cred\u003ePurchase limit reached",
+    "priceFormat":  "{amount}",
+    "currencySymbol":  "",
+    "artifact":  null,
+    "type":  "shop_definition",
+    "_genericBlueprint":  null
+}

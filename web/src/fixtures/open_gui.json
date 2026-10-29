@@ -1,0 +1,454 @@
+{
+    "id":  "quetes_chrome",
+    "name":  "Quetes - Chassis du domaine",
+    "type":  "open_gui",
+    "triggers":  [
+
+                 ],
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "guiType":  "CUSTOM",
+    "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "size":  "SIZE_54",
+    "baseMenuId":  "menu_shell",
+    "mainLayoutId":  "shell_root",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "quetes_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "WRITABLE_BOOK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eQuetes principales"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLe fil rouge de ton aventure.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_main_quests",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_main_quests"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "BOOK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eQuetes secondaires"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLes histoires en marge du fil rouge.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_side_quests",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_side_quests"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  2,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "CLOCK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eTaches journalieres"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRenouvelees chaque jour.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_daily_tasks",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_daily_tasks"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  3,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_SWORD"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eDonjons"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLes expeditions en donjon.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_dungeons",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_dungeons"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ENDER_EYE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eQuetes secretes"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eCe qui ne se trouve qu\u0027en cherchant.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_secret_quests",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_secret_quests"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  5,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "GRASS_BLOCK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eQuetes d\u0027ile"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eLe developpement de ton ile.\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e ouvrir cette categorie"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonPrefix":  "view:",
+                                                           "buttonType":  "quetes_island_quests",
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:open menu_island_quests"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "views":  [
+                  {
+                      "id":  "quetes",
+                      "name":  "Quetes",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "quetes_subviews",
+                                     "actions":  "shell_actions"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_main_quests",
+                      "name":  "Quetes principales",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_side_quests",
+                      "name":  "Quetes secondaires",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_daily_tasks",
+                      "name":  "Taches journalieres",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_dungeons",
+                      "name":  "Donjons",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_secret_quests",
+                      "name":  "Quetes secretes",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  },
+                  {
+                      "id":  "quetes_island_quests",
+                      "name":  "Quetes d\u0027ile",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "quetes",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFD24D\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false,
+    "autoRefreshTicks":  0
+}

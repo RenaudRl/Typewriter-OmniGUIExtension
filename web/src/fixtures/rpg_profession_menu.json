@@ -1,0 +1,471 @@
+{
+    "id":  "nOmEUOIgnZvUFYJ",
+    "name":  "Ouvrir le menu des metiers",
+    "type":  "rpg_profession_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "rpg_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "NETHER_STAR"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003eVue d\u0027ensemble"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eVotre progression, tous metiers confondus.\n\u003c#B76BFF\u003e--------------------\n\u003c#4DA6FF\u003eNiveaux : \u003c#FFFFFF\u003e{global_level}\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003e{global_max_level}\n\u003c#4DA6FF\u003eXP totale : \u003c#FFFFFF\u003e{global_xp}\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e afficher la synthese"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFESSION_GLOBAL_TAB:competences_global",
+                                                           "buttonPrefix":  "rpgcore_button:"
+                                                       },
+                                                       {
+                                                           "x":  1,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "IRON_PICKAXE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{profession_name}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#4DA6FF\u003eNiveau : \u003c#FFFFFF\u003e{level}\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003e{max_level}\n\u003c#4DA6FF\u003eXP : \u003c#FFFFFF\u003e{current_xp}\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003e{xp_required}\n\u003c#4DA6FF\u003eProgression : \u003c#FFFFFF\u003e{progress}%\n\u003c#4DA6FF\u003e{progress_bar}\n\u003c#B76BFF\u003e--------------------\n\u003c#FFD24D\u003eClic gauche \u003e afficher les paliers"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFESSION_TAB",
+                                                           "buttonPrefix":  "rpgcore_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "rpg_subviews_scroll",
+                                         "innerId":  "rpg_subviews",
+                                         "virtualWidth":  16,
+                                         "virtualHeight":  1,
+                                         "buttons":  [
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eMetiers precedents"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la gauche"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "LEFT",
+                                                             "step":  8,
+                                                             "stepMode":  "ITEM"
+                                                         },
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eMetiers suivants"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la droite"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "RIGHT",
+                                                             "step":  8,
+                                                             "stepMode":  "ITEM"
+                                                         }
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "rpg_global_content",
+                                         "items":  [
+
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "paginated",
+                           "value":  {
+                                         "id":  "rpg_profession_content",
+                                         "itemsPerPage":  63,
+                                         "slots":  [
+                                                       0,
+                                                       1,
+                                                       2,
+                                                       3,
+                                                       4,
+                                                       5,
+                                                       6,
+                                                       7,
+                                                       8,
+                                                       9,
+                                                       10,
+                                                       11,
+                                                       12,
+                                                       13,
+                                                       14,
+                                                       15,
+                                                       16,
+                                                       17,
+                                                       18,
+                                                       19,
+                                                       20,
+                                                       21,
+                                                       22,
+                                                       23,
+                                                       24,
+                                                       25,
+                                                       26,
+                                                       27,
+                                                       28,
+                                                       29,
+                                                       30,
+                                                       31,
+                                                       32,
+                                                       33,
+                                                       34,
+                                                       35,
+                                                       36,
+                                                       37,
+                                                       38,
+                                                       39,
+                                                       40,
+                                                       41,
+                                                       42,
+                                                       43,
+                                                       44,
+                                                       45,
+                                                       46,
+                                                       47,
+                                                       48,
+                                                       49,
+                                                       50,
+                                                       51,
+                                                       52,
+                                                       53,
+                                                       54,
+                                                       55,
+                                                       56,
+                                                       57,
+                                                       58,
+                                                       59,
+                                                       60,
+                                                       61,
+                                                       62
+                                                   ],
+                                         "items":  [
+                                                       {
+                                                           "x":  2,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "STRUCTURE_VOID"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFESSION_LEVEL",
+                                                           "buttonPrefix":  "rpgcore_button:",
+                                                           "direction":  "down",
+                                                           "count":  100,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ],
+                                         "navigationButtons":  [
+                                                                   {
+                                                                       "role":  "PREVIOUS",
+                                                                       "item":  {
+                                                                                    "x":  4,
+                                                                                    "y":  7,
+                                                                                    "item":  {
+                                                                                                 "case":  "custom_item",
+                                                                                                 "value":  {
+                                                                                                               "components":  [
+                                                                                                                                  {
+                                                                                                                                      "case":  "material",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "material":  "SPECTRAL_ARROW"
+                                                                                                                                                }
+                                                                                                                                  },
+                                                                                                                                  {
+                                                                                                                                      "case":  "item_name",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "name":  "\u003c!italic\u003e\u003c#4DA6FF\u003ePage precedente"
+                                                                                                                                                }
+                                                                                                                                  },
+                                                                                                                                  {
+                                                                                                                                      "case":  "lore",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "lore":  "\u003c#FFFFFF\u003eRevenir aux niveaux precedents"
+                                                                                                                                                }
+                                                                                                                                  }
+                                                                                                                              ]
+                                                                                                           }
+                                                                                             }
+                                                                                }
+                                                                   },
+                                                                   {
+                                                                       "role":  "NEXT",
+                                                                       "item":  {
+                                                                                    "x":  4,
+                                                                                    "y":  7,
+                                                                                    "item":  {
+                                                                                                 "case":  "custom_item",
+                                                                                                 "value":  {
+                                                                                                               "components":  [
+                                                                                                                                  {
+                                                                                                                                      "case":  "material",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "material":  "SPECTRAL_ARROW"
+                                                                                                                                                }
+                                                                                                                                  },
+                                                                                                                                  {
+                                                                                                                                      "case":  "item_name",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "name":  "\u003c!italic\u003e\u003c#FFD24D\u003ePage suivante"
+                                                                                                                                                }
+                                                                                                                                  },
+                                                                                                                                  {
+                                                                                                                                      "case":  "lore",
+                                                                                                                                      "value":  {
+                                                                                                                                                    "lore":  "\u003c#FFFFFF\u003eAfficher les niveaux suivants"
+                                                                                                                                                }
+                                                                                                                                  }
+                                                                                                                              ]
+                                                                                                           }
+                                                                                             }
+                                                                                }
+                                                                   }
+                                                               ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "rpg_profession_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003cyellow\u003eRetour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRevenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root_extended",
+    "baseMenuId":  "menu_shell",
+    "globalView":  {
+                       "id":  "competences_global",
+                       "name":  "Vue d\u0027ensemble",
+                       "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                       "parentId":  "competences",
+                       "frames":  {
+                                      "content":  "rpg_global_content",
+                                      "actions":  "shell_empty_actions"
+                                  },
+                       "criteria":  [
+
+                                    ],
+                       "viewPermission":  null,
+                       "activeStyle":  {
+                                           "glint":  true,
+                                           "material":  null,
+                                           "customModelData":  0,
+                                           "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                           "loreSuffix":  [
+
+                                                          ]
+                                       }
+                   },
+    "professionView":  {
+                           "id":  "",
+                           "name":  "{profession_name}",
+                           "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                           "parentId":  "competences",
+                           "frames":  {
+                                          "content":  "rpg_profession_content",
+                                          "actions":  "rpg_profession_actions"
+                                      },
+                           "criteria":  [
+
+                                        ],
+                           "viewPermission":  null,
+                           "activeStyle":  {
+                                               "glint":  true,
+                                               "material":  null,
+                                               "customModelData":  0,
+                                               "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                               "loreSuffix":  [
+
+                                                              ]
+                                           }
+                       },
+    "professionViewIdPrefix":  "profession_",
+    "views":  [
+                  {
+                      "id":  "competences",
+                      "name":  "Progression et Competences",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "rpg_subviews_scroll"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "competences_global",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false,
+    "extendToPlayerInventory":  true
+}

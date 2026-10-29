@@ -1,0 +1,340 @@
+{
+    "id":  "menu_wiki",
+    "name":  "Ouvrir le guide",
+    "type":  "btc_wiki_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "wiki_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "BOOK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{section_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "SECTION_TAB",
+                                                           "buttonPrefix":  "wiki_button:",
+                                                           "direction":  "right",
+                                                           "count":  12,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "wiki_subviews_scroll",
+                                         "innerId":  "wiki_subviews",
+                                         "virtualWidth":  14,
+                                         "virtualHeight":  1,
+                                         "buttons":  [
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eSections precedentes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la gauche"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "LEFT",
+                                                             "step":  1
+                                                         },
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eSections suivantes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la droite"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "RIGHT",
+                                                             "step":  1
+                                                         }
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "wiki_grid",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PAPER"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{article_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "ARTICLE",
+                                                           "buttonPrefix":  "wiki_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  7
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "wiki_content",
+                                         "innerId":  "wiki_grid",
+                                         "virtualWidth":  9,
+                                         "virtualHeight":  7,
+                                         "buttons":  [
+
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "wiki_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003cyellow\u003eRetour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRevenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "SPECTRAL_ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eFiches \u003c#4DA6FF\u003e{page_indicator}"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c!italic\u003e\u003c#9BA3AF\u003eClic gauche \u003c#FFFFFF\u003e» fiches suivantes\n\u003c!italic\u003e\u003c#9BA3AF\u003eClic droit \u003c#FFFFFF\u003e» fiches précédentes"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:scroll 0 1 wiki_content"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   },
+                                                                                   {
+                                                                                       "type":  "RIGHT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:scroll 0 -1 wiki_content"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ],
+                                                           "buttonType":  "PAGE_NAV",
+                                                           "buttonPrefix":  "wiki_button:"
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "sectionView":  {
+                        "id":  "",
+                        "name":  "{section_name}",
+                        "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                        "parentId":  "wiki",
+                        "frames":  {
+                                       "content":  "wiki_content",
+                                       "actions":  "wiki_actions"
+                                   },
+                        "criteria":  [
+
+                                     ],
+                        "viewPermission":  null,
+                        "activeStyle":  {
+                                            "glint":  true,
+                                            "material":  null,
+                                            "customModelData":  0,
+                                            "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                            "loreSuffix":  [
+
+                                                           ]
+                                        }
+                    },
+    "sectionViewIdPrefix":  "wiki_",
+    "views":  [
+                  {
+                      "id":  "wiki",
+                      "name":  "Wiki",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "wiki_subviews_scroll"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false
+}

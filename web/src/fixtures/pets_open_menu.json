@@ -1,0 +1,48 @@
+{
+    "id":  "pets_test_open_menu",
+    "name":  "Pets Test - ouvrir le menu",
+    "type":  "pets_open_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "menu":  {
+                 "slots":  [
+                               10,
+                               11,
+                               12,
+                               13,
+                               14,
+                               15,
+                               16,
+                               19,
+                               20,
+                               21,
+                               22,
+                               23,
+                               24,
+                               25,
+                               28,
+                               29,
+                               30,
+                               31,
+                               32,
+                               33,
+                               34
+                           ],
+                 "lockedSlots":  [
+                                     {
+                                         "slot":  12,
+                                         "permission":  "typewriter.pets.test.unlock"
+                                     }
+                                 ],
+                 "storage":  "pets_test_storage",
+                 "rows":  6,
+                 "maxSlots":  21
+             }
+}

@@ -1,0 +1,288 @@
+{
+    "id":  "profile_menu_cfg",
+    "name":  "profile_menu_config",
+    "type":  "profile_menu_config",
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "mainLayoutId":  "shell_root",
+    "defaultMaxProfiles":  4,
+    "activeProfileTemplate":  {
+                                  "item":  {
+                                               "case":  "custom_item",
+                                               "value":  {
+                                                             "components":  [
+                                                                                {
+                                                                                    "case":  "material",
+                                                                                    "value":  {
+                                                                                                  "material":  "LIME_STAINED_GLASS_PANE"
+                                                                                              }
+                                                                                }
+                                                                            ]
+                                                         }
+                                           },
+                                  "name":  "\u003cgreen\u003e{profile_name}",
+                                  "lore":  [
+                                               "\u003cgray\u003e\u003c#FFFFFF\u003eNiveau \u003cwhite\u003e{level}\u003c/white\u003e \u003c#9AA5B1\u003e| \u003cgray\u003evie \u003cwhite\u003e{health}",
+                                               "\u003cgreen\u003e\u003c#FFFFFF\u003eProfil actif",
+                                               "\u003c#B76BFF\u003e--------------------",
+                                               "\u003cgray\u003e\u003c#4DA6FF\u003eDerniere utilisation : \u003c#FFFFFF\u003e{last_used}"
+                                           ],
+                                  "glowing":  true
+                              },
+    "inactiveProfileTemplate":  {
+                                    "item":  {
+                                                 "case":  "custom_item",
+                                                 "value":  {
+                                                               "components":  [
+                                                                                  {
+                                                                                      "case":  "material",
+                                                                                      "value":  {
+                                                                                                    "material":  "LIGHT_BLUE_STAINED_GLASS_PANE"
+                                                                                                }
+                                                                                  }
+                                                                              ]
+                                                           }
+                                             },
+                                    "name":  "\u003cgold\u003e{profile_name}",
+                                    "lore":  [
+                                                 "\u003cgray\u003e\u003c#FFFFFF\u003eNiveau \u003cwhite\u003e{level}\u003c/white\u003e \u003c#9AA5B1\u003e| \u003cgray\u003evie \u003cwhite\u003e{health}",
+                                                 "\u003c#B76BFF\u003e--------------------",
+                                                 "\u003cgray\u003e\u003c#4DA6FF\u003eCreation : \u003c#FFFFFF\u003e{created_date}",
+                                                 "\u003c#B76BFF\u003e--------------------",
+                                                 "\u003cyellow\u003e\u003c#FFD24D\u003eClic pour activer"
+                                             ],
+                                    "glowing":  false
+                                },
+    "createProfileTemplate":  {
+                                  "item":  {
+                                               "case":  "custom_item",
+                                               "value":  {
+                                                             "components":  [
+                                                                                {
+                                                                                    "case":  "material",
+                                                                                    "value":  {
+                                                                                                  "material":  "GRAY_STAINED_GLASS_PANE"
+                                                                                              }
+                                                                                }
+                                                                            ]
+                                                         }
+                                           },
+                                  "name":  "\u003cgreen\u003e+ Emplacement libre",
+                                  "lore":  [
+                                               "\u003cgray\u003e\u003c#FFFFFF\u003eCliquez pour creer un profil",
+                                               "\u003c#B76BFF\u003e--------------------",
+                                               "\u003cgray\u003e\u003c#4DA6FF\u003eProfils : \u003c#FFFFFF\u003e{profile_count}\u003c\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003ewhite\u003e/\u003cwhite\u003e{max_profiles}"
+                                           ],
+                                  "glowing":  false
+                              },
+    "maxProfilesTemplate":  {
+                                "item":  {
+                                             "case":  "custom_item",
+                                             "value":  {
+                                                           "components":  [
+                                                                              {
+                                                                                  "case":  "material",
+                                                                                  "value":  {
+                                                                                                "material":  "BARRIER"
+                                                                                            }
+                                                                              }
+                                                                          ]
+                                                       }
+                                         },
+                                "name":  "\u003cred\u003eEmplacement verrouille",
+                                "lore":  [
+                                             "\u003cgray\u003e\u003c#FFFFFF\u003eVous etes limite a \u003cwhite\u003e{max_profiles}\u003c/white\u003e profils."
+                                         ],
+                                "glowing":  false
+                            },
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "social_profil_content",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "count":  9,
+                                                           "direction":  "right",
+                                                           "gap":  1,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PLAYER_HEAD"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFILE_SLOT",
+                                                           "buttonPrefix":  "profile_button:",
+                                                           "interactionList":  [
+
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  0,
+                                                           "y":  1,
+                                                           "count":  9,
+                                                           "direction":  "right",
+                                                           "gap":  1,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PLAYER_HEAD"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFILE_SLOT",
+                                                           "buttonPrefix":  "profile_button:",
+                                                           "interactionList":  [
+
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  0,
+                                                           "y":  2,
+                                                           "count":  9,
+                                                           "direction":  "right",
+                                                           "gap":  1,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "PLAYER_HEAD"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "PROFILE_SLOT",
+                                                           "buttonPrefix":  "profile_button:",
+                                                           "interactionList":  [
+
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "social_profil_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003cyellow\u003eRetour"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       },
+                                                       {
+                                                           "x":  3,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "BOOK"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003cgold\u003eVos profils"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003cgray\u003e\u003c#4DA6FF\u003eActif : \u003c#FFFFFF\u003e\u003cprofile_active_name\u003e\n\u003cgray\u003e\u003c#4DA6FF\u003eUtilises : \u003c#FFFFFF\u003e\u003cprofile_count\u003e\u003c\u003c#4DA6FF\u003e/\u003c#FFFFFF\u003ewhite\u003e/\u003cwhite\u003e\u003cprofile_max\u003e"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "_genericBlueprint":  null,
+    "baseMenuId":  "social_main_menu",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "defaultViewId":  "social_profil",
+    "views":  [
+                  {
+                      "id":  "social_profil",
+                      "name":  "Profils",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "social",
+                      "frames":  {
+
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ]
+}

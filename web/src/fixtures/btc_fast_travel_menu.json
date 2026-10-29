@@ -1,0 +1,285 @@
+{
+    "id":  "menu_travel",
+    "name":  "Ouvrir le voyage rapide",
+    "type":  "btc_fast_travel_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "inventoryRows":  6,
+    "guiType":  "CUSTOM",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "travel_subviews",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "FILLED_MAP"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{region_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "REGION_TAB",
+                                                           "buttonPrefix":  "travel_button:",
+                                                           "direction":  "right",
+                                                           "count":  7,
+                                                           "gap":  1,
+                                                           "repeatY":  1
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "travel_subviews_scroll",
+                                         "innerId":  "travel_subviews",
+                                         "virtualWidth":  9,
+                                         "virtualHeight":  1,
+                                         "buttons":  [
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eRegions precedentes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la gauche"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "LEFT",
+                                                             "step":  1
+                                                         },
+                                                         {
+                                                             "item":  {
+                                                                          "x":  8,
+                                                                          "y":  0,
+                                                                          "item":  {
+                                                                                       "case":  "custom_item",
+                                                                                       "value":  {
+                                                                                                     "components":  [
+                                                                                                                        {
+                                                                                                                            "case":  "material",
+                                                                                                                            "value":  {
+                                                                                                                                          "material":  "SPECTRAL_ARROW"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "item_name",
+                                                                                                                            "value":  {
+                                                                                                                                          "name":  "\u003c!italic\u003e\u003c#FFD24D\u003eRegions suivantes"
+                                                                                                                                      }
+                                                                                                                        },
+                                                                                                                        {
+                                                                                                                            "case":  "lore",
+                                                                                                                            "value":  {
+                                                                                                                                          "lore":  "\u003c#FFFFFF\u003eFaire defiler le bandeau vers la droite"
+                                                                                                                                      }
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                 }
+                                                                                   }
+                                                                      },
+                                                             "direction":  "RIGHT",
+                                                             "step":  1
+                                                         }
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "travel_grid",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "LODESTONE"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003c#FFA640\u003e{destination_name}"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "buttonType":  "DESTINATION",
+                                                           "buttonPrefix":  "travel_button:",
+                                                           "direction":  "right",
+                                                           "count":  9,
+                                                           "gap":  1,
+                                                           "repeatY":  7
+                                                       }
+                                                   ]
+                                     }
+                       },
+                       {
+                           "case":  "scrollable",
+                           "value":  {
+                                         "id":  "travel_content",
+                                         "innerId":  "travel_grid",
+                                         "virtualWidth":  9,
+                                         "virtualHeight":  7,
+                                         "buttons":  [
+
+                                                     ]
+                                     }
+                       },
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "travel_actions",
+                                         "items":  [
+                                                       {
+                                                           "x":  0,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003c!italic\u003e\u003cyellow\u003eRetour"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003c#FFFFFF\u003eRevenir a l\u0027ecran precedent"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:back"
+                                                                                                    ],
+                                                                                       "triggers":  [
+
+                                                                                                    ],
+                                                                                       "closeMenu":  false,
+                                                                                       "executeReturn":  false
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "shell_root",
+    "baseMenuId":  "menu_shell",
+    "regionView":  {
+                       "id":  "",
+                       "name":  "{region_name}",
+                       "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                       "parentId":  "voyage_rapide",
+                       "frames":  {
+                                      "content":  "travel_content",
+                                      "actions":  "travel_actions"
+                                  },
+                       "criteria":  [
+
+                                    ],
+                       "viewPermission":  null,
+                       "activeStyle":  {
+                                           "glint":  true,
+                                           "material":  null,
+                                           "customModelData":  0,
+                                           "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                           "loreSuffix":  [
+
+                                                          ]
+                                       }
+                   },
+    "regionViewIdPrefix":  "region_",
+    "views":  [
+                  {
+                      "id":  "voyage_rapide",
+                      "name":  "Voyage Rapide",
+                      "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+                      "parentId":  "menu_root",
+                      "frames":  {
+                                     "subviews":  "travel_subviews_scroll"
+                                 },
+                      "criteria":  [
+
+                                   ],
+                      "viewPermission":  null,
+                      "activeStyle":  {
+                                          "glint":  true,
+                                          "material":  null,
+                                          "customModelData":  0,
+                                          "nameFormat":  "\u003c#FFA640\u003e\u003cbold\u003e{name}",
+                                          "loreSuffix":  [
+
+                                                         ]
+                                      }
+                  }
+              ],
+    "defaultViewId":  "",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "pushHistoryOnViewSwitch":  false
+}

@@ -1,0 +1,29 @@
+{
+    "id":  "puzzle_test_menu",
+    "name":  "Puzzle Test - Menu",
+    "type":  "puzzle_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "inventoryTitle":  "\u003cdark_aqua\u003ePuzzle Test \u003cgray\u003e- \u003cwhite\u003eBTC custom",
+    "inventoryRows":  3,
+    "guiType":  "CUSTOM",
+    "puzzleEntryIds":  [
+                           "puzzle_test_block_push",
+                           "puzzle_test_memory",
+                           "puzzle_test_laser",
+                           "puzzle_test_lever",
+                           "puzzle_test_pattern",
+                           "puzzle_test_coop",
+                           "puzzle_test_item_frame",
+                           "puzzle_test_combination",
+                           "puzzle_test_pedestal"
+                       ],
+    "startSlot":  0
+}

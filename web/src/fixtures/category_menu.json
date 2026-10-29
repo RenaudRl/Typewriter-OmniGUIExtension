@@ -1,0 +1,115 @@
+{
+    "id":  "menu_main_quests",
+    "name":  "Quetes - Quetes principales",
+    "type":  "category_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "category":  "main_quests",
+    "title":  "\u003c#FFFFFF\u003e{breadcrumb}",
+    "rows":  6,
+    "menu":  "quetes_gui_main_quests",
+    "sortDisplay":  [
+                        {
+                            "mode":  "ALL",
+                            "item":  {
+                                         "case":  "custom_item",
+                                         "value":  {
+                                                       "components":  [
+                                                                          {
+                                                                              "case":  "material",
+                                                                              "value":  {
+                                                                                            "material":  "HOPPER"
+                                                                                        }
+                                                                          }
+                                                                      ]
+                                                   }
+                                     },
+                            "label":  "\u003c#FFD24D\u003eTri : toutes les quetes",
+                            "lore":  [
+                                         "\u003c#4DA6FF\u003eFiltre : \u003c#FFFFFF\u003eaucun",
+                                         "\u003c#B76BFF\u003e--------------------",
+                                         "\u003c#FFD24D\u003eClic gauche \u003e voir les non commencees"
+                                     ]
+                        },
+                        {
+                            "mode":  "NOT_STARTED",
+                            "item":  {
+                                         "case":  "custom_item",
+                                         "value":  {
+                                                       "components":  [
+                                                                          {
+                                                                              "case":  "material",
+                                                                              "value":  {
+                                                                                            "material":  "HOPPER"
+                                                                                        }
+                                                                          }
+                                                                      ]
+                                                   }
+                                     },
+                            "label":  "\u003c#FFFFFF\u003e Tri : non commencees",
+                            "lore":  [
+                                         "\u003c#4DA6FF\u003eFiltre : \u003c#FFFFFF\u003enon commencees",
+                                         "\u003c#B76BFF\u003e--------------------",
+                                         "\u003c#FFD24D\u003eClic gauche \u003e voir les quetes en cours"
+                                     ]
+                        },
+                        {
+                            "mode":  "ACTIVE",
+                            "item":  {
+                                         "case":  "custom_item",
+                                         "value":  {
+                                                       "components":  [
+                                                                          {
+                                                                              "case":  "material",
+                                                                              "value":  {
+                                                                                            "material":  "HOPPER"
+                                                                                        }
+                                                                          }
+                                                                      ]
+                                                   }
+                                     },
+                            "label":  "\u003c#4ADE6A\u003eTri : en cours",
+                            "lore":  [
+                                         "\u003c#4DA6FF\u003eFiltre : \u003c#FFFFFF\u003een cours",
+                                         "\u003c#B76BFF\u003e--------------------",
+                                         "\u003c#FFD24D\u003eClic gauche \u003e voir les quetes terminees"
+                                     ]
+                        },
+                        {
+                            "mode":  "COMPLETED",
+                            "item":  {
+                                         "case":  "custom_item",
+                                         "value":  {
+                                                       "components":  [
+                                                                          {
+                                                                              "case":  "material",
+                                                                              "value":  {
+                                                                                            "material":  "HOPPER"
+                                                                                        }
+                                                                          }
+                                                                      ]
+                                                   }
+                                     },
+                            "label":  "\u003c#9AA5B1\u003e Tri : terminees",
+                            "lore":  [
+                                         "\u003c#4DA6FF\u003eFiltre : \u003c#FFFFFF\u003eterminees",
+                                         "\u003c#B76BFF\u003e--------------------",
+                                         "\u003c#FFD24D\u003eClic gauche \u003e revenir a toutes les quetes"
+                                     ]
+                        }
+                    ],
+    "views":  [
+
+              ],
+    "defaultViewId":  "quetes_main_quests",
+    "breadcrumbSeparator":  "\u003c#B76BFF\u003e \u003e \u003c/#B76BFF\u003e",
+    "baseMenuId":  "quetes_chrome",
+    "pushHistoryOnViewSwitch":  false
+}

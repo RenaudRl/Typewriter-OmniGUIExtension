@@ -1,0 +1,58 @@
+{
+    "id":  "cosmetics_test_skins_menu",
+    "name":  "Cosmetics - skins test menu",
+    "type":  "skins_menu_config",
+    "title":  "\u003cgold\u003eCosmetics test \u003cgray\u003e- \u003cwhite\u003e{item}",
+    "rows":  6,
+    "layoutType":  "PAGINATED",
+    "skinSlots":  [
+                      10,
+                      11,
+                      12,
+                      13,
+                      14,
+                      15,
+                      16,
+                      19,
+                      20,
+                      21,
+                      22,
+                      23,
+                      24,
+                      25,
+                      28,
+                      29,
+                      30,
+                      31,
+                      32,
+                      33,
+                      34
+                  ],
+    "unlockedTemplate":  {
+                             "name":  "\u003cgreen\u003e{name}",
+                             "lore":  [
+                                          "\u003cgray\u003eClic pour appliquer"
+                                      ]
+                         },
+    "activeTemplate":  {
+                           "name":  "\u003cgold\u003e✦ {name} ✦",
+                           "lore":  [
+                                        "\u003cgreen\u003eSkin actif"
+                                    ]
+                       },
+    "lockedTemplate":  {
+                           "name":  "\u003cred\u003e✖ {name}",
+                           "lore":  [
+                                        "\u003cgray\u003eSkin verrouillé"
+                                    ]
+                       },
+    "emptySlotTemplate":  {
+                              "name":  " ",
+                              "lore":  [
+
+                                       ]
+                          },
+    "noSkinsMessage":  "\u003cred\u003eAucun skin de test pour cet item.",
+    "noItemMessage":  "\u003cred\u003eTenez un item de test.",
+    "skinRemovedMessage":  "\u003cyellow\u003eSkin retiré de l\u0027item abandonné."
+}

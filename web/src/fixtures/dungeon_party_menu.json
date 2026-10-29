@@ -1,0 +1,149 @@
+{
+    "id":  "FTAyo3l3WjDVhtr",
+    "name":  "dungeon_party_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "lobbyItem":  {
+                      "case":  "custom_item",
+                      "value":  {
+                                    "components":  [
+                                                       {
+                                                           "case":  "material",
+                                                           "value":  {
+                                                                         "material":  "BOOK"
+                                                                     }
+                                                       }
+                                                   ]
+                                }
+                  },
+    "fillItem":  {
+                     "case":  "custom_item",
+                     "value":  {
+                                   "components":  [
+                                                      {
+                                                          "case":  "material",
+                                                          "value":  {
+                                                                        "material":  "GRAY_STAINED_GLASS_PANE"
+                                                                    }
+                                                      }
+                                                  ]
+                               }
+                 },
+    "inventoryTitle":  "\u003cwhite\u003eSelect Lobby",
+    "lobbyName":  "Lobby {index}",
+    "lobbyLore":  [
+                      "{players}/{max} players"
+                  ],
+    "joinMessage":  "\u003cgreen\u003e{player} joined the part",
+    "quitMessage":  "\u003cred\u003e{player} left the party",
+    "fillName":  "",
+    "fillLore":  [
+
+                 ],
+    "readyItem":  {
+                      "case":  "custom_item",
+                      "value":  {
+                                    "components":  [
+                                                       {
+                                                           "case":  "material",
+                                                           "value":  {
+                                                                         "material":  "GREEN_STAINED_GLASS_PANE"
+                                                                     }
+                                                       }
+                                                   ]
+                                }
+                  },
+    "notReadyItem":  {
+                         "case":  "custom_item",
+                         "value":  {
+                                       "components":  [
+                                                          {
+                                                              "case":  "material",
+                                                              "value":  {
+                                                                            "material":  "RED_STAINED_GLASS_PANE"
+                                                                        }
+                                                          }
+                                                      ]
+                                   }
+                     },
+    "readyName":  "\u003cgreen\u003eReady",
+    "readyLore":  [
+                      "\u003cgray\u003eClick to unready"
+                  ],
+    "notReadyName":  "\u003cred\u003eNot Ready",
+    "notReadyLore":  [
+                         "\u003cgray\u003eClick to ready up"
+                     ],
+    "leaveItem":  {
+                      "case":  "custom_item",
+                      "value":  {
+                                    "components":  [
+                                                       {
+                                                           "case":  "material",
+                                                           "value":  {
+                                                                         "material":  "BARRIER"
+                                                                     }
+                                                       }
+                                                   ]
+                                }
+                  },
+    "leaveName":  "\u003cred\u003eLeave",
+    "leaveLore":  [
+                      "\u003cgray\u003eLeave the lobby"
+                  ],
+    "enableWaitingScoreboard":  true,
+    "scoreboardTitle":  "\u003cgold\u003eDungeon",
+    "scoreboardCountdown":  [
+                                "\u003cyellow\u003eStarting in {time}s"
+                            ],
+    "scoreboardWaiting":  [
+                              "\u003cred\u003eWaiting for players ({missing})"
+                          ],
+    "infoItem":  {
+                     "case":  "custom_item",
+                     "value":  {
+                                   "components":  [
+                                                      {
+                                                          "case":  "material",
+                                                          "value":  {
+                                                                        "material":  "PAPER"
+                                                                    }
+                                                      }
+                                                  ]
+                               }
+                 },
+    "infoName":  "\u003cyellow\u003eInformation",
+    "infoLore":  [
+
+                 ],
+    "readyPlayerPrefix":  "\u003cgreen\u003e",
+    "readyPlayerSuffix":  "\u003c/green\u003e",
+    "notReadyPlayerPrefix":  "\u003cred\u003e",
+    "notReadyPlayerSuffix":  "\u003c/red\u003e",
+    "autoFillItem":  {
+                         "case":  "custom_item",
+                         "value":  {
+                                       "components":  [
+                                                          {
+                                                              "case":  "material",
+                                                              "value":  {
+                                                                            "material":  "EMERALD"
+                                                                        }
+                                                          }
+                                                      ]
+                                   }
+                     },
+    "autoFillName":  "\u003caqua\u003eAuto-Fill",
+    "autoFillLore":  [
+                         "\u003cgray\u003eJoin first available party"
+                     ],
+    "type":  "dungeon_party_menu",
+    "_genericBlueprint":  null
+}

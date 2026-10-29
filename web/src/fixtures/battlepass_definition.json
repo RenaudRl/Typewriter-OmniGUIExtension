@@ -1,0 +1,347 @@
+{
+    "id":  "battlepass_test_definition",
+    "name":  "Battle Pass - Saison de test",
+    "type":  "battlepass_definition",
+    "icon":  "minecraft:experience_bottle",
+    "description":  [
+                        "\u003cgray\u003eSaison de validation du Battle Pass custom.\u003c/gray\u003e",
+                        "\u003cgray\u003eCette page couvre la progression, les semaines, les quêtes,\u003c/gray\u003e",
+                        "\u003cgray\u003eles récompenses, les permissions et les onglets GUI.\u003c/gray\u003e"
+                    ],
+    "data":  "battlepass_test_artifact",
+    "tiers":  [
+                  {
+                      "level":  1,
+                      "permission":  "",
+                      "priority":  0,
+                      "rewards":  [
+                                      {
+                                          "id":  "test-tier-1-reward-1",
+                                          "levelRequired":  1,
+                                          "displayName":  "\u003cgreen\u003eRécompense XP",
+                                          "lore":  [
+                                                       "\u003cgray\u003eRécompense de test sans trigger externe."
+                                                   ]
+                                      },
+                                      {
+                                          "id":  "test-tier-1-reward-2",
+                                          "levelRequired":  2,
+                                          "displayName":  "\u003caqua\u003eRécompense niveau 2",
+                                          "lore":  [
+                                                       "\u003cgray\u003eVérifie le verrouillage par niveau."
+                                                   ]
+                                      },
+                                      {
+                                          "id":  "test-tier-1-reward-3",
+                                          "levelRequired":  3,
+                                          "displayName":  "\u003cgold\u003eRécompense niveau 3",
+                                          "lore":  [
+                                                       "\u003cgray\u003eVérifie le défilement des gains."
+                                                   ]
+                                      }
+                                  ],
+                      "slots":  [
+                                    "28-30"
+                                ]
+                  },
+                  {
+                      "level":  2,
+                      "permission":  "battlepass.test.premium",
+                      "priority":  10,
+                      "rewards":  [
+                                      {
+                                          "id":  "test-tier-2-reward-1",
+                                          "levelRequired":  1,
+                                          "displayName":  "\u003clight_purple\u003eRécompense premium",
+                                          "lore":  [
+                                                       "\u003cgray\u003eAccessible avec battlepass.test.premium."
+                                                   ]
+                                      },
+                                      {
+                                          "id":  "test-tier-2-reward-2",
+                                          "levelRequired":  2,
+                                          "displayName":  "\u003cyellow\u003eRécompense premium niveau 2",
+                                          "lore":  [
+                                                       "\u003cgray\u003eVérifie les tiers et permissions."
+                                                   ]
+                                      }
+                                  ],
+                      "slots":  [
+                                    "32-33"
+                                ]
+                  }
+              ],
+    "weeks":  [
+                  {
+                      "number":  1,
+                      "title":  "Premiers pas",
+                      "available":  true,
+                      "description":  [
+                                          "\u003cgray\u003eLes premières quêtes de la saison.\u003c/gray\u003e"
+                                      ],
+                      "quests":  [
+                                     {
+                                         "id":  "quest_main_1",
+                                         "xpReward":  100,
+                                         "description":  [
+                                                             "\u003cgray\u003eTerminer la première quête principale.\u003c/gray\u003e"
+                                                         ]
+                                     },
+                                     {
+                                         "id":  "quest_side_1",
+                                         "xpReward":  150,
+                                         "description":  [
+                                                             "\u003cgray\u003eValider une quête secondaire existante.\u003c/gray\u003e"
+                                                         ]
+                                     }
+                                 ],
+                      "unlockOffsetDays":  0
+                  },
+                  {
+                      "number":  2,
+                      "title":  "L\u0027aventure continue",
+                      "available":  true,
+                      "description":  [
+                                          "\u003cgray\u003eDeuxième semaine de progression.\u003c/gray\u003e"
+                                      ],
+                      "quests":  [
+                                     {
+                                         "id":  "quest_main_2",
+                                         "xpReward":  250,
+                                         "description":  [
+                                                             "\u003cgray\u003eAvancer dans la quête principale.\u003c/gray\u003e"
+                                                         ]
+                                     }
+                                 ],
+                      "unlockOffsetDays":  7
+                  },
+                  {
+                      "number":  3,
+                      "title":  "Maîtrise",
+                      "available":  true,
+                      "description":  [
+                                          "\u003cgray\u003eSemaine verrouillée pour tester le calendrier.\u003c/gray\u003e"
+                                      ],
+                      "quests":  [
+                                     {
+                                         "id":  "quest_main_1",
+                                         "xpReward":  400,
+                                         "description":  [
+                                                             "\u003cgray\u003eLe déblocage est piloté par la saison.\u003c/gray\u003e"
+                                                         ]
+                                     }
+                                 ],
+                      "unlockOffsetDays":  14
+                  }
+              ],
+    "layout":  {
+                   "size":  54,
+                   "weekSlots":  [
+                                     "10-16"
+                                 ],
+                   "tierButtonSlot":  31,
+                   "questSlots":  [
+                                      "10-16",
+                                      "19-25",
+                                      "28-34"
+                                  ],
+                   "questPreviousSlot":  45,
+                   "questNextSlot":  53,
+                   "questSortSlot":  46,
+                   "questBackSlot":  48,
+                   "tierMenuSize":  54,
+                   "tierMenuPreviousSlot":  37,
+                   "tierMenuNextSlot":  43,
+                   "tierMenuBackSlot":  40,
+                   "previousWeekSlot":  9,
+                   "nextWeekSlot":  17,
+                   "closeSlot":  49,
+                   "infoSlot":  50
+               },
+    "schedule":  {
+                     "start":  "2026-08-01T00:00:00",
+                     "end":  "2026-12-31T23:59:59",
+                     "weekDurationDays":  7,
+                     "timezone":  "Europe/Paris"
+                 },
+    "xp":  {
+               "max":  5000,
+               "levels":  [
+                              100,
+                              250,
+                              500,
+                              900,
+                              1400
+                          ]
+           },
+    "buttons":  {
+                    "fill":  {
+                                 "name":  " ",
+                                 "lore":  [
+
+                                          ]
+                             },
+                    "weekLocked":  {
+                                       "name":  "\u003cdark_gray\u003eSemaine {week_number} - verrouillée",
+                                       "lore":  [
+                                                    "\u003cgray\u003e{week_title}",
+                                                    "\u003cgray\u003eDéblocage : {week_release}"
+                                                ]
+                                   },
+                    "weekAvailable":  {
+                                          "name":  "\u003cgreen\u003eSemaine {week_number} - disponible",
+                                          "lore":  [
+                                                       "\u003cgray\u003e{week_title}",
+                                                       "\u003cgray\u003eQuêtes : {quests_total}",
+                                                       "\u003cyellow\u003eClic gauche \u003e quêtes"
+                                                   ]
+                                      },
+                    "weekActive":  {
+                                       "name":  "\u003cgold\u003eSemaine {week_number} - active",
+                                       "lore":  [
+                                                    "\u003cgray\u003e{week_title}",
+                                                    "\u003cgray\u003eQuêtes : {quests_total}",
+                                                    "\u003cyellow\u003eClic gauche \u003e quêtes"
+                                                ]
+                                   },
+                    "weekCompleted":  {
+                                          "name":  "\u003caqua\u003eSemaine {week_number} - terminée",
+                                          "lore":  [
+                                                       "\u003cgray\u003e{week_title}",
+                                                       "\u003cgray\u003eQuêtes complétées : {quests_completed}"
+                                                   ]
+                                      },
+                    "tierLocked":  {
+                                       "name":  "\u003cdark_gray\u003e{reward_name}",
+                                       "lore":  [
+                                                    "\u003cgray\u003ePalier {tier_level}",
+                                                    "\u003cgray\u003eNiveau requis : {reward_level_required}",
+                                                    "\u003cred\u003e{reward_state}"
+                                                ]
+                                   },
+                    "tierUnlocked":  {
+                                         "name":  "\u003cgreen\u003e{reward_name}",
+                                         "lore":  [
+                                                      "\u003cgray\u003ePalier {tier_level}",
+                                                      "\u003cgray\u003eNiveau requis : {reward_level_required}",
+                                                      "\u003cyellow\u003eClic gauche \u003e réclamer"
+                                                  ]
+                                     },
+                    "tierCurrent":  {
+                                        "name":  "\u003caqua\u003e{reward_name}",
+                                        "lore":  [
+                                                     "\u003cgray\u003ePalier {tier_level}",
+                                                     "\u003cgreen\u003e{reward_state}"
+                                                 ]
+                                    },
+                    "questLocked":  {
+                                        "name":  "\u003cdark_gray\u003e{quest_name}",
+                                        "lore":  [
+                                                     "\u003cgray\u003eSemaine {week_number}",
+                                                     "\u003cred\u003e{quest_status}",
+                                                     "{quest_description}"
+                                                 ]
+                                    },
+                    "questAvailable":  {
+                                           "name":  "\u003cyellow\u003e{quest_name}",
+                                           "lore":  [
+                                                        "\u003cgray\u003eSemaine {week_number}",
+                                                        "\u003cwhite\u003e{quest_status}",
+                                                        "\u003cgray\u003eXP : à configurer",
+                                                        "{quest_description}"
+                                                    ]
+                                       },
+                    "questActive":  {
+                                        "name":  "\u003cgold\u003e{quest_name}",
+                                        "lore":  [
+                                                     "\u003cgray\u003eSemaine {week_number}",
+                                                     "\u003cwhite\u003e{quest_status}",
+                                                     "\u003cgray\u003eProgression : {quest_progress}",
+                                                     "{quest_description}"
+                                                 ]
+                                    },
+                    "questCompleted":  {
+                                           "name":  "\u003cgreen\u003e{quest_name}",
+                                           "lore":  [
+                                                        "\u003cgray\u003eSemaine {week_number}",
+                                                        "\u003cgreen\u003e{quest_status}",
+                                                        "{quest_description}"
+                                                    ]
+                                       },
+                    "questPrevious":  {
+                                          "name":  "\u003cyellow\u003eQuêtes précédentes",
+                                          "lore":  [
+                                                       "\u003cgray\u003ePage {quest_page}/{quest_max_page}"
+                                                   ]
+                                      },
+                    "questNext":  {
+                                      "name":  "\u003cyellow\u003eQuêtes suivantes",
+                                      "lore":  [
+                                                   "\u003cgray\u003ePage {quest_page}/{quest_max_page}"
+                                               ]
+                                  },
+                    "questSort":  {
+                                      "name":  "\u003cgold\u003eTri : {quest_sort}",
+                                      "lore":  [
+                                                   "\u003cgray\u003eFiltrées : {quest_filtered}/{quest_total}",
+                                                   "\u003cyellow\u003eClic gauche \u003e changer"
+                                               ]
+                                  },
+                    "questBack":  {
+                                      "name":  "\u003cyellow\u003eRetour accueil",
+                                      "lore":  [
+                                                   "\u003cgray\u003eRevenir au résumé de la saison."
+                                               ]
+                                  },
+                    "previousWeek":  {
+                                         "name":  "\u003cyellow\u003eSemaines précédentes",
+                                         "lore":  [
+                                                      "\u003cgray\u003ePage {page}/{max_page}"
+                                                  ]
+                                     },
+                    "nextWeek":  {
+                                     "name":  "\u003cyellow\u003eSemaines suivantes",
+                                     "lore":  [
+                                                  "\u003cgray\u003ePage {page}/{max_page}"
+                                              ]
+                                 },
+                    "tierMenuOpen":  {
+                                         "name":  "\u003cgold\u003eGains du Battle Pass",
+                                         "lore":  [
+                                                      "\u003cgray\u003eNiveau actuel : {tier_current_level}",
+                                                      "\u003cgray\u003eDisponibles : {tier_unlocked}",
+                                                      "\u003cyellow\u003eClic gauche \u003e ouvrir"
+                                                  ]
+                                     },
+                    "tierMenuPrevious":  {
+                                             "name":  "\u003cyellow\u003eGains précédents",
+                                             "lore":  [
+                                                          "\u003cgray\u003ePage {reward_page}/{reward_max_page}"
+                                                      ]
+                                         },
+                    "tierMenuNext":  {
+                                         "name":  "\u003cyellow\u003eGains suivants",
+                                         "lore":  [
+                                                      "\u003cgray\u003ePage {reward_page}/{reward_max_page}"
+                                                  ]
+                                     },
+                    "tierMenuBack":  {
+                                         "name":  "\u003cyellow\u003eRetour accueil",
+                                         "lore":  [
+                                                      "\u003cgray\u003eRevenir au résumé de la saison."
+                                                  ]
+                                     },
+                    "info":  {
+                                 "name":  "\u003cgold\u003eInformations semaine",
+                                 "lore":  [
+                                              "\u003cgray\u003eAfficher le détail dans le chat."
+                                          ]
+                             },
+                    "close":  {
+                                  "name":  "\u003cred\u003eFermer",
+                                  "lore":  [
+                                               "\u003cgray\u003eFermer le Battle Pass."
+                                           ]
+                              }
+                }
+}

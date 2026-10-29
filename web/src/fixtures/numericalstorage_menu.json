@@ -1,0 +1,86 @@
+{
+    "id":  "ns_test_menu_internal",
+    "name":  "Ouvrir NS interne - action numericalstorage_menu",
+    "type":  "numericalstorage_menu",
+    "definition":  "ns_test_internal",
+    "layoutPool":  [
+                       {
+                           "case":  "simple",
+                           "value":  {
+                                         "id":  "ns_test_action_layout",
+                                         "items":  [
+                                                       {
+                                                           "x":  4,
+                                                           "y":  0,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ENDER_CHEST"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003caqua\u003eAction numericalstorage_menu"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "lore",
+                                                                                                             "value":  {
+                                                                                                                           "lore":  "\u003cgray\u003eDéclenche cette entrée via /tw trigger\n\u003cgray\u003eSolde : \u003cwhite\u003e\u003cns_balance:ns_test_internal\u003e"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    }
+                                                       },
+                                                       {
+                                                           "x":  4,
+                                                           "y":  3,
+                                                           "item":  {
+                                                                        "case":  "custom_item",
+                                                                        "value":  {
+                                                                                      "components":  [
+                                                                                                         {
+                                                                                                             "case":  "material",
+                                                                                                             "value":  {
+                                                                                                                           "material":  "ARROW"
+                                                                                                                       }
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "case":  "item_name",
+                                                                                                             "value":  {
+                                                                                                                           "name":  "\u003cyellow\u003eRetour"
+                                                                                                                       }
+                                                                                                         }
+                                                                                                     ]
+                                                                                  }
+                                                                    },
+                                                           "interactionList":  [
+                                                                                   {
+                                                                                       "type":  "LEFT_CLICK",
+                                                                                       "commands":  [
+                                                                                                        "gui:close"
+                                                                                                    ]
+                                                                                   }
+                                                                               ]
+                                                       }
+                                                   ]
+                                     }
+                       }
+                   ],
+    "mainLayoutId":  "ns_test_action_layout",
+    "triggers":  [
+
+                 ],
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ]
+}

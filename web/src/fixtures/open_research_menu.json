@@ -1,0 +1,17 @@
+{
+    "id":  "luMx7wEPa9KlKuy",
+    "name":  "ouvrir_le_menu_de_recherche",
+    "type":  "open_research_menu",
+    "criteria":  [
+
+                 ],
+    "modifiers":  [
+
+                  ],
+    "triggers":  [
+
+                 ],
+    "menuType":  "main",
+    "categoryId":  "",
+    "slotId":  ""
+}
