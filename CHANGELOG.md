@@ -38,11 +38,20 @@
   `packRebuildAutomatically` is off by default (a rebuild sends the pack again to every player online): the command is then only logged for the admin. A reload that changes nothing never asks again; a pending rebuild is cancelled at stop and asked again at the next load. The content carries a
   stamp, `assets/gui/omnigui.fingerprint`, read back from the pack the plugin built; a pack that still lacks
   the content is reported, never rebuilt in a loop.
+- ItemsAdder: OmniGUI only touches the files it wrote. They are listed in `contents/omnigui/resourcepack/.omnigui-owned`;
+  a file of another pack at the same path is kept (with a warning) and never deleted, and a non-empty
+  `contents/omnigui` without that list is left alone with a warning instead of being taken over. Symbolic
+  links and Windows junctions on the way are refused. When another provider is chosen, the listed files are
+  removed (run `/iazip` afterwards); nothing is done if ItemsAdder is gone. An asset path the pack cannot hold
+  (`:`, `\`, leaving the folder) is reported once instead of skipped silently.
+- Nexo is read by reflection: it is no longer a compile dependency, so a Nexo update cannot break the build.
+  A pack plugin whose event class is missing (too old a version) is reported and Standalone is used instead.
 - The glyphs of CraftEngine, Nexo and ItemsAdder are registered for titles. CraftEngine glyphs are measured from
   their textures as the client does (they used to be a fixed 16 pixels), every cell of a sheet is a glyph, offset
   characters advance by their offset, and a glyph sheet keeps its cut when a title glyph is moved to another
   height (the cut was lost before: the whole sheet was squashed into one cell). Nexo and ItemsAdder glyph readers
-  use the real plugin API; Oraxen is no longer detected through guessed class names.
+  use the real plugin API; Oraxen is no longer detected through guessed class names. Glyph widths are read
+  again when ItemsAdder or CraftEngine finish loading (the pack itself follows at the next load).
 
 ### New (live title)
 
