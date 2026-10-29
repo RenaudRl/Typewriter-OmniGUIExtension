@@ -314,6 +314,33 @@ class PackReadersTest {
     }
 
     @Test
+    fun `ItemsAdder - a contents folder that is a link leads outside the data folder and serves no icon`() {
+        val icon = PackTestFixtures.png(0x654321)
+        val elsewhere = PackTestFixtures.writeFolder(
+            folder.resolve("elsewhere/contents"),
+            mapOf(
+                "myitems/textures/item/ruby.png" to icon,
+                "raw/resourcepack/raw/textures/item/b.png" to icon,
+            ),
+        )
+        val data = Files.createDirectories(folder.resolve("itemsadder"))
+        val contents = data.resolve("contents")
+        Assume.assumeTrue("this system lets the test create no link", PackTestFixtures.link(contents, elsewhere))
+        try {
+            val reader = assertNotNull(ItemsAdderPackReader.create(loader, data, FakeCustomStack::class.java.name))
+
+            // the control: reached without the link, the same files are served
+            ItemsAdderContentFiles(elsewhere).use { assertContentEquals(icon, it.read("assets/myitems/textures/item/ruby.png", 1024)) }
+            reader.files().use {
+                assertNull(it.read("assets/myitems/textures/item/ruby.png", 1024), "a linked contents folder")
+                assertNull(it.read("assets/raw/textures/item/b.png", 1024), "a raw resource pack behind a linked contents folder")
+            }
+        } finally {
+            Files.deleteIfExists(contents)
+        }
+    }
+
+    @Test
     fun `data folders that do not exist are no sources`() {
         val missing = folder.resolve("none")
         assertTrue(Files.notExists(missing))

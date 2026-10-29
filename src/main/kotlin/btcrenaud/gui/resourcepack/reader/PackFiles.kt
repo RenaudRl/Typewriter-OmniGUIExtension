@@ -87,16 +87,17 @@ internal class ZipPackFiles(private val zip: Path, private val confinedTo: Path)
 /**
  * The content folders of ItemsAdder, `contents/<namespace>/`, seen as a pack: `assets/<namespace>/<rest>` is
  * `contents/<namespace>/<rest>` or, for a raw resource pack, `contents/<namespace>/resourcepack/<namespace>/<rest>`.
- * Everything stays confined to [contents]: a linked namespace folder is refused.
+ * Everything stays confined to [confinedTo] (the plugin's data folder, which holds [contents]): a linked namespace
+ * folder is refused, and so is a linked [contents] itself.
  */
-internal class ItemsAdderContentFiles(private val contents: Path) : PackFiles {
+internal class ItemsAdderContentFiles(private val contents: Path, private val confinedTo: Path = contents) : PackFiles {
     override fun read(relative: String, maxBytes: Int): ByteArray? {
         val match = ASSET.matchEntire(relative) ?: return null
         val namespace = match.groupValues[1]
         val rest = match.groupValues[2]
         val folder = PackPathGuard.resolveUnder(contents, namespace) ?: return null
-        return DirectoryPackFiles(folder, contents).read(rest, maxBytes)
-            ?: DirectoryPackFiles(folder.resolve("resourcepack").resolve(namespace), contents).read(rest, maxBytes)
+        return DirectoryPackFiles(folder, confinedTo).read(rest, maxBytes)
+            ?: DirectoryPackFiles(folder.resolve("resourcepack").resolve(namespace), confinedTo).read(rest, maxBytes)
     }
 
     private companion object {

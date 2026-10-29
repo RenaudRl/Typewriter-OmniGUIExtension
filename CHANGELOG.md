@@ -53,8 +53,8 @@
   announcing 30000 x 30000 is a 404, like any other refusal); a session has at most 4 lookups running at once
   (the next gets a 429; an answer already in memory does not count); a pack archive is opened once per lookup, and
   a source that cannot be read is logged once, not once per request; pack archives (`pack.zip`, `generated.zip`)
-  and Nexo's `pack/` folder must stay under the plugin's data folder, symbolic links and Windows junctions on the
-  way are refused; the plugin manager is asked before the host hops to the IO dispatcher, never from an IO thread.
+  and the `pack/` folder of Nexo and the `contents/` folder of ItemsAdder must stay under the plugin's data folder,
+  symbolic links and Windows junctions on the way (a linked `contents/` included) are refused; the plugin manager is asked before the host hops to the IO dispatcher, never from an IO thread.
 
 ### New (resource pack)
 
