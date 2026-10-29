@@ -227,6 +227,19 @@ class DemoPackTest {
     }
 
     @Test
+    fun `no shipped demo slot lets the player take its item`() {
+        fun takes(element: com.google.gson.JsonElement): Boolean = when {
+            element.isJsonObject -> element.asJsonObject.entrySet().any { (key, value) ->
+                (key == "allowPickup" && value.isJsonPrimitive && value.asBoolean) || takes(value)
+            }
+            element.isJsonArray -> element.asJsonArray.any(::takes)
+            else -> false
+        }
+        // Outside a storage a pickable decoration item is an unlimited supply.
+        assertFalse(DemoPackResources.load().any(::takes))
+    }
+
+    @Test
     fun `the resource is valid json`() {
         assertTrue(JsonParser.parseString(javaClass.getResource(DemoPackNames.RESOURCE)!!.readText()).isJsonArray)
     }

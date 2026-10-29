@@ -36,7 +36,7 @@
          "interactionList": [
            {"type": "LEFT_CLICK", "commands": ["gui:sound minecraft:ui.button.click"], "triggers": [], "closeMenu": false, "executeReturn": false},
            {"type": "RIGHT_CLICK", "commands": [], "triggers": [], "closeMenu": true, "executeReturn": false}]},
-        {"x": 7, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "NETHER_STAR"}}]}}, "displayName": "<light_purple>Pickable item", "lore": ["<gray>allowPickup lets the player take it", "<gray>onto the cursor."], "allowPickup": true},
+        {"x": 7, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "NETHER_STAR"}}]}}, "displayName": "<light_purple>Fixed item", "lore": ["<gray>A decoration slot: the item stays put.", "<gray>Only a storage slot lets it be taken."]},
         {"x": 4, "y": 3, "count": 3, "direction": "right", "gap": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "LIME_DYE"}}]}}, "displayName": "<green>Repeated slot", "lore": ["<gray>One entry, three slots,", "<gray>one empty slot between them (gap 2)."]},
         {"x": 8, "y": 4, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
          "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]}

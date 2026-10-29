@@ -12,6 +12,7 @@
   only if it is a plain word (`[A-Za-z0-9#_.+-]*`), otherwise it is dropped: `<shift:N>`, `<gui_line>` and a closing
   `>` could pass the previous escaping.
 - Placeholders with a space (`%some placeholder%`) are resolved in titles again, as PlaceholderAPI does.
+- The demo menu "Menu styles" no longer sets `allowPickup` on its NETHER_STAR: the item could be taken endlessly.
 
 ### New (Vanilla default theme and demo pack)
 
