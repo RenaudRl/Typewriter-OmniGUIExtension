@@ -1,0 +1,4 @@
+# Provenance of every non-class file in the OmniGUI jar (checked by the Gradle task verifyAssetProvenance).
+# Format: path in the jar | sha256 | author | licence / origin. Anything not listed here fails the build.
+# Never list a Mojang asset (textures, fonts, sounds): the guard also refuses .ttf/.otf and Mojang-style PNG paths.
+btcrenaud/gui/fonts/vanilla-alphabet.json | f07260141ef5a1ccbc937df45b023832f54014c9adae81dd1fe41c59c6bfa872 | BTC Studio (renaud) | GPLv3 with exception (repository licence); data file: provider layout copied from the client font definition minecraft:default plus glyph advances measured on client 26.3 (commit fc7c3bc), no texture inside. Origin to be confirmed by the owner.
