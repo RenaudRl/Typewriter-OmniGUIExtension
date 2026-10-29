@@ -1,6 +1,7 @@
 package btcrenaud.gui.demo
 
 import btcrenaud.gui.EngineLoggerStub
+import btcrenaud.gui.api.SlotRepetition
 import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.web.FakeStaging
 import com.google.gson.JsonObject
@@ -237,6 +238,30 @@ class DemoPackTest {
         }
         // Outside a storage a pickable decoration item is an unlimited supply.
         assertFalse(DemoPackResources.load().any(::takes))
+    }
+
+    @Test
+    fun `no shipped demo layout puts two slots on the same cell`() {
+        // SlotOverlay needs Bukkit items, so the cells are expanded from the JSON with the same SlotRepetition the render uses.
+        fun JsonObject.int(key: String, default: Int) = get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: default
+        val overlaps = mutableListOf<String>()
+        for (menu in DemoPackResources.load()) {
+            for (layout in menu.getAsJsonArray("layoutPool").map { it.asJsonObject }) {
+                if (layout.get("case").asString != "simple") continue
+                val value = layout.getAsJsonObject("value")
+                val seen = HashSet<Pair<Int, Int>>()
+                for (slot in value.getAsJsonArray("items").map { it.asJsonObject }) {
+                    val cells = SlotRepetition.expand(
+                        slot.int("x", 0), slot.int("y", 0), slot.get("direction")?.asString,
+                        slot.int("count", 1), slot.int("gap", 1), slot.int("repeatY", 1),
+                    )
+                    cells.filterNot(seen::add).forEach { (x, y) ->
+                        overlaps += "${menu.get("id").asString}/${value.get("id").asString} at (x=$x, y=$y)"
+                    }
+                }
+            }
+        }
+        assertEquals(emptyList(), overlaps)
     }
 
     @Test

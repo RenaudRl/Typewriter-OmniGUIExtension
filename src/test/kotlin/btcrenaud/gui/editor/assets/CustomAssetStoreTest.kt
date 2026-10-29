@@ -167,9 +167,11 @@ class CustomAssetStoreTest {
             chunk("tEXt", "Comment\u0000<script>alert(1)</script>".toByteArray()) + chunk("eXIf", ByteArray(6)) +
             plain.copyOfRange(33, plain.size)
 
-        assertIs<CustomAssetStore.Result.Stored>(store.store("exported", exported))
+        val stored = assertIs<CustomAssetStore.Result.Stored>(store.store("exported", exported))
 
         val written = Files.readAllBytes(dir.resolve("custom/exported.png"))
+        assertEquals(written.size, stored.storedBytes)
+        assertTrue(stored.storedBytes < exported.size)
         assertContentEquals(plain.copyOf(33) + phys + plain.copyOfRange(33, plain.size), written)
         val text = String(written, Charsets.ISO_8859_1)
         listOf("iCCP", "tEXt", "eXIf", "<script>").forEach { assertTrue(it !in text, it) }
