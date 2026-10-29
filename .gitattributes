@@ -2,3 +2,5 @@
 * text=auto
 # web/src/fixtures/stateCases.threeValued.json must stay the same bytes (task webStateCases).
 src/test/resources/fixtures/stateCases.json text eol=lf
+# Listed by sha256 in asset-provenance.txt: the bytes must not depend on the checkout's line endings.
+src/main/resources/btcrenaud/gui/demo/omnigui-demo-menus.json text eol=lf
