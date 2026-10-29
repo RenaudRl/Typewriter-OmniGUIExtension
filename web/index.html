@@ -4,10 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BTC GUI Editor</title>
-    <!-- Servi à l'exécution par Ktor (le profil public ne le sert pas : 404, sans effet), jamais bundlé : chemin
-         absolu pour que Vite le laisse tel quel. Aucun gestionnaire inline (la CSP l'interdit) : runtimeConfig()
-         retombe sur {} quand le script manque. -->
-    <script src="/gui-config.js"></script>
+    <!-- /gui-config.js (servi à l'exécution par Ktor, jamais bundlé) n'est plus une balise ici : le profil public ne le
+         sert pas (404, erreur MIME en console). src/net/configScript.ts l'ajoute une fois le profil BTC connu. -->
   </head>
   <body>
     <div id="root"></div>

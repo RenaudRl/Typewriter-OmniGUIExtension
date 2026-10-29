@@ -3,7 +3,8 @@ import App from './App'
 import { LoginScreen } from './components/LoginScreen'
 import { browserClientAssetStore } from './clientjar/clientAssetStore'
 import { restoreClientJar } from './clientjar/importClientJar'
-import { resolveEntry, type Entry } from './net/entryGate'
+import { loadConfigScript } from './net/configScript'
+import { openLinkFromHash, resolveEntry, type Entry, type SignInNotice } from './net/entryGate'
 import { getProfile, onProfileChange, usesSessionAuth } from './net/health'
 import { wsClient } from './net/wsClient'
 import { initMcFont } from './render/mcfont'
@@ -13,7 +14,11 @@ let entryOnce: Promise<Entry> | null = null
 
 /** Once per page load: the link code is consumed by the first call, a remount (StrictMode) must not ask again. */
 function firstEntry(): Promise<Entry> {
-  entryOnce ??= resolveEntry({ win: window, fetchImpl: fetch.bind(globalThis) })
+  entryOnce ??= resolveEntry({
+    win: window,
+    fetchImpl: fetch.bind(globalThis),
+    loadRuntimeConfig: () => loadConfigScript(document),
+  })
   return entryOnce
 }
 
@@ -26,6 +31,8 @@ export default function Root() {
   const [entry, setEntry] = useState<Entry | null>(null)
   const connection = useEditorStore((s) => s.connection)
   const profile = useSyncExternalStore(onProfileChange, getProfile)
+  // Why a link opened in this already open page was refused; shown by the sign-in screen.
+  const [linkNotice, setLinkNotice] = useState<SignInNotice | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -35,6 +42,25 @@ export default function Root() {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  // A new `/#code=...` link opened in this tab only changes the fragment: no reload, so it is taken here.
+  useEffect(() => {
+    const onHashChange = () => {
+      void openLinkFromHash({ win: window, fetchImpl: fetch.bind(globalThis) }).then((outcome) => {
+        if (!outcome) return
+        if (outcome.ok) {
+          setLinkNotice(null)
+          setEntry({ phase: 'ready' })
+          wsClient.connect()
+        } else if (useEditorStore.getState().connection !== 'connected') {
+          // A used link must not cover an editor whose session is alive.
+          setLinkNotice(outcome.reason)
+        }
+      })
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
   useEffect(() => {
@@ -50,12 +76,17 @@ export default function Root() {
   }, [profile])
 
   if (!entry) return null
-  if (entry.phase === 'login') return <LoginScreen notice={entry.notice} onSignedIn={() => setEntry({ phase: 'ready' })} />
+  if (entry.phase === 'login') {
+    const loginNotice = linkNotice ?? entry.notice
+    return <LoginScreen key={loginNotice} notice={loginNotice} onSignedIn={() => setEntry({ phase: 'ready' })} />
+  }
+  // After a publish started from this page the host restarts and forgets every session: say so, rather than a bare form.
+  const notice = wsClient.restartedAfterPublish ? 'restarted' : linkNotice
   return (
     <>
       <App />
       {usesSessionAuth() && connection === 'unauthorized' && (
-        <LoginScreen notice={null} onSignedIn={() => wsClient.connect()} />
+        <LoginScreen key={notice} notice={notice} onSignedIn={() => wsClient.connect()} />
       )}
     </>
   )

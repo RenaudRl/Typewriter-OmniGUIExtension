@@ -47,6 +47,15 @@ class WsClient {
   private manuallyClosed = false
   private awaitingReload = false
   private ownerOfflineFlag = false
+  private restartedAfterPublishFlag = false
+
+  /**
+   * True when the sign-in state follows a publish started from this page: the host restarted its editor and lost the
+   * sessions, so the sign-in screen can say why. Cleared when a socket opens again.
+   */
+  get restartedAfterPublish(): boolean {
+    return this.restartedAfterPublishFlag
+  }
 
   /** True while the last close was a 1013 `ownerOffline`: the status bar explains it, reconnection goes on. */
   get ownerOffline(): boolean {
@@ -115,6 +124,7 @@ class WsClient {
     socket.onopen = () => {
       this.reconnectAttempt = 0
       this.awaitingReload = false
+      this.restartedAfterPublishFlag = false
       this.ownerOfflineFlag = false
       this.setStatus('connected')
     }
@@ -138,8 +148,7 @@ class WsClient {
       )
       // 1008 = policy violation → invalid token or closed session, don't hammer the server.
       if (event.code === 1008) {
-        this.awaitingReload = false
-        this.setStatus('unauthorized')
+        this.signOutAfterReload()
         return
       }
       this.setStatus('disconnected')
@@ -200,12 +209,18 @@ class WsClient {
         return
       }
       if (!health.authenticated) {
-        this.awaitingReload = false
-        this.setStatus('unauthorized')
+        this.signOutAfterReload()
         return
       }
     }
     this.connect()
+  }
+
+  /** The sign-in state; when a publish reload was pending, it is what lost the session, and the screen says so. */
+  private signOutAfterReload(): void {
+    this.restartedAfterPublishFlag = this.awaitingReload
+    this.awaitingReload = false
+    this.setStatus('unauthorized')
   }
 
   private handleFrame(raw: string): void {

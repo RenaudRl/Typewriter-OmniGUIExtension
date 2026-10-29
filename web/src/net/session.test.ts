@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolveEntry } from './entryGate'
+import { loadConfigScript } from './configScript'
+import { openLinkFromHash, resolveEntry } from './entryGate'
 import { LEGACY_PROFILE, setProfile } from './health'
 import { closeSession, openSession, takeLinkCode } from './session'
 
@@ -119,5 +120,79 @@ describe('resolveEntry', () => {
   it('takes a server without a health answer for the inherited editor', async () => {
     const entry = await resolveEntry({ win: page(''), fetchImpl: (() => Promise.reject(new Error('down'))) as unknown as typeof fetch })
     expect(entry).toEqual({ phase: 'ready' })
+  })
+
+  it('loads the runtime config script for the inherited editor only, never for the public host', async () => {
+    const loadRuntimeConfig = vi.fn(async () => {})
+    await resolveEntry({ win: page(''), fetchImpl: (async () => json({ status: 'ok' })) as unknown as typeof fetch, loadRuntimeConfig })
+    expect(loadRuntimeConfig).toHaveBeenCalledTimes(1)
+
+    await resolveEntry({ win: page(''), fetchImpl: (() => Promise.reject(new Error('down'))) as unknown as typeof fetch, loadRuntimeConfig })
+    expect(loadRuntimeConfig).toHaveBeenCalledTimes(2)
+
+    setProfile(LEGACY_PROFILE)
+    await resolveEntry({ win: page(''), fetchImpl: (async () => json(PUBLIC_SIGNED_IN)) as unknown as typeof fetch, loadRuntimeConfig })
+    expect(loadRuntimeConfig).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('loadConfigScript', () => {
+  function fakeDocument() {
+    const script: { src?: string; onload?: () => void; onerror?: () => void } = {}
+    const doc = { createElement: vi.fn(() => script), head: { appendChild: vi.fn() } }
+    return { doc: doc as unknown as Pick<Document, 'createElement' | 'head'>, script, appendChild: doc.head.appendChild }
+  }
+
+  it('adds the script and resolves once it loaded', async () => {
+    const { doc, script, appendChild } = fakeDocument()
+    const done = loadConfigScript(doc)
+    expect(script.src).toBe('/gui-config.js')
+    expect(appendChild).toHaveBeenCalledWith(script)
+    script.onload?.()
+    await expect(done).resolves.toBeUndefined()
+  })
+
+  it('resolves too when the script is missing (404), the config then stays empty', async () => {
+    const { doc, script } = fakeDocument()
+    const done = loadConfigScript(doc)
+    script.onerror?.()
+    await expect(done).resolves.toBeUndefined()
+  })
+})
+
+describe('openLinkFromHash (link opened in a page already open)', () => {
+  it('takes the new code, wipes the fragment and exchanges it for a session', async () => {
+    setProfile({ kind: 'public', capabilities: new Set(['auth.session']) })
+    const win = page('#code=second')
+    const fetchImpl = vi.fn(async () => json(PUBLIC_SIGNED_IN))
+
+    const outcome = await openLinkFromHash({ win, fetchImpl: fetchImpl as unknown as typeof fetch })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/')
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/session')
+    expect(JSON.parse(init.body as string)).toEqual({ code: 'second' })
+  })
+
+  it('reports a refused code', async () => {
+    setProfile({ kind: 'public', capabilities: new Set(['auth.session']) })
+    const outcome = await openLinkFromHash({ win: page('#code=used'), fetchImpl: (async () => json({}, 401)) as unknown as typeof fetch })
+    expect(outcome).toEqual({ ok: false, reason: 'invalid' })
+  })
+
+  it('does nothing without a code in the fragment', async () => {
+    setProfile({ kind: 'public', capabilities: new Set(['auth.session']) })
+    const fetchImpl = vi.fn()
+    expect(await openLinkFromHash({ win: page('#other=1'), fetchImpl: fetchImpl as unknown as typeof fetch })).toBeNull()
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('leaves the fragment of the inherited editor alone', async () => {
+    const win = page('#code=abc')
+    const fetchImpl = vi.fn()
+    expect(await openLinkFromHash({ win, fetchImpl: fetchImpl as unknown as typeof fetch })).toBeNull()
+    expect(win.history.replaceState).not.toHaveBeenCalled()
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 })

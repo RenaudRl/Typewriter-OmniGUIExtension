@@ -370,7 +370,7 @@ export default function App() {
                     <p className="panel-info">
                       {ui(
                         'Cette action publie toutes les pages du staging Typewriter, pas uniquement le menu sélectionné.',
-                        'This publishes every page of the Typewriter staging, not only the selected menu. The editor restarts afterwards.',
+                        'This publishes every page of the Typewriter staging, not only the selected menu. The editor restarts afterwards: you will need a new link (run /tw omnigui editor in game).',
                       )}
                     </p>
                     <p>

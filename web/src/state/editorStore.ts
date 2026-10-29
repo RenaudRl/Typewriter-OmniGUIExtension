@@ -754,7 +754,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           ? { vocabulary: parsed, vocabularyStatus: 'ready' }
           : { vocabulary: null, vocabularyStatus: 'failed' })
       } catch (error) {
-        console.warn('[vocabulary] Listes serveur indisponibles :', error)
+        console.warn('[vocabulary] Server lists unavailable:', error)
         set({ vocabulary: null, vocabularyStatus: 'failed' })
       }
     },
@@ -767,7 +767,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const parsed = FetchVanillaOverridesResponseSchema.parse(raw)
         set({ vanillaOverrides: parsed.success ? parsed.overrides : {} })
       } catch (error) {
-        console.warn('[textures] Surcharges du resource pack indisponibles :', error)
+        console.warn('[textures] Resource pack overrides unavailable:', error)
         set({ vanillaOverrides: {} })
       }
     },

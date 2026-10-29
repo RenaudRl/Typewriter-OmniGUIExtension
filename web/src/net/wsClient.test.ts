@@ -158,6 +158,36 @@ describe('session mode (public profile)', () => {
     expect(FakeSocket.instances).toHaveLength(1)
   })
 
+  it('flags the sign-in state that follows a publish started from this page, until a socket opens again', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: false })))
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+    wsClient.expectReload()
+
+    lastSocket().drop(1001)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(statuses.at(-1)).toBe('unauthorized')
+    expect(wsClient.restartedAfterPublish).toBe(true)
+    wsClient.connect()
+    lastSocket().open()
+    expect(wsClient.restartedAfterPublish).toBe(false)
+  })
+
+  it('does not flag a sign-in state that no publish of this page caused', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: false })))
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+
+    lastSocket().drop(1006)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(statuses.at(-1)).toBe('unauthorized')
+    expect(wsClient.restartedAfterPublish).toBe(false)
+  })
+
   it('keeps retrying while the host is still restarting, then reconnects once it answers', async () => {
     let up = false
     vi.stubGlobal('fetch', async () => {
