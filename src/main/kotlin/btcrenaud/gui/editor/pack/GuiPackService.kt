@@ -32,6 +32,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.server.PluginDisableEvent
 import org.bukkit.event.server.PluginEnableEvent
+import org.bukkit.plugin.IllegalPluginAccessException
 import org.bukkit.plugin.Plugin
 import java.io.IOException
 import java.net.URI
@@ -196,9 +197,14 @@ object GuiPackService : Listener {
         if (Bukkit.getServer() != null) {
             Bukkit.getPluginManager().registerEvents(this, plugin)
             // Their glyphs load after they are enabled: read them again then, not only at the next build.
-            GlyphLoadEvents.register(plugin, current.glyphReloads, onLoaded = {
-                current.scope.launch { if (running === current) refreshGlyphs(current) }
-            })
+            try {
+                GlyphLoadEvents.register(plugin, current.glyphReloads, onLoaded = {
+                    current.scope.launch { if (running === current) refreshGlyphs(current) }
+                })
+            } catch (failure: IllegalPluginAccessException) {
+                // The extension is being disabled: the pack is still built, the glyphs are read at that build.
+                logger.warning("[GUI] The glyph reload events could not be registered: $failure")
+            }
         }
         return current.scope.launch { rebuild(current) }
     }
@@ -220,6 +226,9 @@ object GuiPackService : Listener {
         current.host?.close()
         current.waiting.clear()
     }
+
+    /** How many players wait for the first build to end; for the tests. */
+    internal fun waitingCount(): Int = running?.waiting?.size ?: 0
 
     /** The port the running host listens on, or null when nothing is hosted. */
     internal fun hostPort(): Int? = running?.host?.port
@@ -285,7 +294,8 @@ object GuiPackService : Listener {
             publishOnDisk(current)
             refreshGlyphs(current)
             val generated = generate(current.settings, current.host, current.carrier) { running === current }
-                ?: previousPack(current) ?: return
+                ?: previousPack(current)
+                ?: return current.waiting.clear() // nothing will be served: nobody is left waiting for a pack
             // A reload that came in during the build owns the next one.
             if (running !== current) return
             try {
@@ -361,7 +371,11 @@ object GuiPackService : Listener {
         if (current.carrier is ItemsAdderCarrier) return
         val data = PluginProbe.dataFolder(ItemsAdderCarrier.PLUGIN_NAME) ?: return
         try {
-            if (ItemsAdderCarrier.release(ItemsAdderCarrier.contentRoot(data))) {
+            // The generator's monitor: the hand-over of an earlier load runs inside it, and must be over (and a newer one not started) first.
+            val released = synchronized(StandalonePackGenerator) {
+                running === current && ItemsAdderCarrier.release(ItemsAdderCarrier.contentRoot(data))
+            }
+            if (released) {
                 logger.info("[GUI] The GUI files were taken out of ItemsAdder's contents/${ItemsAdderCarrier.CONTENT_FOLDER}: run /iazip so its pack follows.")
             }
         } catch (failure: IOException) {
@@ -455,8 +469,10 @@ object GuiPackService : Listener {
     private fun packPluginChanged(changed: Plugin) {
         val current = running ?: return
         if (changed === current.plugin || changed.name !in PackCarriers.PLUGIN_NAMES) return
+        // At shutdown every plugin is disabled in turn: scheduling for a disabled extension throws, and a restart would bind the host again.
+        if (!current.plugin.isEnabled) return
         Bukkit.getGlobalRegionScheduler().run(current.plugin) { _ ->
-            if (running === current) {
+            if (running === current && current.plugin.isEnabled) {
                 startWith(current.plugin, { configured() }, current.onFramesPublished, current.selectCarrier, current.dispatch)
             }
         }

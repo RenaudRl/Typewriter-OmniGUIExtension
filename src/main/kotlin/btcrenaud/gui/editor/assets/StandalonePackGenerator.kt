@@ -89,6 +89,8 @@ object StandalonePackGenerator {
             val zip = zipBytes(content)
             if (!isCurrent()) return null
             val changed = writeIfChanged(outputZip, zip)
+            // A superseded build must not resync the files of a pack plugin that the newer load owns.
+            if (!isCurrent()) return null
             handOver(content)
             // Not before: titles must never ask for frames that the written pack does not carry.
             if (!isCurrent()) return null

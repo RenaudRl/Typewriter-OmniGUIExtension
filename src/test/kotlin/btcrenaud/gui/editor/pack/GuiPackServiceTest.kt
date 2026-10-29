@@ -385,10 +385,43 @@ class GuiPackServiceTest {
         publishPage()
         var asked = 0
 
-        assertNull(GuiPackService.generate(settings(), null) { ++asked < 3 })
+        assertNull(GuiPackService.generate(settings(), null) { ++asked < 4 })
 
-        assertEquals(3, asked, "asked a third time before the frames are replaced")
+        assertEquals(4, asked, "asked a fourth time before the frames are replaced")
         assertNull(ViewportFrames[viewportKey], "the frames of the superseded build are not published")
+    }
+
+    @Test
+    fun `a build that becomes stale after the zip is written does not hand the content to the pack plugin`() {
+        publishPage()
+        val carrier = FakeCarrier()
+        var asked = 0
+
+        assertNull(GuiPackService.generate(settings(), null, carrier) { ++asked < 3 })
+
+        assertEquals(3, asked, "asked a third time before the hand-over")
+        assertTrue(carrier.published.isEmpty(), "a superseded build leaves the files of the pack plugin to the newer load")
+    }
+
+    @Test
+    fun `a first build that fails with no pack on disk leaves nobody waiting`() {
+        Files.createDirectories(dataFolder.resolve("gui"))
+        Files.writeString(dataFolder.resolve("gui/assets"), "not a folder")
+        val config = GuiConfigEntry(
+            packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = freePort(),
+            packPublicUrl = "http://play.example.com:8083", packSendOnJoin = false,
+        )
+        val player = UUID.randomUUID()
+
+        val job = whileBuildIsBlocked {
+            startHosted(config).also {
+                GuiPackService.requestPack(player, com.typewritermc.core.interaction.InteractionContext(emptyMap()))
+                assertEquals(1, GuiPackService.waitingCount(), "asked during the build")
+            }
+        }
+        runBlocking { withTimeout(60_000) { job.join() } }
+
+        assertEquals(0, GuiPackService.waitingCount(), "the build failed and nothing is served: the request is dropped")
     }
 
     @Test
