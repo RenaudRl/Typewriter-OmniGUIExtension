@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.web
 
 import btcrenaud.gui.GuiConfigEntry
+import btcrenaud.gui.demo.StagingLock
 import btcrenaud.gui.editor.assets.CustomAssetStore
 import btcrenaud.gui.editor.pack.PackSettings
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
@@ -74,7 +75,7 @@ internal class EditorApi(
             val hub = EditorSessionHub()
             val dispatcher = EditorRequestDispatcher(
                 pack = pack,
-                entryBridge = EntryBridgeService(),
+                entryBridge = EntryBridgeService(stagingLock = StagingLock.shared),
                 assetBridge = assets,
                 vocabulary = EditorVocabularyService(globalThread),
                 inGame = InGameTestService(plugin),
@@ -90,7 +91,7 @@ internal class EditorApi(
         }
 
         /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */
-        private fun assetsDir(plugin: Plugin) =
+        internal fun assetsDir(plugin: Plugin) =
             PackSettings.from(
                 runCatching { Query.find<GuiConfigEntry>().firstOrNull() }.getOrNull(),
                 plugin.dataFolder.toPath(),

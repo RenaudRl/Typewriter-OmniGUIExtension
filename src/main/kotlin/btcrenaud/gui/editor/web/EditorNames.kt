@@ -22,6 +22,10 @@ internal object EditorNames {
     const val SUBCOMMAND_EDITOR = "editor"
     const val PERMISSION_EDITOR = "typewriter.omnigui.editor"
 
+    /** `/tw omnigui demo`: writes the demo pages into the staging. */
+    const val SUBCOMMAND_DEMO = "demo"
+    const val PERMISSION_DEMO = "typewriter.omnigui.demo"
+
     /** Cookie name over plain http (local use); behind an https `public-url` it gets [HOST_COOKIE_PREFIX]. */
     const val SESSION_COOKIE = "omnigui_session"
 
@@ -36,6 +40,9 @@ internal object EditorNames {
 
     /** Snippet paths of the command replies (editable texts, rule 13). */
     const val SNIPPET_PREFIX = "content.omnigui.editor"
+
+    /** Snippet paths of the demo command replies. */
+    const val DEMO_SNIPPET_PREFIX = "content.omnigui.demo"
 
     const val CAPABILITY_AUTH_SESSION = "auth.session"
 

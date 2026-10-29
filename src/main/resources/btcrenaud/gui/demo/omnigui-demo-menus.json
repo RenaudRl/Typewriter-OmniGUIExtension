@@ -1,0 +1,108 @@
+[
+  {
+    "id": "omnigui_demo_index", "name": "omnigui_demo_index", "type": "open_gui",
+    "criteria": [], "modifiers": [], "triggers": [],
+    "guiType": "CUSTOM", "size": "SIZE_27",
+    "title": "<dark_gray>OmniGUI demo",
+    "mainLayoutId": "main",
+    "layoutPool": [
+      {"case": "simple", "value": {"id": "main", "items": [
+        {"x": 0, "y": 0, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GRAY_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
+        {"x": 0, "y": 2, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GRAY_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
+        {"x": 2, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BOOK"}}]}}, "displayName": "<yellow>Menu styles", "lore": ["<gray>Colored names, multi-line lore and", "<gray>a row of repeated filler slots."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_styles"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 4, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<aqua>Views and navigation", "lore": ["<gray>One menu, three views: the title and", "<gray>the content change in the same window."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_views"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 6, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "HOPPER"}}]}}, "displayName": "<green>Another container", "lore": ["<gray>The same page system on a", "<gray>five-slot hopper window."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_hopper"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 8, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BARRIER"}}]}}, "displayName": "<red>Close", "lore": ["<gray>Closes this menu."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": [], "triggers": [], "closeMenu": true, "executeReturn": false}]}
+      ]}}
+    ]
+  },
+  {
+    "id": "omnigui_demo_styles", "name": "omnigui_demo_styles", "type": "open_gui",
+    "criteria": [], "modifiers": [], "triggers": [],
+    "guiType": "CUSTOM", "size": "SIZE_54",
+    "title": "<gradient:#ffd24d:#ff7a59>Menu styles</gradient>",
+    "mainLayoutId": "main",
+    "layoutPool": [
+      {"case": "simple", "value": {"id": "main", "items": [
+        {"x": 0, "y": 0, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BLACK_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
+        {"x": 0, "y": 5, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BLACK_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
+        {"x": 1, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "DIAMOND"}}]}}, "displayName": "<gradient:#4facfe:#00f2fe>Gradient name</gradient>", "lore": ["<gray>MiniMessage works in names and lore."]},
+        {"x": 3, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "EMERALD"}}]}}, "displayName": "<rainbow>Rainbow name</rainbow>", "lore": ["<gray>Several lines are allowed:", "<green>- one", "<yellow>- two", "<red>- three"]},
+        {"x": 5, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GOLD_INGOT"}}]}}, "displayName": "<gold><bold>Bold gold</bold></gold>", "lore": ["<gray>Left click: plays a sound.", "<gray>Right click: closes the menu."],
+         "interactionList": [
+           {"type": "LEFT_CLICK", "commands": ["gui:sound minecraft:ui.button.click"], "triggers": [], "closeMenu": false, "executeReturn": false},
+           {"type": "RIGHT_CLICK", "commands": [], "triggers": [], "closeMenu": true, "executeReturn": false}]},
+        {"x": 7, "y": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "NETHER_STAR"}}]}}, "displayName": "<light_purple>Pickable item", "lore": ["<gray>allowPickup lets the player take it", "<gray>onto the cursor."], "allowPickup": true},
+        {"x": 4, "y": 3, "count": 3, "direction": "right", "gap": 2, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "LIME_DYE"}}]}}, "displayName": "<green>Repeated slot", "lore": ["<gray>One entry, three slots,", "<gray>one empty slot between them (gap 2)."]},
+        {"x": 8, "y": 4, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]}
+      ]}}
+    ]
+  },
+  {
+    "id": "omnigui_demo_views", "name": "omnigui_demo_views", "type": "open_gui",
+    "criteria": [], "modifiers": [], "triggers": [],
+    "guiType": "CUSTOM", "size": "SIZE_54",
+    "title": "<dark_gray>Views: overview",
+    "mainLayoutId": "root",
+    "defaultViewId": "overview",
+    "views": [
+      {"id": "overview", "name": "Overview", "title": "<dark_gray>Views: overview", "parentId": "", "frames": {"content": "overview_content"}, "criteria": []},
+      {"id": "items", "name": "Items", "title": "<dark_gray>Views: items", "parentId": "", "frames": {"content": "items_content"}, "criteria": []},
+      {"id": "help", "name": "Help", "title": "<dark_gray>Views: help", "parentId": "", "frames": {"content": "help_content"}, "criteria": []}
+    ],
+    "layoutPool": [
+      {"case": "frame", "value": {"id": "root", "frames": [{"id": "content", "x": 0, "y": 0, "width": 9, "height": 6, "layoutId": "@view"}]}},
+      {"case": "simple", "value": {"id": "overview_content", "items": [
+        {"x": 4, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BOOK"}}]}}, "displayName": "<yellow>Overview", "lore": ["<gray>A view is a screen of the same menu.", "<gray>Use the arrows on the bottom row to switch:", "<gray>the window stays open."]},
+        {"x": 3, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Previous", "lore": ["<gray>View: help."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view help"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 4, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "PAPER"}}]}}, "displayName": "<white>View 1 of 3", "lore": []},
+        {"x": 5, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Next", "lore": ["<gray>View: items."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view items"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 8, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]}
+      ]}},
+      {"case": "simple", "value": {"id": "items_content", "items": [
+        {"x": 2, "y": 2, "count": 5, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "AMETHYST_SHARD"}}]}}, "displayName": "<light_purple>Items view", "lore": ["<gray>Each view has its own layout", "<gray>in the layout pool of the menu."]},
+        {"x": 3, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Previous", "lore": ["<gray>View: overview."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view overview"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 4, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "PAPER"}}]}}, "displayName": "<white>View 2 of 3", "lore": []},
+        {"x": 5, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Next", "lore": ["<gray>View: help."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view help"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 8, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]}
+      ]}},
+      {"case": "simple", "value": {"id": "help_content", "items": [
+        {"x": 4, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "WRITABLE_BOOK"}}]}}, "displayName": "<green>Edit these menus", "lore": ["<gray>Run /tw omnigui editor to open the web editor,", "<gray>then change any text, item or button here.", "<gray>Publish to apply the changes."]},
+        {"x": 3, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Previous", "lore": ["<gray>View: items."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view items"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 4, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "PAPER"}}]}}, "displayName": "<white>View 3 of 3", "lore": []},
+        {"x": 5, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "ARROW"}}]}}, "displayName": "<aqua>Next", "lore": ["<gray>View: overview."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:view overview"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 8, "y": 5, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]}
+      ]}}
+    ]
+  },
+  {
+    "id": "omnigui_demo_hopper", "name": "omnigui_demo_hopper", "type": "open_gui",
+    "criteria": [], "modifiers": [], "triggers": [],
+    "guiType": "HOPPER",
+    "title": "<dark_gray>Hopper window",
+    "mainLayoutId": "main",
+    "layoutPool": [
+      {"case": "simple", "value": {"id": "main", "items": [
+        {"x": 0, "y": 0, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<yellow>Back to the index", "lore": ["<gray>Returns to the demo index."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_index"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
+        {"x": 2, "y": 0, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "HOPPER"}}]}}, "displayName": "<green>Five slots", "lore": ["<gray>Every container type of the game", "<gray>can be a menu: pick it in the editor."]},
+        {"x": 4, "y": 0, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BARRIER"}}]}}, "displayName": "<red>Close", "lore": ["<gray>Closes this menu."],
+         "interactionList": [{"type": "LEFT_CLICK", "commands": [], "triggers": [], "closeMenu": true, "executeReturn": false}]}
+      ]}}
+    ]
+  }
+]
