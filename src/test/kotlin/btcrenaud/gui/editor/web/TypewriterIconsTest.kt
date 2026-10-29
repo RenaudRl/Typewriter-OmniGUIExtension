@@ -116,6 +116,22 @@ class TypewriterIconsTest {
         assertNull(icons.png(id("oak_planks")))
     }
 
+    @Test
+    fun `read - a failed read answers absent for that request only and caches nothing, the icon is served once reading works`() {
+        val oak = CountingLoader.png()
+        val loader = CountingLoader.withStone("oak_planks" to oak)
+        val icons = TypewriterIcons(loader)
+        val cachedAfterProbe = icons.cachedCount
+
+        loader.failingStreams = true
+        assertNull(icons.png(id("oak_planks")))
+        assertEquals(cachedAfterProbe, icons.cachedCount, "a read failure is not remembered as an absence")
+
+        loader.failingStreams = false
+        assertContentEquals(oak, icons.png(id("oak_planks")))
+        assertEquals(cachedAfterProbe + 1, icons.cachedCount)
+    }
+
     // --- Sonde ---------------------------------------------------------------------------------------------------
 
     @Test

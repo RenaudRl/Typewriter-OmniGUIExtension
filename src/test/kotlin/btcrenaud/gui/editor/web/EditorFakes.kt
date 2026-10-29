@@ -169,9 +169,14 @@ internal class EditorFixture(
     /** What the permission check answers for any bound player; a test flips it to revoke the editor. */
     @Volatile
     var access: EditorAccess.Verdict = EditorAccess.Verdict.GRANTED
+    /** How many permission checks the host actually made. */
+    val accessChecks = java.util.concurrent.atomic.AtomicInteger()
     val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub, audit = { audits += it })
     val api = EditorApi(dispatcher, hub, assets, pack, log = { audits += it }, access = object : EditorAccess {
-        override suspend fun check(playerId: java.util.UUID) = access
+        override suspend fun check(playerId: java.util.UUID): EditorAccess.Verdict {
+            accessChecks.incrementAndGet()
+            return access
+        }
     }, icons = icons)
 
     /**

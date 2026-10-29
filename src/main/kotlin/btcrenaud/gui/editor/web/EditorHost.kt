@@ -136,7 +136,13 @@ internal class EditorHost(
     private suspend fun admit(sessionId: String?): Admission {
         val caller = sessions.callerOf(sessionId) ?: return Admission.Refused(EditorAccess.Verdict.REVOKED)
         val player = caller.playerId ?: return Admission.Admitted(caller)
-        return when (val verdict = api.access.check(player)) {
+        // REVOKED and UNKNOWN are never kept: REVOKED closes the session, UNKNOWN must be asked again.
+        val verdict = sessions.rememberedVerdict(sessionId) ?: api.access.check(player).also {
+            if (it == EditorAccess.Verdict.GRANTED || it == EditorAccess.Verdict.OWNER_OFFLINE) {
+                sessions.rememberVerdict(sessionId, it, EditorAccess.VERDICT_LIFETIME_MILLIS)
+            }
+        }
+        return when (verdict) {
             EditorAccess.Verdict.GRANTED -> Admission.Admitted(caller)
             EditorAccess.Verdict.REVOKED -> {
                 sessions.close(sessionId)

@@ -416,6 +416,7 @@ class EditorHostTest {
         val session = loginAs(host)
         val (_, socket) = http.openSocket(http.ownOrigin, session)
         socket.use {
+            now += EditorAccess.VERDICT_LIFETIME_MILLIS // the GRANTED verdict of the upgrade has run out
             fixture.access = EditorAccess.Verdict.REVOKED
             RawHttp.writeText(it, """{"id":"a","type":"fetchStatus"}""")
             val (opcode, payload) = RawHttp.readFrame(it)
@@ -442,8 +443,50 @@ class EditorHostTest {
             assertEquals(1013, RawHttp.closeCode(payload))
         }
         assertTrue(sessions.isValid(session))
+        now += EditorAccess.VERDICT_LIFETIME_MILLIS // the OWNER_OFFLINE verdict has run out
         fixture.access = EditorAccess.Verdict.GRANTED
         assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `permission - two close requests make one check, a request after the delay checks again`() {
+        val session = loginAs(host())
+        val before = fixture.accessChecks.get()
+
+        repeat(2) { assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status) }
+        assertEquals(before + 1, fixture.accessChecks.get(), "the second request reuses the verdict")
+
+        now += EditorAccess.VERDICT_LIFETIME_MILLIS - 1
+        http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session))
+        assertEquals(before + 1, fixture.accessChecks.get(), "still within the delay")
+
+        now += 1
+        http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session))
+        assertEquals(before + 2, fixture.accessChecks.get(), "after the delay the check runs again")
+    }
+
+    @Test
+    fun `permission - an offline owner's verdict is kept too, but an unanswered or revoked one never is`() {
+        val session = loginAs(host())
+        fixture.access = EditorAccess.Verdict.OWNER_OFFLINE
+        val before = fixture.accessChecks.get()
+        repeat(2) { assertEquals(503, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status) }
+        assertEquals(before + 1, fixture.accessChecks.get(), "OWNER_OFFLINE is kept")
+
+        now += EditorAccess.VERDICT_LIFETIME_MILLIS
+        fixture.access = EditorAccess.Verdict.UNKNOWN
+        val unknownFrom = fixture.accessChecks.get()
+        repeat(2) { assertEquals(503, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status) }
+        assertEquals(unknownFrom + 2, fixture.accessChecks.get(), "UNKNOWN is asked again each time")
+
+        // Right after a kept GRANTED, a revocation shows only once the delay is over, then closes the session.
+        fixture.access = EditorAccess.Verdict.GRANTED
+        assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+        fixture.access = EditorAccess.Verdict.REVOKED
+        assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status, "within the delay")
+        now += EditorAccess.VERDICT_LIFETIME_MILLIS
+        assertEquals(401, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+        assertFalse(sessions.isValid(session))
     }
 
     @Test
@@ -755,6 +798,7 @@ class EditorHostTest {
         assertEquals(200, upload(session, "audited", png(2, 2)).status)
         assertTrue("Editor audit: upload entry=audited by=${EditorFixture.PLAYER} result=ok" in fixture.audits, fixture.audits.toString())
 
+        now += EditorAccess.VERDICT_LIFETIME_MILLIS
         fixture.access = EditorAccess.Verdict.REVOKED
         assertEquals(401, upload(session, "late", png(2, 2)).status)
         assertFalse(java.nio.file.Files.exists(fixture.assetsDir.resolve("custom/late.png")))

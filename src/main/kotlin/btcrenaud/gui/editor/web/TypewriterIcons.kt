@@ -49,18 +49,20 @@ internal class TypewriterIcons(private val loader: ClassLoader?, private val cap
     private fun lookup(id: MaterialIconId): ByteArray? {
         synchronized(cache) { if (cache.containsKey(id)) return cache[id] }
         // Two requests may load the same icon at once: both read the same bytes, the second put changes nothing.
-        val loaded = load(id)
+        val loaded = try {
+            load(id)
+        } catch (failure: IOException) {
+            // Transient: answered as absent for this request only, never cached as if the icon did not exist.
+            logger.warning("[OmniGUI] The Typewriter icon '${id.value}' could not be read: ${failure.message}")
+            return null
+        }
         synchronized(cache) { cache[id] = loaded }
         return loaded
     }
 
+    /** The icon, or null when it is proven absent (no resource, bad signature, too large); throws on a read failure. */
     private fun load(id: MaterialIconId): ByteArray? {
-        val bytes = try {
-            loader?.getResourceAsStream("$ROOT/${id.value}.png")?.use { it.readNBytes(MAX_ICON_BYTES + 1) }
-        } catch (failure: IOException) {
-            logger.warning("[OmniGUI] The Typewriter icon '${id.value}' could not be read: ${failure.message}")
-            null
-        }
+        val bytes = loader?.getResourceAsStream("$ROOT/${id.value}.png")?.use { it.readNBytes(MAX_ICON_BYTES + 1) }
         return bytes?.takeIf { it.size <= MAX_ICON_BYTES && PngHeader.hasSignature(it) }
     }
 

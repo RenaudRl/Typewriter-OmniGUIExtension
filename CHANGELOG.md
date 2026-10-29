@@ -177,7 +177,8 @@
   keeps the session. An offline player (whose permission cannot be read) is refused with the code `ownerOffline`
   (HTTP 503 `{"success":false,"code":"ownerOffline"}`, socket closed 1013 with the reason `ownerOffline`) and keeps
   the session, which works again once the player is back with the permission; it used to be served as if granted
-  for 12 h. A banned player loses the session (socket 1008, HTTP 401).
+  for 12 h. A banned player loses the session (socket 1008, HTTP 401). A granted or offline answer is reused for 2 s
+  per session, so a burst of requests (the material icons) makes one check; a revocation therefore shows within 2 s.
 - Every write by id (`updateMenu`, `patchMenu`, `deleteMenu`, `migrateMenu`, the `fetchMenu` backfill) is refused
   with `idNotUnique` when several entries of the page share the id: Typewriter's staging writes or deletes every one
   of them, and only the first was checked.

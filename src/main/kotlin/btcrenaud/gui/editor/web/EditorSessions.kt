@@ -22,7 +22,11 @@ internal class EditorSessions(
      * A pending code or an open session: when it expires, and the player whose `/tw omnigui editor` issued the link
      * (null for a session opened with the long token, which names nobody).
      */
-    private class Grant(val expiry: Long, val playerId: UUID?)
+    private class Grant(val expiry: Long, val playerId: UUID?) {
+        /** The last access verdict worth remembering and when it stops being; dies with the grant. Guarded by the instance lock. */
+        var verdict: EditorAccess.Verdict? = null
+        var verdictExpiry = 0L
+    }
 
     private val codes = LinkedHashMap<String, Grant>()
     private val sessions = LinkedHashMap<String, Grant>()
@@ -69,6 +73,22 @@ internal class EditorSessions(
      */
     @Synchronized
     fun callerOf(sessionId: String?): EditorCaller? = grantOf(sessionId)?.let { EditorCaller(it.playerId) }
+
+    /**
+     * The access verdict kept for this session, or null when none was kept or it ran out. Kept with the session, so it
+     * is bounded by the session count and forgotten when the session is closed, expires or is dropped.
+     */
+    @Synchronized
+    fun rememberedVerdict(sessionId: String?): EditorAccess.Verdict? =
+        grantOf(sessionId)?.takeIf { clock() < it.verdictExpiry }?.verdict
+
+    /** Keeps [verdict] for [lifetimeMillis] on a valid session; does nothing for a session that is gone. */
+    @Synchronized
+    fun rememberVerdict(sessionId: String?, verdict: EditorAccess.Verdict, lifetimeMillis: Long) {
+        val grant = grantOf(sessionId) ?: return
+        grant.verdict = verdict
+        grant.verdictExpiry = clock() + lifetimeMillis
+    }
 
     private fun grantOf(sessionId: String?): Grant? {
         if (sessionId == null || sessionId.length > MAX_SECRET_LENGTH) return null
