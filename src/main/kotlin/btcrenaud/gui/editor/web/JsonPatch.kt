@@ -19,7 +19,7 @@ internal object JsonPatch {
 
     /** Fields another client changed since the patch was computed; nothing was written. */
     class ConflictException(val paths: List<String>) :
-        IllegalStateException("Entry modified elsewhere: ${paths.joinToString()}")
+        IllegalStateException("Entry modified elsewhere: ${paths.joinToString().forLog()}")
 
     fun apply(target: JsonObject, patch: JsonArray): JsonObject {
         val ops = patch.map { element ->
@@ -50,7 +50,7 @@ internal object JsonPatch {
                     setValue(result, tokens, value, insert = type == "add")
                 }
                 "remove" -> removeValue(result, tokens)
-                else -> throw IllegalArgumentException("Unsupported patch op: $type")
+                else -> throw IllegalArgumentException("Unsupported patch op: ${type.forLog()}")
             }
         }
         return result
@@ -71,7 +71,7 @@ internal object JsonPatch {
     /** RFC-6901 pointer to tokens, with ~1 to '/' and ~0 to '~' unescaping. */
     private fun parsePointer(path: String): List<String> {
         if (path.isEmpty()) return emptyList()
-        if (!path.startsWith("/")) throw IllegalArgumentException("Invalid pointer: $path")
+        if (!path.startsWith("/")) throw IllegalArgumentException("Invalid pointer: ${path.forLog()}")
         return path.substring(1)
             .split("/")
             .map { it.replace("~1", "/").replace("~0", "~") }
@@ -97,7 +97,7 @@ internal object JsonPatch {
 
     private fun setValue(root: JsonObject, tokens: List<String>, value: JsonElement, insert: Boolean) {
         val parent = navigate(root, tokens)
-            ?: throw IllegalArgumentException("Path not found: /${tokens.joinToString("/")}")
+            ?: throw IllegalArgumentException("Path not found: /${tokens.joinToString("/").forLog()}")
         val key = tokens.last()
         when {
             parent.isJsonObject -> parent.asJsonObject.add(key, value)
@@ -108,7 +108,7 @@ internal object JsonPatch {
                     return
                 }
                 val index = key.toIntOrNull()
-                    ?: throw IllegalArgumentException("Invalid array index: $key")
+                    ?: throw IllegalArgumentException("Invalid array index: ${key.forLog()}")
                 when {
                     insert && index in 0..array.size() -> insertAt(array, index, value)
                     !insert && index in 0 until array.size() -> array.set(index, value)
@@ -116,7 +116,7 @@ internal object JsonPatch {
                     else -> throw IllegalArgumentException("Array index out of bounds: $index")
                 }
             }
-            else -> throw IllegalArgumentException("Cannot set into a primitive at /${tokens.joinToString("/")}")
+            else -> throw IllegalArgumentException("Cannot set into a primitive at /${tokens.joinToString("/").forLog()}")
         }
     }
 

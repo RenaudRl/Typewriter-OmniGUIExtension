@@ -192,7 +192,7 @@ internal class EditorRequestDispatcher(
     private fun failed(id: String, type: String, failure: Throwable): String {
         if (failure is CancellationException) throw failure
         if (failure is VirtualMachineError && failure !is StackOverflowError) throw failure
-        logger.warning("[OmniGUI] Editor request '${type.take(MAX_ECHO)}' failed: ${failure.javaClass.simpleName}: ${failure.message}")
+        logger.warning("[OmniGUI] Editor request '${type.forLog()}' failed: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().forLog()}")
         return errorEnvelope(id, "Internal error")
     }
 

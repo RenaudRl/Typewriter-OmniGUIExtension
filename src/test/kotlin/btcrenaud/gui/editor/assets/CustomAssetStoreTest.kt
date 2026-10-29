@@ -147,6 +147,50 @@ class CustomAssetStoreTest {
         assertNull(PngHeader.dimensions(header(-1, 2)), "a width above 2^31 - 1")
     }
 
+    /** One PNG chunk: length, type, data, CRC32 of type + data. */
+    private fun chunk(type: String, data: ByteArray = ByteArray(0)): ByteArray {
+        val crc = java.util.zip.CRC32().apply { update(type.toByteArray()); update(data) }.value.toInt()
+        fun be(value: Int) = byteArrayOf((value ushr 24).toByte(), (value ushr 16).toByte(), (value ushr 8).toByte(), value.toByte())
+        return be(data.size) + type.toByteArray() + data + be(crc)
+    }
+
+    /** [png] cut before its IEND (the last 12 bytes), so a test can insert a chunk. */
+    private fun withoutEnd(bytes: ByteArray) = bytes.copyOf(bytes.size - 12)
+
+    @Test
+    fun `chunks - a polyglot, a text chunk, a bad CRC or a missing IEND is refused, a plain PNG with pHYs passes`() {
+        val (store, dir) = newStore()
+        val plain = png(2)
+        assertTrue(PngHeader.chunksWellFormed(plain))
+        assertTrue(PngHeader.chunksWellFormed(withoutEnd(plain) + chunk("pHYs", ByteArray(9)) + chunk("IEND")))
+
+        val refused = mapOf(
+            "html after IEND" to plain + "<html><script>alert(1)</script>".toByteArray(),
+            "a second IEND" to plain + chunk("IEND"),
+            "text chunk" to withoutEnd(plain) + chunk("tEXt", "Comment\u0000<script>".toByteArray()) + chunk("IEND"),
+            "colour profile" to withoutEnd(plain) + chunk("iCCP", ByteArray(8)) + chunk("IEND"),
+            "no IEND" to withoutEnd(plain),
+            "bad CRC" to plain.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
+            "length past the end" to withoutEnd(plain) + byteArrayOf(0x7F, 0, 0, 0) + "IEND".toByteArray(),
+            "IEND with data" to withoutEnd(plain) + chunk("IEND", ByteArray(1)),
+        )
+        refused.forEach { (what, bytes) ->
+            assertTrue(!PngHeader.chunksWellFormed(bytes), what)
+            assertEquals(CustomAssetStore.Reason.NOT_PNG, assertIs<CustomAssetStore.Result.Rejected>(store.store("p", bytes)).reason, what)
+        }
+        assertTrue(Files.notExists(dir.resolve("custom/p.png")))
+    }
+
+    @Test
+    fun `an image is written through a temporary file that does not stay behind`() {
+        val (store, dir) = newStore()
+        store.store("first", png(2))
+        store.store("first", png(4))
+
+        assertEquals(listOf("first.png"), Files.list(dir.resolve("custom")).use { files -> files.map { it.fileName.toString() }.toList() })
+        assertContentEquals(png(4), Files.readAllBytes(dir.resolve("custom/first.png")))
+    }
+
     companion object {
         /** The first 24 bytes of a PNG announcing [width] x [height]: signature, chunk length 13, `IHDR`, the two sizes. */
         fun header(width: Int, height: Int): ByteArray {

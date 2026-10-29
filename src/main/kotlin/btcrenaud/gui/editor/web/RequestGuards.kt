@@ -51,6 +51,8 @@ internal class RequestGuards(
             "X-Content-Type-Options" to "nosniff",
             "Referrer-Policy" to "no-referrer",
             "X-Frame-Options" to "DENY",
+            // Another site cannot embed an authenticated image or answer (no-cors <img>, <script>) into its own page.
+            "Cross-Origin-Resource-Policy" to "same-origin",
         )
 
         private val NAME = Regex("""^([a-z0-9-]+\.)*[a-z0-9-]+$""")

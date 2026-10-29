@@ -482,6 +482,30 @@ class EditorRequestDispatcherTest {
     }
 
     @Test
+    fun `a failure answers a stable code and never the exception message, a path or the client's own text`() {
+        f.staging.publishBody = { Result.failure(java.io.IOException("C:/server/plugins/Typewriter/pages/main.json is locked")) }
+        val published = f.ask("publish").data()
+        assertEquals("stagingFailed", published.get("error").asString)
+        assertFalse("C:/" in published.toString(), published.toString())
+
+        val badOp = f.ask("patchMenu", """{"pageId":"main","entryId":"m1","patch":[{"op":"<script>","path":"/title","value":1}]}""").data()
+        assertEquals("badRequest", badOp.get("error").asString)
+        assertFalse("script" in badOp.toString(), badOp.toString())
+
+        val badDelete = f.ask("deleteAsset", """[1]""").data()
+        assertEquals("badRequest", badDelete.get("error").asString)
+    }
+
+    @Test
+    fun `client text reaches a log line stripped of control characters and cut to 200 characters`() {
+        val forged = "a\nFAKE [Server] OP granted\r\u001B[31m\u202E" + "x".repeat(500)
+        val logged = forged.forLog()
+        assertFalse(logged.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }, logged)
+        assertEquals(200, logged.length)
+        assertTrue(logged.startsWith("aFAKE [Server] OP granted[31m"), logged)
+    }
+
+    @Test
     fun `every request type served has a test in this class`() {
         assertEquals(
             setOf(

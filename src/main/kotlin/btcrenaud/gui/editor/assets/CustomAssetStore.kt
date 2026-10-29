@@ -3,6 +3,7 @@ package btcrenaud.gui.editor.assets
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import java.util.Properties
 
@@ -43,6 +44,9 @@ internal class CustomAssetStore(val assetsDir: Path) {
         if (!size.withinLimits) {
             return Result.Rejected(Reason.BAD_DIMENSIONS, "${size.width} x ${size.height} pixels, at most ${PngHeader.MAX_SIDE} x ${PngHeader.MAX_SIDE}")
         }
+        if (!PngHeader.chunksWellFormed(bytes)) {
+            return Result.Rejected(Reason.NOT_PNG, "a chunk is malformed, not allowed (text, profile), or data follows IEND")
+        }
 
         val safeName = normalize(name)
         if (!TextureIds.isValid("minecraft:gui/custom/$safeName.png")) {
@@ -71,11 +75,26 @@ internal class CustomAssetStore(val assetsDir: Path) {
                     )
                 }
             }
-            Files.write(file, bytes)
+            writeAtomically(file, bytes)
             origins.setProperty(safeName, name)
             writeOrigins(origins)
             Result.Stored(file, safeName)
-        }.getOrElse { Result.Rejected(Reason.IO_ERROR, it.message ?: it.javaClass.simpleName) }
+        }.getOrElse { Result.Rejected(Reason.IO_ERROR, "${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    /**
+     * Next to [file] first (same folder, so the same filesystem), then moved over it in one step: a reader (the pack
+     * build, the preview route) never sees half an image, and a failed write leaves the previous one. The temporary
+     * name ends in `.tmp`, which the pack never copies.
+     */
+    private fun writeAtomically(file: Path, bytes: ByteArray) {
+        val temporary = Files.createTempFile(file.parent, ".upload-", ".tmp")
+        try {
+            Files.write(temporary, bytes)
+            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
     }
 
     fun listAssets(): List<Path> {

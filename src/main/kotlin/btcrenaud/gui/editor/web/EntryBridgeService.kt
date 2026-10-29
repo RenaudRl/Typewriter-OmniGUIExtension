@@ -87,8 +87,7 @@ internal class EntryBridgeService(
             busyJson()
         } catch (failure: Exception) {
             if (failure is kotlinx.coroutines.CancellationException) throw failure
-            logger.warning("[OmniGUI] Editor request '$what' failed: ${failure.message}")
-            errorJson(failure.message ?: "Unknown error")
+            failedJson(what, failure)
         }
 
     private fun JsonObject.str(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive }?.asString
@@ -119,8 +118,7 @@ internal class EntryBridgeService(
         busyJson()
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
-        logger.warning("[OmniGUI] Failed to fetch the menu list: ${failure.message}")
-        errorJson(failure.message ?: "Unknown error")
+        failedJson("fetchMenuList", failure)
     }
 
     /**
@@ -272,7 +270,8 @@ internal class EntryBridgeService(
     suspend fun handlePublish(gate: ReloadGate): Published {
         beforePublish()
         Result.success("").toResponse()
-        errorJson("")
+        codeJson("", "")
+        "".forLog()
         val waiter = gate.enter()
         val outcome = CompletableDeferred<String>()
         detached.launch {
@@ -291,8 +290,8 @@ internal class EntryBridgeService(
             } catch (busy: StagingBusy) {
                 busyJson()
             } catch (failure: Throwable) {
-                logger.warning("[OmniGUI] Failed to publish: ${failure.message}")
-                errorJson(failure.message ?: "Unknown error")
+                // The code is given: codeOf would load a Gson class from a class loader that may be closing.
+                failedJson("publish", failure, INTERNAL)
             }
             outcome.complete(reply)
         }
@@ -331,8 +330,7 @@ internal class EntryBridgeService(
         })
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
-        logger.warning("[OmniGUI] Failed to fetch the entry schemas: ${failure.message}")
-        errorJson(failure.message ?: "Unknown error")
+        failedJson("fetchEntrySchemas", failure)
     }
 
     suspend fun handleFetchEntriesByType(data: String): String = try {
@@ -355,8 +353,7 @@ internal class EntryBridgeService(
         busyJson()
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
-        logger.warning("[OmniGUI] Failed to fetch the entries by type: ${failure.message}")
-        """{"data":[],"success":false,"message":"${(failure.message ?: "Unknown error").escapeJson()}"}"""
+        listFailedJson("fetchEntriesByType", failure)
     }
 
     private suspend fun listOrFail(what: String, build: (StagingManager) -> JsonArray): String = try {
@@ -365,8 +362,7 @@ internal class EntryBridgeService(
         busyJson()
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
-        logger.warning("[OmniGUI] Failed to $what: ${failure.message}")
-        """{"data":[],"success":false,"message":"${(failure.message ?: "Unknown error").escapeJson()}"}"""
+        listFailedJson(what, failure)
     }
 
     // --- Menu states ----------------------------------------------------------------------------------------------
@@ -509,7 +505,7 @@ internal class EntryBridgeService(
         }
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
-        errorJson(failure.message ?: "Unknown error")
+        listFailedJson("fetchAllEntries", failure)
     }
 
     /**
@@ -657,7 +653,7 @@ internal class EntryBridgeService(
                     add("validation", validation.toJson())
                 })
             },
-            onFailure = { errorJson(it.message ?: "Unknown error") },
+            onFailure = { failedJson("migrate", it, STAGING_FAILED) },
         )
     }
 
@@ -734,7 +730,7 @@ internal class EntryBridgeService(
         onSuccess = {
             if (entryId != null) """{"success":true,"entryId":"${entryId.escapeJson()}"}""" else """{"success":true}"""
         },
-        onFailure = { errorJson(it.message ?: "Unknown error") },
+        onFailure = { failedJson("write the staging", it, STAGING_FAILED) },
     )
 
     private fun errorResult(message: String): String = """{"success":false,"error":"${message.escapeJson()}"}"""
@@ -767,11 +763,29 @@ internal class EntryBridgeService(
     private fun busyJson(): String =
         """{"success":false,"error":"busy","message":"Another editor request is using the staging, try again"}"""
 
-    /** An error answer; the message is escaped, so a quote, a backslash or a newline in it cannot break the JSON. */
-    private fun errorJson(message: String): String = """{"success":false,"message":"${message.escapeJson()}"}"""
+    /**
+     * A failure whose detail the client must not read (a staging path, an exception message that may quote its own
+     * payload): the detail goes to the log, stripped of control characters and cut ([forLog]); the client gets a
+     * stable [code] (`badRequest` for a payload the parser or the patch refused, else `internal` or the one given).
+     */
+    private fun failedJson(what: String, failure: Throwable, code: String = codeOf(failure)): String {
+        logger.warning("[OmniGUI] Editor request '$what' failed: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().forLog()}")
+        return codeJson(code, if (code == BAD_REQUEST) "Malformed request" else "The server could not complete the request; see its log")
+    }
+
+    private fun codeOf(failure: Throwable): String =
+        if (failure is IllegalArgumentException || failure is com.google.gson.JsonParseException) BAD_REQUEST else INTERNAL
+
+    /** [failedJson] for the list requests, whose answer always carries a `data` array. */
+    private fun listFailedJson(what: String, failure: Throwable): String = "{\"data\":[]," + failedJson(what, failure).removePrefix("{")
 
     companion object {
         const val RELOADING_REPLY = """{"success":true,"reloading":true}"""
+
+        /** Stable codes of a failure whose detail stays in the log (see failedJson). */
+        const val BAD_REQUEST = "badRequest"
+        const val INTERNAL = "internal"
+        const val STAGING_FAILED = "stagingFailed"
 
         /** A request waits this long for the staging before it answers `busy`: longer than any save, shorter than a stuck publish. */
         const val LOCK_TIMEOUT_MILLIS = 30_000L

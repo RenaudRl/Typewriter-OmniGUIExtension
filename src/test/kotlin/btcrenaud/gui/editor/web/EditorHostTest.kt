@@ -783,9 +783,20 @@ class EditorHostTest {
     @Test
     fun `upload - a png of exactly 5 MiB is accepted`() {
         val session = login(host())
-        // Trailing bytes after IEND: the image is still a PNG for the header check, and only its size is in question.
-        val body = png(2, 2).let { it + ByteArray(5 * 1024 * 1024 - it.size) }
+        // Padded by an allowed ancillary chunk before IEND (bytes after IEND are refused): only the size is in question.
+        val plain = png(2, 2)
+        val padding = 5 * 1024 * 1024 - plain.size - 12
+        val body = plain.copyOf(plain.size - 12) + chunk("bKGD", ByteArray(padding)) + chunk("IEND")
+        assertEquals(5 * 1024 * 1024, body.size)
         assertEquals(200, upload(session, "exact", body).status)
+        // The same size as trailing bytes after IEND (a polyglot) is refused.
+        assertEquals(415, upload(session, "trailing", plain + ByteArray(padding + 12)).status)
+    }
+
+    private fun chunk(type: String, data: ByteArray = ByteArray(0)): ByteArray {
+        val crc = java.util.zip.CRC32().apply { update(type.toByteArray()); update(data) }.value.toInt()
+        fun be(value: Int) = byteArrayOf((value ushr 24).toByte(), (value ushr 16).toByte(), (value ushr 8).toByte(), value.toByte())
+        return be(data.size) + type.toByteArray() + data + be(crc)
     }
 
     @Test
@@ -823,6 +834,7 @@ class EditorHostTest {
                 assertTrue(it in csp, "$it in $csp")
             }
             assertEquals("nosniff", answer.header("X-Content-Type-Options"))
+            assertEquals("same-origin", answer.header("Cross-Origin-Resource-Policy"))
         }
     }
 

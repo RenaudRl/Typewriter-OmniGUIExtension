@@ -9,6 +9,7 @@ import btcrenaud.gui.resourcepack.font.TextAlphabets
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.typewritermc.engine.paper.logger
 import net.kyori.adventure.key.Key
 
 /**
@@ -147,7 +148,7 @@ internal class EditorAssetBridgeService(
      * `{"success":true,"name","id","previewUrl"}`, or `{"success":false,"code":"NOT_PNG"|...}` with the status of its cause.
      */
     fun storeCustomAsset(name: String, bytes: ByteArray, log: (String) -> Unit = {}): Upload {
-        val store = customAssets ?: return Upload(501, failure("IO_ERROR", "custom images are not stored on this server"))
+        val store = customAssets ?: return Upload(501, failure("IO_ERROR"))
         return when (val result = store.store(name, bytes)) {
             is CustomAssetStore.Result.Stored -> {
                 log("Stored custom asset ${result.safeName} (${bytes.size} bytes)")
@@ -160,8 +161,9 @@ internal class EditorAssetBridgeService(
                 }))
             }
             is CustomAssetStore.Result.Rejected -> {
-                log("Rejected custom asset '$name': ${result.reason} (${result.detail})")
-                Upload(statusOf(result.reason), failure(result.reason.name, result.detail))
+                // The detail (a path, an exception) stays in the log; the client gets the code only.
+                log("Rejected custom asset '${name.forLog()}': ${result.reason} (${result.detail.forLog()})")
+                Upload(statusOf(result.reason), failure(result.reason.name))
             }
         }
     }
@@ -175,12 +177,15 @@ internal class EditorAssetBridgeService(
             else -> """{"success":${customAssets?.deleteAsset(name) == true}}"""
         }
     } catch (failure: Exception) {
-        """{"success":false,"message":"${(failure.message ?: "Unknown error").escapeJson()}"}"""
+        val code = if (failure is IllegalArgumentException || failure is com.google.gson.JsonParseException) "badRequest" else "internal"
+        logger.warning("[OmniGUI] Editor request 'deleteAsset' failed: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().forLog()}")
+        """{"success":false,"error":"$code","message":"The image could not be deleted"}"""
     }
 
-    private fun failure(code: String, detail: String): String = gson.toJson(JsonObject().apply {
+    /** `{"success":false,"error":<code>,"code":<code>}`: the same stable code in both fields the front reads. */
+    private fun failure(code: String): String = gson.toJson(JsonObject().apply {
         addProperty("success", false)
-        addProperty("error", "Rejected: $detail")
+        addProperty("error", code)
         addProperty("code", code)
     })
 

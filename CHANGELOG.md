@@ -175,6 +175,18 @@
 - One info line per write and per test: `Editor audit: <type> entry=<id> by=<uuid|token> result=<ok|refused>`
   (create, update, patch, delete, migrate, deleteAsset, test, upload; publish logs `result=requested` before it runs).
   The id is stripped of control characters and cut to 200 characters; no other client content is logged.
+- Errors answer stable codes and keep their detail (exception message, file path, the client's own text) in the log:
+  `badRequest` (a payload or patch the server refused), `internal`, `stagingFailed` (Typewriter's staging refused the
+  write or the publish), in `error`; list requests keep their empty `data`. A refused upload answers
+  `{"success":false,"error":<code>,"code":<code>}` (the code already sent, no `Rejected: <detail>` any more). Client
+  text that reaches a log line (a patch path or op, a request type, an image name) is stripped of control characters
+  and cut to 200 characters.
+- Every answer of the host carries `Cross-Origin-Resource-Policy: same-origin`.
+- An uploaded PNG is walked chunk by chunk (no decoding): every CRC must match, only `IHDR`, `PLTE`, `IDAT`, `IEND`,
+  `tRNS`, `gAMA`, `cHRM`, `sRGB`, `sBIT`, `pHYs`, `bKGD` and `tIME` are accepted, `IEND` must come last and nothing may
+  follow it, otherwise `415 NOT_PNG`. **An image exported with text metadata or a colour profile (`tEXt`, `iTXt`,
+  `zTXt`, `iCCP`, `eXIf`) is refused: export it without metadata.** The image is written to a `.tmp` file of the same
+  folder, then moved over the target in one atomic step.
 
 ### New (editor front)
 
