@@ -51,8 +51,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * The web editor host (L5 T6, T7): Ktor CIO, relocated in the jar, bound to [EditorSettings.bind]. It serves the editor
  * front, opens sessions from a one-time link code or the long token, and carries the editor WebSocket (requests of at
  * most [MAX_MESSAGE_BYTES], routed by [EditorRequestDispatcher]). Routes: `GET /api/health`, `POST|DELETE /api/session`,
- * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `POST /api/assets/custom/{id}` (the three last ones need
- * the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
+ * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `GET /materials/{id}.png`, `POST /api/assets/custom/{id}`
+ * (the four last ones need the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
  * when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
  *
  * Every request first passes the guards (see [RequestGuards]): POST, DELETE and WebSocket upgrades hold a permit
@@ -84,6 +84,9 @@ internal class EditorHost(
     private val inFlight = Semaphore(maxInFlight)
     private val inFlightByGroup = ConcurrentHashMap<String, Int>()
     private var server: ApplicationEngine? = null
+
+    /** What `/api/health` announces: the fixed ones, plus Typewriter's icons only when their probe succeeded. */
+    private val capabilities = if (api.icons.available) CAPABILITIES + EditorNames.CAPABILITY_ICONS_TYPEWRITER else CAPABILITIES
 
     /**
      * Reads the front, binds and starts serving; throws when the address cannot be bound (the caller reports it). On
@@ -187,7 +190,7 @@ internal class EditorHost(
         routing {
             get(HEALTH_PATH) {
                 call.response.header(HttpHeaders.CacheControl, NO_STORE)
-                call.respondText(health(sessions.isValid(call.sessionId())).toString(), ContentType.Application.Json)
+                call.respondText(health(sessions.isValid(call.sessionId()), capabilities).toString(), ContentType.Application.Json)
             }
             post(SESSION_PATH) { openSession(call) }
             delete(SESSION_PATH) {
@@ -249,6 +252,7 @@ internal class EditorHost(
             }
             get(TEXTURES_PATH) { serveTexture(call) }
             get("$CUSTOM_ASSETS_PATH/{name}") { serveCustomAsset(call) }
+            get("$MATERIALS_PATH/{file}") { serveMaterialIcon(call) }
             post("$UPLOAD_PATH/{id}") { uploadCustomAsset(call) }
             get("{path...}") { serveStatic(call, front) }
         }
@@ -337,7 +341,7 @@ internal class EditorHost(
             }
         } ?: return call.respondError(HttpStatusCode.Unauthorized)
         call.response.header(HttpHeaders.SetCookie, sessionCookie(sessionId, EditorSessions.SESSION_LIFETIME_SECONDS))
-        call.respondText(health(authenticated = true).toString(), ContentType.Application.Json)
+        call.respondText(health(authenticated = true, capabilities).toString(), ContentType.Application.Json)
     }
 
     private suspend fun readBounded(call: ApplicationCall): Body {
@@ -351,7 +355,7 @@ internal class EditorHost(
         return Body.Text(packet.readText())
     }
 
-    // The session cookie of these three routes is checked HERE, in the handler, never by comparing the path in the
+    // The session cookie of these GET routes is checked HERE, in the handler, never by comparing the path in the
     // interceptor: the router may map other spellings of a path to a handler, the handler is what really runs.
 
     /** `GET /textures?id=<asset id>`: the PNG of a pack glyph, for the editor's previews. */
@@ -376,6 +380,21 @@ internal class EditorHost(
     }
 
     /**
+     * `GET /materials/<id>.png`: a vanilla material icon read from Typewriter's own jar (see [TypewriterIcons]). Nothing
+     * is looked up for a name that is not `[a-z0-9_]{1,64}.png`, and no listing exists; when the probe failed every
+     * name is a 404.
+     */
+    private suspend fun serveMaterialIcon(call: ApplicationCall) {
+        admitted(call) ?: return
+        if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
+        val file = call.parameters["file"]
+        val id = file?.takeIf { it.endsWith(ICON_SUFFIX) }?.removeSuffix(ICON_SUFFIX)?.let(MaterialIconId::parse)
+            ?: return call.respondError(HttpStatusCode.NotFound)
+        val png = api.materialIcon(id) ?: return call.respondError(HttpStatusCode.NotFound)
+        respondImage(call, png, ICON_CACHE_CONTROL)
+    }
+
+    /**
      * A GET of the front's own origin carries no `Origin` (an `<img>` or a same-origin `fetch` does not send one), so an
      * `Origin` that is not ours can only be another page asking: refused, whatever cookie it carries.
      */
@@ -385,8 +404,8 @@ internal class EditorHost(
     }
 
     /** Private to this browser: an authenticated image must not sit in a shared cache. */
-    private suspend fun respondImage(call: ApplicationCall, png: ByteArray) {
-        call.response.header(HttpHeaders.CacheControl, IMAGE_CACHE_CONTROL)
+    private suspend fun respondImage(call: ApplicationCall, png: ByteArray, cacheControl: String = IMAGE_CACHE_CONTROL) {
+        call.response.header(HttpHeaders.CacheControl, cacheControl)
         call.respondBytes(png, ContentType.Image.PNG)
     }
 
@@ -484,6 +503,7 @@ internal class EditorHost(
         const val TEXTURES_PATH = "/textures"
         const val CUSTOM_ASSETS_PATH = "/assets/custom"
         const val UPLOAD_PATH = "/api/assets/custom"
+        const val MATERIALS_PATH = "/materials"
         const val REQUEST_HEADER_VALUE = "1"
         const val API_VERSION = 1
 
@@ -520,6 +540,10 @@ internal class EditorHost(
         private const val UPLOAD_TIMEOUT_MILLIS = 15_000L
         private const val IDLE_TIMEOUT_SECONDS = 30
         private const val IMAGE_CACHE_CONTROL = "private, max-age=30"
+
+        /** Vanilla icons only change with Typewriter's jar: a day in this browser, never in a shared cache. */
+        private const val ICON_CACHE_CONTROL = "private, max-age=86400"
+        private const val ICON_SUFFIX = ".png"
 
         /** An asset id as the packs write them (`default:gui/icons/wing`); lowercase, at most 64 characters, no `..` (checked apart). */
         private val TEXTURE_ID = Regex("[a-z0-9_.:/-]{1,64}")
@@ -572,11 +596,11 @@ internal class EditorHost(
                 "<body><h1>OmniGUI Editor</h1><p>The web editor is not bundled in this build.</p></body></html>"
 
         /** `{"status":"ok","api":1,"authenticated":…,"capabilities":[…]}`: no port, no client count. */
-        internal fun health(authenticated: Boolean): JsonObject = JsonObject().apply {
+        internal fun health(authenticated: Boolean, capabilities: List<String> = CAPABILITIES): JsonObject = JsonObject().apply {
             addProperty("status", "ok")
             addProperty("api", API_VERSION)
             addProperty("authenticated", authenticated)
-            add("capabilities", JsonArray().apply { CAPABILITIES.forEach(::add) })
+            add("capabilities", JsonArray().apply { capabilities.forEach(::add) })
         }
 
         /** `{"code": "…"}` or `{"token": "…"}`, exactly one of them, as strings; null for anything else. */

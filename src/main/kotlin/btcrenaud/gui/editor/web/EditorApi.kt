@@ -24,6 +24,8 @@ internal class EditorApi(
     private val log: (String) -> Unit = { logger.info("[OmniGUI] $it") },
     /** Whether the player of a bound session may still edit; asked before each of its requests. */
     val access: EditorAccess = EditorAccess.Granted,
+    /** Typewriter's material icons, already probed; [TypewriterIcons.absent] when the host has none. */
+    val icons: TypewriterIcons = TypewriterIcons.absent(),
 ) {
     /** The PNG of a pack glyph, or null. Reads the disk, off the Ktor thread; the provider availability comes from the global thread. */
     suspend fun texture(id: String): ByteArray? {
@@ -33,6 +35,9 @@ internal class EditorApi(
 
     /** The PNG of a custom image, or null. */
     suspend fun customAsset(name: String): ByteArray? = withContext(Dispatchers.IO) { assets.customAsset(name) }
+
+    /** The PNG of a Typewriter material icon, or null. Reads the Typewriter jar, off the Ktor thread. */
+    suspend fun materialIcon(id: MaterialIconId): ByteArray? = withContext(Dispatchers.IO) { icons.png(id) }
 
     /**
      * Stores an uploaded PNG for [caller] and tells every open editor; the answer is the HTTP status and JSON of the
@@ -69,7 +74,10 @@ internal class EditorApi(
                 inGame = InGameTestService(plugin),
                 hub = hub,
             )
-            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin))
+            // Resolved here, once, on the thread that starts the host: no request thread ever asks Bukkit for the loader.
+            val icons = TypewriterIcons(plugin.javaClass.classLoader)
+            if (!icons.available) logger.info("[OmniGUI] Typewriter's material icons were not found in its jar: the editor shows placeholders.")
+            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons)
         }
 
         /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */

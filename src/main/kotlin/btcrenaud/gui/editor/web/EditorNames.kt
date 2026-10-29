@@ -44,4 +44,7 @@ internal object EditorNames {
 
     /** The `testMenuInGame` and `fetchOnlinePlayers` requests: open a staged menu on a connected player. */
     const val CAPABILITY_TEST_IN_GAME = "menus.test-in-game"
+
+    /** `GET /materials/{id}.png`: the material icons of Typewriter's panel, present only when its jar really has them. */
+    const val CAPABILITY_ICONS_TYPEWRITER = "icons.typewriter"
 }

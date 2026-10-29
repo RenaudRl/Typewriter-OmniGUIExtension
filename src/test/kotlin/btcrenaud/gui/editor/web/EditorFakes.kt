@@ -143,6 +143,7 @@ internal class EditorFixture(
     val assetsDir: Path = Files.createTempDirectory("omnigui-assets"),
     val inGame: FakeInGame = FakeInGame(),
     lockTimeoutMillis: Long = EntryBridgeService.LOCK_TIMEOUT_MILLIS,
+    icons: TypewriterIcons = TypewriterIcons.absent(),
 ) {
     init {
         EngineLoggerStub.install()
@@ -171,7 +172,7 @@ internal class EditorFixture(
     val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub, audit = { audits += it })
     val api = EditorApi(dispatcher, hub, assets, pack, log = { audits += it }, access = object : EditorAccess {
         override suspend fun check(playerId: java.util.UUID) = access
-    })
+    }, icons = icons)
 
     /**
      * What the engine's `extensionJson` would hold: OmniGUI's `open_gui`, a fact, an extension menu that declares the

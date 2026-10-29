@@ -105,8 +105,8 @@
   Every answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: no-referrer`.
 - Routes: `GET /api/health` (`{"status","api","authenticated","capabilities"}`, the capability list being exhaustive:
-  `auth.session`, `assets.upload`, `menus.test-in-game`), `POST|DELETE /api/session`, `GET /ws`, the three routes
-  below, and the editor front from `omnigui-editor/` in the jar, read once at start (a minimal page until it is
+  `auth.session`, `assets.upload`, `menus.test-in-game`, and `icons.typewriter` when the icons below are available),
+  `POST|DELETE /api/session`, `GET /ws`, the routes below, and the editor front from `omnigui-editor/` in the jar, read once at start (a minimal page until it is
   bundled). No debug route, and the pack stays on its own port.
 - The host stops at the extension's shutdown and when the Typewriter plugin is disabled, so the port is released at a
   reload and at a server stop alike.
@@ -134,6 +134,13 @@
 - `GET /textures?id=<asset id>` and `GET /assets/custom/<name>` serve the previews (`image/png`,
   `Cache-Control: private`). Both check the session cookie in their own handler and refuse a foreign `Origin` (403);
   an id other than `[a-z0-9_.:/-]{1,64}` without `..` is 404 before any provider is asked.
+- `GET /materials/{id}.png` serves the vanilla material icons of the editor's slots, read from Typewriter's own jar
+  (`web/assets/assets/materials/`, through the class loader of the Typewriter plugin resolved once at start): OmniGUI
+  embeds none. Same cookie and `Origin` checks as the other images; `id` of `[a-z0-9_]{1,64}` and the `.png` suffix or a
+  bare 404, no listing; `Cache-Control: private, max-age=86400`. A PNG signature and 64 KiB at most per icon; answers,
+  found or not, sit in a memory cache of 4096 entries, never on disk. A `stone` probe at start decides the capability
+  `icons.typewriter`: when Typewriter's jar has no such icon (shaded build, no panel) the capability is absent and
+  nothing is served.
 - The editor's server-side work never calls Bukkit from a Ktor thread: pack availability, the vocabulary and the
   online players are read on the global scheduler, and `testMenuInGame` opens the menu on the player's own scheduler.
 
