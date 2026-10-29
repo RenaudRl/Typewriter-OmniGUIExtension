@@ -16,9 +16,11 @@ import java.nio.file.Path
 object CraftEnginePackRoots : AlphabetSource {
 
     /** CraftEngine resource pack roots, in order of preference. */
-    fun roots(): List<Path> {
-        val dataFolder = Bukkit.getPluginManager().getPlugin("CraftEngine")?.dataFolder?.toPath()
-            ?: Path.of("plugins/CraftEngine")
+    fun roots(): List<Path> =
+        roots(Bukkit.getPluginManager().getPlugin("CraftEngine")?.dataFolder?.toPath() ?: Path.of("plugins/CraftEngine"))
+
+    /** The roots under [dataFolder], which the caller resolved earlier: no Bukkit call, so a Ktor thread may use it. */
+    internal fun roots(dataFolder: Path): List<Path> {
         val roots = mutableListOf<Path>()
 
         val resources = dataFolder.resolve("resources")

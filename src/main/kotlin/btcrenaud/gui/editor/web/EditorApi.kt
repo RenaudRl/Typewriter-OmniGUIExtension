@@ -4,6 +4,7 @@ import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.editor.assets.CustomAssetStore
 import btcrenaud.gui.editor.pack.PackSettings
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
+import btcrenaud.gui.resourcepack.reader.PackItemId
 import com.typewritermc.core.entries.Query
 import com.typewritermc.engine.paper.logger
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,8 @@ internal class EditorApi(
     val access: EditorAccess = EditorAccess.Granted,
     /** Typewriter's material icons, already probed; [TypewriterIcons.absent] when the host has none. */
     val icons: TypewriterIcons = TypewriterIcons.absent(),
+    /** The custom items of the pack plugins found at the start of the host; [PackItemIcons.absent] when there is none. */
+    val packItems: PackItemIcons = PackItemIcons.absent(),
 ) {
     /** The PNG of a pack glyph, or null. Reads the disk, off the Ktor thread; the provider availability comes from the global thread. */
     suspend fun texture(id: String): ByteArray? {
@@ -38,6 +41,9 @@ internal class EditorApi(
 
     /** The PNG of a Typewriter material icon, or null. Reads the Typewriter jar, off the Ktor thread. */
     suspend fun materialIcon(id: MaterialIconId): ByteArray? = withContext(Dispatchers.IO) { icons.png(id) }
+
+    /** The flat icon of a custom item of a pack plugin, or null. The lookup hops to the global thread and reads the disk off the Ktor one. */
+    suspend fun itemTexture(id: PackItemId): ByteArray? = packItems.png(id)
 
     /**
      * Stores an uploaded PNG for [caller] and tells every open editor; the answer is the HTTP status and JSON of the
@@ -77,7 +83,10 @@ internal class EditorApi(
             // Resolved here, once, on the thread that starts the host: no request thread ever asks Bukkit for the loader.
             val icons = TypewriterIcons(plugin.javaClass.classLoader)
             if (!icons.available) logger.info("[OmniGUI] Typewriter's material icons were not found in its jar: the editor shows placeholders.")
-            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons)
+            // Same rule for the pack plugins: their loaders and data folders are resolved here, once.
+            val packItems = PackItemIcons.discover(globalThread)
+            if (packItems.available) logger.info("[OmniGUI] The editor shows the icons of the custom items of the pack plugins found.")
+            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons, packItems = packItems)
         }
 
         /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */

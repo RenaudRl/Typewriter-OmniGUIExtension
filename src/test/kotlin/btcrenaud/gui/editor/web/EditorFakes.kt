@@ -144,6 +144,7 @@ internal class EditorFixture(
     val inGame: FakeInGame = FakeInGame(),
     lockTimeoutMillis: Long = EntryBridgeService.LOCK_TIMEOUT_MILLIS,
     icons: TypewriterIcons = TypewriterIcons.absent(),
+    packItems: PackItemIcons = PackItemIcons.absent(),
 ) {
     init {
         EngineLoggerStub.install()
@@ -177,7 +178,7 @@ internal class EditorFixture(
             accessChecks.incrementAndGet()
             return access
         }
-    }, icons = icons)
+    }, icons = icons, packItems = packItems)
 
     /**
      * What the engine's `extensionJson` would hold: OmniGUI's `open_gui`, a fact, an extension menu that declares the

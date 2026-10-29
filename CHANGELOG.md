@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### New (editor: pack item icons)
+
+- New route `GET /item-textures?id=<namespace:path>` of the web editor: the 2D icon (PNG) of a custom item of
+  CraftEngine, Nexo or ItemsAdder, read from the plugin's generated pack or resource folder (item model, then
+  its `layer0` texture). The session cookie (401) and the Origin (403) are checked in the handler; the id must
+  match `^[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}$` without `..` before any plugin is asked; the answer is a PNG
+  of 64 KiB at most with a valid signature and `Cache-Control: private`, otherwise a bare 404 (no listing, no
+  reason). No path comes from the client: files are read from fixed folders and archives, links are refused.
+- `/api/health` announces the capability `icons.pack-items` when at least one of these plugins is enabled and
+  its API was found by reflection (an absent plugin or a missing class is "no reader", never an error). Plugins
+  are resolved once at host start, so one enabled later is seen after a reload.
+- Answers are kept in a bounded memory cache (1024 entries, found and not found); a read error or a plugin
+  failure is not cached.
+
 ### New (resource pack)
 
 - At every load and reload the extension builds the GUI resource pack from the published pages, off the game
