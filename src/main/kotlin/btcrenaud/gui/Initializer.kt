@@ -6,6 +6,7 @@ import btcrenaud.gui.editor.api.GuiButtonTypeProvider
 import btcrenaud.gui.editor.api.GuiStateProvider
 import btcrenaud.gui.editor.api.GuiStateRegistry
 import btcrenaud.gui.editor.pack.GuiPackService
+import btcrenaud.gui.editor.web.EditorHostService
 import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.validation.StartupMenuValidation
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
@@ -85,6 +86,9 @@ object Initializer : Initializable {
         // A menu whose title shows a viewport follows its frames: once they are published, its title is resent.
         GuiPackService.start(plugin, onFramesPublished = MenuSessionService::refreshTitleFollowers)
 
+        // The web editor host (off by default, gui_editor.yml): reads its file and binds off the game threads.
+        withContext(Dispatchers.IO) { EditorHostService.start(plugin) }
+
         // Register GUI state providers (discovered via Koin)
         try {
             val stateProviders = KoinJavaComponent.getKoin().getAll<GuiStateProvider>()
@@ -126,6 +130,8 @@ object Initializer : Initializable {
     }
 
     override suspend fun shutdown() {
+        // First: releases the editor port before anything it may call is stopped (also stopped when Typewriter is disabled).
+        EditorHostService.stop()
         LeaderboardPopulationStore.shutdown()
         MenuSessionService.shutdown()
         ExtendedInventoryPacketService.shutdown()

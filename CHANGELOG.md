@@ -73,6 +73,32 @@
 - When the resource pack is rebuilt (load, reload, published page), open menus whose title shows a viewport
   are repainted so they pick up the new frames.
 
+### New (editor host)
+
+- A web editor host, off by default, configured in `plugins/Typewriter/gui_editor.yml` (written with its defaults at
+  the first load): `editor.enabled` (false), `editor.bind` (127.0.0.1, an IP address), `editor.port` (8082),
+  `editor.auth-token` (left empty, a random 256-bit token is generated and written there, never logged),
+  `editor.public-url`, `editor.allowed-hosts`. These names are provisional until the release. The file is not an
+  entry on purpose: an editor session must not be able to move the bind address or read the token.
+- `/tw omnigui editor` (permission `typewriter.omnigui.editor`, in game only) sends a one-time link
+  `<public-url>/#code=…`, valid 60 s. The code sits in the URL fragment, so no proxy log or link preview sees it,
+  and only `POST /api/session` consumes it; it sets the `omnigui_session` cookie (HttpOnly, SameSite=Strict, Path=/,
+  Secure behind an https `public-url`, 12 h, lost at reload). The long token goes through the same POST, never in a
+  URL; `?token=` is ignored. `DELETE /api/session` closes the session. The replies are snippets
+  (`content.omnigui.editor.*`).
+- Every request is checked: `Host` must be a loopback name, the bind address, the `public-url` host or an
+  `allowed-hosts` entry (421 otherwise, DNS rebinding); `Origin` must be the page's own origin on POST, DELETE and the
+  WebSocket opening, port included (403); `X-OmniGUI-Request: 1` is required on POST and DELETE; the WebSocket needs
+  the session cookie before the upgrade. Session attempts are limited to 10 a minute per address (an IPv6 /64 counts
+  as one) and 30 in all (429); the session body to 4 KiB (413); WebSocket frames to 5 MiB; 8 WebSockets at most.
+  Every answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: no-referrer`.
+- Routes: `GET /api/health` (`{"status","api","authenticated","capabilities"}`, the capability list being exhaustive:
+  `auth.session` for now), `POST|DELETE /api/session`, `GET /ws`, and the editor front from `web/` in the jar (a
+  minimal page until it is bundled). No debug route, and the pack stays on its own port.
+- The host stops at the extension's shutdown and when the Typewriter plugin is disabled, so the port is released at a
+  reload and at a server stop alike.
+
 ### Behaviour changes (menu states)
 
 - When no state of a menu passes, the menu shows its base layout: the former fallback to the `default`
