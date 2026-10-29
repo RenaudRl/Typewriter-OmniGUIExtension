@@ -76,6 +76,8 @@ object Initializer : Initializable {
         TextAlphabets.warmUp(TextAlphabets.configured())
         // The validation runs off the game threads, where reading an alphabet from disk is allowed.
         MenuValidationService.textAlphabetAvailable = { TextAlphabets.find(it) != null }
+        // Textures of the pack registry for the text contrast check, read off the game threads like the alphabets.
+        MenuValidationService.textureLoader = GuiPackService::textureOf
 
         // The GUI resource pack: title fonts, nine-patch bitmaps and viewport sheets are built from the
         // published pages in the background, and the viewport frames the titles read are published

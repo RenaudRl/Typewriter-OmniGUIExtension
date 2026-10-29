@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.validation
 
 import btcrenaud.gui.GuiType
+import btcrenaud.gui.configuredButtonText
 import btcrenaud.gui.InventorySize
 import btcrenaud.gui.api.MenuViewSupport.VIEW_FRAME_PLACEHOLDER
 import btcrenaud.gui.editor.assets.GuiFontSet
@@ -84,6 +85,35 @@ object MenuValidationService {
      */
     @Volatile
     var textAlphabetAvailable: ((Key) -> Boolean)? = null
+
+    /**
+     * Bytes of a texture by asset id (pack registry), wired by the initializer; null off-server, in which case the
+     * `text.contrast.low` check is skipped. May read the disk: the validation runs off the game threads (editor
+     * socket, start-up pass on Dispatchers.IO).
+     */
+    @Volatile
+    var textureLoader: ((String) -> ByteArray?)? = null
+
+    /**
+     * The contrast check is advisory: a failure inside it (unreadable texture, malformed layer) is logged and
+     * yields no finding, it must never turn a save into a failure. An [Error] still propagates.
+     */
+    internal fun validateTextContrast(
+        entry: JsonObject,
+        issues: MutableList<Issue>,
+        check: (JsonObject, MutableList<Issue>) -> Unit = { e, i ->
+            TextContrastValidator.validate(e, i, textureLoader, configuredButtonText())
+        },
+    ) {
+        val before = issues.size
+        runCatching { check(entry, issues) }
+            .onFailure { failure ->
+                if (failure is Error) throw failure
+                issues.subList(before, issues.size).clear()
+                java.util.logging.Logger.getLogger(MenuValidationService::class.java.name)
+                    .warning("Text contrast check skipped: ${failure.javaClass.simpleName}: ${failure.message}")
+            }
+    }
 
     /**
      * Refuses a compiled title whose font provider the client would drop. The pack generator already
@@ -260,6 +290,7 @@ object MenuValidationService {
             ?.takeIf { it.isJsonPrimitive }?.asBoolean == true
 
         VisualLayerValidator.validate(entry, issues)
+        validateTextContrast(entry, issues)
         validateCompiledFonts(entry, issues)
         validateCompiledViewports(entry, issues)
         validateTitleLines(entry, issues)

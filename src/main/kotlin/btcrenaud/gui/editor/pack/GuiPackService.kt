@@ -259,6 +259,16 @@ object GuiPackService : Listener {
         whenBuilt(current, id, context) { deliverTo(current, id, context) }
     }
 
+    /**
+     * Bytes of the texture [id] (glyphs of the pack plugins, then the standalone assets of this load), for the
+     * text contrast check; null when it is unknown or no load is running. Reads the disk: never from a game thread.
+     */
+    internal fun textureOf(id: String): ByteArray? {
+        val current = running ?: return null
+        return GuiTitleTags.registry.getGlyphTexture(id)
+            ?: StandalonePackGenerator.standaloneRegistry(current.settings.assetsDir).getGlyphTexture(id)
+    }
+
     /** Where the player of an id is found; replaced in tests, which have no server. */
     @Volatile
     internal var playerLookup: (UUID) -> Player? = Bukkit::getPlayer

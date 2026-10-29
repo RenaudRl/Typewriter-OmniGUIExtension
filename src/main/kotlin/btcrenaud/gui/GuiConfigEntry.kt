@@ -144,7 +144,45 @@ class GuiConfigEntry(
             "turn this off to only have the console say which command to run, and run it yourself."
     )
     val packRebuildAutomatically: Boolean = true,
+    @Help(
+        "Default colour, shadow and readability check of button texts: the colour used when a text layer or a " +
+            "slot item name sets none, the minimum contrast against the texture under a text layer, and overrides per button type."
+    )
+    val buttonText: ButtonTextStyle = ButtonTextStyle(),
 ) : ManifestEntry {
+    // Binary compatibility: extensions compiled before `buttonText` existed call the 21 parameter constructor and its
+    // synthetic `$default` twin. Keeping this one (the compiler emits both from it) lets them keep linking; the JVM
+    // descriptors are unchanged, only the flag becomes synthetic, which is how a hidden declaration is compiled.
+    // Not for new code: the primary constructor is the one to call.
+    @Deprecated("Use the primary constructor.", level = DeprecationLevel.HIDDEN)
+    constructor(
+        id: String = "default",
+        debug: Boolean = false,
+        hideVanillaItemStats: Boolean = true,
+        textAlphabets: List<String> = DEFAULT_TEXT_ALPHABETS,
+        viewportMaxFrames: Int = 128,
+        viewportMaxPixelsTotal: Int = 4194304,
+        packAssetsFolder: String = "gui/assets",
+        packOutputFile: String = "gui/packs/gui-pack.zip",
+        packDescription: String = "OmniGUI resource pack",
+        packHostingEnabled: Boolean = false,
+        packHostingBindAddress: String = "0.0.0.0",
+        packHostingPort: Int = 8083,
+        packPublicUrl: String = "",
+        packSendOnJoin: Boolean = true,
+        packPrompt: Var<String> = ConstVar(""),
+        packRequired: Boolean = false,
+        packHostingMaxConnections: Int = 64,
+        packHostingMaxConnectionsPerIp: Int = 8,
+        packHostingExchangeTimeoutSeconds: Int = 120,
+        packProvider: PackProviderChoice = PackProviderChoice.AUTO,
+        packRebuildAutomatically: Boolean = true,
+    ) : this(
+        id, debug, hideVanillaItemStats, textAlphabets, viewportMaxFrames, viewportMaxPixelsTotal, packAssetsFolder,
+        packOutputFile, packDescription, packHostingEnabled, packHostingBindAddress, packHostingPort, packPublicUrl,
+        packSendOnJoin, packPrompt, packRequired, packHostingMaxConnections, packHostingMaxConnectionsPerIp,
+        packHostingExchangeTimeoutSeconds, packProvider, packRebuildAutomatically, ButtonTextStyle(),
+    )
     override val name: String get() = "gui_config"
 }
 

@@ -13,6 +13,47 @@ public final class btcrenaud/gui/BookLayoutData : btcrenaud/gui/LayoutData {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class btcrenaud/gui/ButtonTextOverride {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lbtcrenaud/gui/ButtonTextOverride;
+	public static synthetic fun copy$default (Lbtcrenaud/gui/ButtonTextOverride;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lbtcrenaud/gui/ButtonTextOverride;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getShadowColor ()Ljava/lang/String;
+	public final fun getTextColor ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class btcrenaud/gui/ButtonTextStyle {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;DLjava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;DLjava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()D
+	public final fun component4 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;DLjava/util/Map;)Lbtcrenaud/gui/ButtonTextStyle;
+	public static synthetic fun copy$default (Lbtcrenaud/gui/ButtonTextStyle;Ljava/lang/String;Ljava/lang/String;DLjava/util/Map;ILjava/lang/Object;)Lbtcrenaud/gui/ButtonTextStyle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getByButtonType ()Ljava/util/Map;
+	public final fun getMinContrast ()D
+	public final fun getShadowColor ()Ljava/lang/String;
+	public final fun getTextColor ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun minContrastRatio ()D
+	public final fun shadowRgb (Ljava/lang/String;)Ljava/lang/Integer;
+	public static synthetic fun shadowRgb$default (Lbtcrenaud/gui/ButtonTextStyle;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/Integer;
+	public final fun styleName (Lnet/kyori/adventure/text/Component;Ljava/lang/String;Z)Lnet/kyori/adventure/text/Component;
+	public static synthetic fun styleName$default (Lbtcrenaud/gui/ButtonTextStyle;Lnet/kyori/adventure/text/Component;Ljava/lang/String;ZILjava/lang/Object;)Lnet/kyori/adventure/text/Component;
+	public final fun textRgb (Ljava/lang/String;)I
+	public static synthetic fun textRgb$default (Lbtcrenaud/gui/ButtonTextStyle;Ljava/lang/String;ILjava/lang/Object;)I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class btcrenaud/gui/CompositeLayoutData : btcrenaud/gui/LayoutData {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
@@ -127,8 +168,11 @@ public final class btcrenaud/gui/GuiAudioData {
 
 public final class btcrenaud/gui/GuiConfigEntry : com/typewritermc/engine/paper/entry/ManifestEntry {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;ZZLjava/util/List;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/String;ZLcom/typewritermc/engine/paper/entry/entries/Var;ZIIILbtcrenaud/gui/editor/pack/PackProviderChoice;Z)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/String;ZLcom/typewritermc/engine/paper/entry/entries/Var;ZIIILbtcrenaud/gui/editor/pack/PackProviderChoice;Z)V
 	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/String;ZLcom/typewritermc/engine/paper/entry/entries/Var;ZIIILbtcrenaud/gui/editor/pack/PackProviderChoice;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZZLjava/util/List;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/String;ZLcom/typewritermc/engine/paper/entry/entries/Var;ZIIILbtcrenaud/gui/editor/pack/PackProviderChoice;ZLbtcrenaud/gui/ButtonTextStyle;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/String;ZLcom/typewritermc/engine/paper/entry/entries/Var;ZIIILbtcrenaud/gui/editor/pack/PackProviderChoice;ZLbtcrenaud/gui/ButtonTextStyle;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getButtonText ()Lbtcrenaud/gui/ButtonTextStyle;
 	public final fun getDebug ()Z
 	public final fun getHideVanillaItemStats ()Z
 	public fun getId ()Ljava/lang/String;
@@ -2501,9 +2545,11 @@ public final class btcrenaud/gui/editor/validation/MenuValidationService {
 	public final fun getButtonTypeValidator ()Lkotlin/jvm/functions/Function3;
 	public final fun getStrictButtonTypes ()Z
 	public final fun getTextAlphabetAvailable ()Lkotlin/jvm/functions/Function1;
+	public final fun getTextureLoader ()Lkotlin/jvm/functions/Function1;
 	public final fun setButtonTypeValidator (Lkotlin/jvm/functions/Function3;)V
 	public final fun setStrictButtonTypes (Z)V
 	public final fun setTextAlphabetAvailable (Lkotlin/jvm/functions/Function1;)V
+	public final fun setTextureLoader (Lkotlin/jvm/functions/Function1;)V
 	public final fun validate (Lcom/google/gson/JsonObject;Lkotlin/jvm/functions/Function1;)Lbtcrenaud/gui/editor/validation/MenuValidationService$Result;
 }
 

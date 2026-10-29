@@ -24,7 +24,7 @@ object GuiAssetStorageService {
     }
 
     /** Maximum allowed file size for uploaded assets (5 MiB). */
-    private const val MAX_ASSET_SIZE_BYTES = 5 * 1024 * 1024
+    internal const val MAX_ASSET_SIZE_BYTES = 5 * 1024 * 1024
 
     private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 

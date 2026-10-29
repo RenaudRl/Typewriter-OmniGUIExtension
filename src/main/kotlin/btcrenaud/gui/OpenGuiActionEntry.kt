@@ -23,6 +23,7 @@ import com.typewritermc.engine.paper.entry.matches
 import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
 import com.typewritermc.engine.paper.utils.asMini
 import com.typewritermc.engine.paper.utils.asMiniWithResolvers
+import io.papermc.paper.inventory.ItemRarity
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
@@ -396,14 +397,18 @@ object GuiSlotBuilder {
             val meta = stack.itemMeta
             if (meta != null) {
                 nameOverride(data.displayName?.get(player, context))?.let {
-                    meta.displayName(it.parsePlaceholders(player).asMiniItem())
+                    val name = it.parsePlaceholders(player).asMiniItem()
+                    // A name with no colour of its own takes the configured button colour (gui_config.buttonText); an item
+                    // that is rarer than common already carries its vanilla rarity colour, kept unless an override asks otherwise.
+                    val rarityColoured = stack.rarity != ItemRarity.COMMON
+                    meta.displayName(configuredButtonText().styleName(name, effectiveButtonType, rarityColoured))
                 }
                 data.lore.map { it.get(player, context).parsePlaceholders(player).asMiniItem() }
                     .takeIf { it.isNotEmpty() }
                     ?.let { meta.lore(it) }
                 stack.itemMeta = meta
             }
-            val prefix = data.buttonPrefix ?: "dungeon_button:"
+            val prefix =data.buttonPrefix ?: "dungeon_button:"
             // The author's own interactions travel WITH the marker. A resolver that claims the tag
             // overwrites them (`slot.copy(interactions = ...)`), so nothing changes for a resolved
             // button; but when NO resolver claims the tag — wrong prefix, wrong case, extension not

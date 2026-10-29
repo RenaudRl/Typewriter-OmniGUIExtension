@@ -89,6 +89,14 @@
   (e.g. `<hover:show_text:'%x%'>`) is now shown literally.
 - Nine-patch generation skips a faulty page or layer and keeps generating the others; the editor rejects
   non-object insets and a non-text mode.
+- Readable button text. The `gui_config` entry has a new `buttonText` field: the colour (default `#FFFFFF`) and the
+  shadow (default `#3F3F3F`, the vanilla shadow of white text) given to the name of a slot item used as a button when
+  that name has no colour of its own, with optional overrides per button type. An item rarer than common keeps its
+  vanilla rarity colour unless an override exists for its button type. Saving a menu now warns
+  (`text.contrast.low`, never blocking) when a text layer sits on an image or nine-patch too close to its colour;
+  the minimum is the WCAG contrast ratio set in `buttonText` (default 4.5).
+- Binary compatibility: the public API is now recorded in `api/` and checked at every `check`/`build`. The
+  constructor of `GuiConfigEntry` that extensions compiled against 0.20 call is kept, hidden from source.
 
 ## 0.20 — 2026-10-15
 
