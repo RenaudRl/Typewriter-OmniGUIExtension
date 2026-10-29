@@ -644,15 +644,15 @@ class GuiPackServiceTest {
     }
 
     @Test
-    fun `the config picks the pack provider automatically and never rebuilds the pack plugin by default`() {
+    fun `the config picks the pack provider automatically and rebuilds the pack plugin by default`() {
         val defaults = btcrenaud.gui.GuiConfigEntry()
         assertEquals(PackProviderChoice.AUTO, defaults.packProvider)
-        assertFalse(defaults.packRebuildAutomatically, "a rebuild sends the pack again to every player online")
-        assertFalse(PackSettings.from(null, dataFolder) {}.rebuildAutomatically)
+        assertTrue(defaults.packRebuildAutomatically, "decision 6 of 18/10: automatic, grouped, can be turned off")
+        assertTrue(PackSettings.from(null, dataFolder) {}.rebuildAutomatically)
 
-        val settings = PackSettings.from(btcrenaud.gui.GuiConfigEntry(packProvider = PackProviderChoice.NEXO, packRebuildAutomatically = true), dataFolder) {}
+        val settings = PackSettings.from(btcrenaud.gui.GuiConfigEntry(packProvider = PackProviderChoice.NEXO, packRebuildAutomatically = false), dataFolder) {}
         assertEquals(PackProviderChoice.NEXO, settings.provider)
-        assertTrue(settings.rebuildAutomatically)
+        assertFalse(settings.rebuildAutomatically)
     }
 
     // ─── A pack plugin carries the pack ───────────────────────────────────

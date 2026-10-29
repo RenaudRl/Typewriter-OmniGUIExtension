@@ -35,7 +35,8 @@
   the automatic choice with a warning. A plugin enabled or disabled later restarts the choice.
 - When the GUI content changed, OmniGUI asks the pack plugin to rebuild (`craftengine reload pack`,
   `nexo reload pack`, `iazip`), once per content and grouped, on the console through the global scheduler;
-  `packRebuildAutomatically` is off by default (a rebuild sends the pack again to every player online): the command is then only logged for the admin. A reload that changes nothing never asks again; a pending rebuild is cancelled at stop and asked again at the next load. The content carries a
+  `packRebuildAutomatically` is on by default; a rebuild sends the pack again to every player online, so turn it
+  off to have the command only logged for the admin. A reload that changes nothing never asks again; a pending rebuild is cancelled at stop and asked again at the next load. The content carries a
   stamp, `assets/gui/omnigui.fingerprint`, read back from the pack the plugin built; a pack that still lacks
   the content is reported, never rebuilt in a loop.
 - ItemsAdder: OmniGUI only touches the files it wrote. They are listed in `contents/omnigui/resourcepack/.omnigui-owned`;

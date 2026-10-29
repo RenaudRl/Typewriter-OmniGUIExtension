@@ -33,7 +33,7 @@ data class PackSettings @JvmOverloads constructor(
     /** Which pack ships the GUI: a pack plugin or OmniGUI itself. */
     val provider: PackProviderChoice = PackProviderChoice.AUTO,
     /** Whether OmniGUI asks the pack plugin to rebuild when the GUI content changed. */
-    val rebuildAutomatically: Boolean = false,
+    val rebuildAutomatically: Boolean = true,
 ) {
     companion object {
         /** Name of the hosted pack, in the URL players download it from. */
