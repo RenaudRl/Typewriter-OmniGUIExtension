@@ -48,9 +48,10 @@ internal class EntryBridgeService(
     private val validator: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = MenuValidationService::validate,
     private val lockTimeoutMillis: Long = LOCK_TIMEOUT_MILLIS,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Production passes [btcrenaud.gui.demo.StagingLock.shared], so the demo command and the editor never write the staging together. */
+    private val stagingLock: Mutex = Mutex(),
 ) {
     private val gson = Gson()
-    private val stagingLock = Mutex()
 
     /** Runs a publish to its end even when the request that asked for it is cancelled by the host stopping. */
     private val detached = CoroutineScope(SupervisorJob() + Dispatchers.IO)

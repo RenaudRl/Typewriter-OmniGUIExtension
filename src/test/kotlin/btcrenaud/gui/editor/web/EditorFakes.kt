@@ -94,7 +94,11 @@ internal class FakeStaging : StagingManager {
 
     override fun loadState() = error("not used")
     override fun unload() = error("not used")
-    override fun createPage(data: JsonObject): Result<String> = error("not used")
+    override fun createPage(data: JsonObject): Result<String> {
+        calls += "createPage"
+        store[data.get("id").asString] = data.deepCopy()
+        return Result.success("created")
+    }
     override fun renamePage(pageId: String, newName: String): Result<String> = error("not used")
     override fun changePageValue(pageId: String, path: String, value: JsonElement): Result<String> = error("not used")
     override fun deletePage(pageId: String): Result<String> = error("not used")

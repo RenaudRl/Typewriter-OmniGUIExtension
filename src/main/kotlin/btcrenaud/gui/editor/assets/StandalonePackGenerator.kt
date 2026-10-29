@@ -6,7 +6,6 @@ import btcrenaud.gui.resourcepack.adapters.StandaloneRPProvider
 import btcrenaud.gui.viewport.ViewportFrames
 import com.google.gson.GsonBuilder
 import com.typewritermc.engine.paper.logger
-import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -14,7 +13,6 @@ import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import javax.imageio.ImageIO
 
 /**
  * The Standalone resource pack: the [GuiPackContent] of [GuiPackAssembler] written as a zip, for a
@@ -136,9 +134,10 @@ object StandalonePackGenerator {
     }
 
     /**
-     * Ensures the default asset directory contains the minimum required files
-     * for a functional GUI resource pack. Creates placeholder PNG textures for
-     * standard GUI elements (button backgrounds, panel borders, etc.) if missing.
+     * Ensures the default asset directory contains the base textures of the pack: the Vanilla theme
+     * ([VanillaTheme], drawn by code, nothing embedded). A texture already on disk is never rewritten, so the one an
+     * admin replaced stays; a server that ran an earlier version keeps the grey placeholders it was given then, until
+     * those files are deleted.
      */
     fun ensureDefaultAssets(assetsDir: Path) {
         val generatedDir = assetsDir.resolve("generated")
@@ -146,20 +145,7 @@ object StandalonePackGenerator {
         Files.createDirectories(assetsDir.resolve("font"))
         Files.createDirectories(assetsDir.resolve("custom"))
 
-        // Generate default GUI button textures if not present
-        val defaultTextures = mapOf(
-            "button_default" to createDefaultButtonPng(176, 18),
-            "button_hover" to createHoverButtonPng(176, 18),
-            "panel_background" to createPanelBackgroundPng(176, 96),
-            "slot_highlight" to createSlotHighlightPng(18, 18),
-            "scroll_up" to createScrollArrowPng(18, 18, up = true),
-            "scroll_down" to createScrollArrowPng(18, 18, up = false),
-            "tilemap_grid" to createTilemapGridPng(176, 90),
-            "padding_1" to createSpacePng(1, 8),
-            "padding_8" to createSpacePng(8, 8),
-        )
-
-        for ((name, pngBytes) in defaultTextures) {
+        for ((name, pngBytes) in VanillaTheme.textures()) {
             val file = generatedDir.resolve("$name.png")
             if (!Files.isRegularFile(file)) {
                 Files.write(file, pngBytes)
@@ -190,108 +176,6 @@ object StandalonePackGenerator {
         val obsolete = Regex("(space|neg)_\\d+\\.png|default\\.json")
         Files.list(fontDir).use { stream ->
             stream.filter { obsolete.matches(it.fileName.toString()) }.forEach(Files::delete)
-        }
-    }
-
-    // ─── Default Texture Generators ─────────────────────────────────────────
-
-    /** Creates a default GUI button: dark gray background with subtle border. */
-    private fun createDefaultButtonPng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        // Fill background
-        g.color = java.awt.Color(80, 80, 80, 200)
-        g.fillRect(0, 0, width, height)
-        // Draw border
-        g.color = java.awt.Color(60, 60, 60, 255)
-        g.drawRect(0, 0, width - 1, height - 1)
-        // Top highlight
-        g.color = java.awt.Color(120, 120, 120, 255)
-        g.drawLine(0, 0, width - 1, 0)
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a hover-state button: lighter background. */
-    private fun createHoverButtonPng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.color = java.awt.Color(100, 100, 100, 220)
-        g.fillRect(0, 0, width, height)
-        g.color = java.awt.Color(140, 140, 140, 255)
-        g.drawRect(0, 0, width - 1, height - 1)
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a panel background: dark semi-transparent. */
-    private fun createPanelBackgroundPng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.color = java.awt.Color(20, 20, 25, 230)
-        g.fillRect(0, 0, width, height)
-        g.color = java.awt.Color(50, 50, 55, 255)
-        g.drawRect(0, 0, width - 1, height - 1)
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a slot highlight: bright outline. */
-    private fun createSlotHighlightPng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.color = java.awt.Color(79, 195, 247, 180)
-        g.drawRect(0, 0, width - 1, height - 1)
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a scroll arrow indicator. */
-    private fun createScrollArrowPng(width: Int, height: Int, up: Boolean): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.color = java.awt.Color(200, 200, 200, 220)
-        val cx = width / 2
-        val cy = height / 2
-        if (up) {
-            // Up arrow
-            g.fillPolygon(intArrayOf(cx, cx - 5, cx + 5), intArrayOf(cy - 4, cy + 4, cy + 4), 3)
-        } else {
-            // Down arrow
-            g.fillPolygon(intArrayOf(cx, cx - 5, cx + 5), intArrayOf(cy + 4, cy - 4, cy - 4), 3)
-        }
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a tilemap grid background. */
-    private fun createTilemapGridPng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.color = java.awt.Color(30, 30, 35, 255)
-        g.fillRect(0, 0, width, height)
-        // Draw 18px grid lines
-        g.color = java.awt.Color(60, 60, 65, 255)
-        for (x in 0..width step 18) {
-            g.drawLine(x, 0, x, height)
-        }
-        for (y in 0..height step 18) {
-            g.drawLine(0, y, width, y)
-        }
-        g.dispose()
-        return toPngBytes(img)
-    }
-
-    /** Creates a transparent space character PNG. */
-    private fun createSpacePng(width: Int, height: Int): ByteArray {
-        val img = BufferedImage(maxOf(width, 1), height, BufferedImage.TYPE_INT_ARGB)
-        return toPngBytes(img)
-    }
-
-    private fun toPngBytes(image: BufferedImage): ByteArray {
-        ByteArrayOutputStream().use { out ->
-            ImageIO.write(image, "PNG", out)
-            return out.toByteArray()
         }
     }
 }

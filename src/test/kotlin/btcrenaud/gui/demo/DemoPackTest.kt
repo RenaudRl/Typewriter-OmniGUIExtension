@@ -1,0 +1,182 @@
+package btcrenaud.gui.demo
+
+import btcrenaud.gui.EngineLoggerStub
+import btcrenaud.gui.editor.validation.MenuValidationService
+import btcrenaud.gui.editor.web.FakeStaging
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.sync.Mutex
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
+
+class DemoPackTest {
+
+    private fun menu(id: String, title: String = "T") = JsonObject().apply {
+        addProperty("id", id)
+        addProperty("name", id)
+        addProperty("title", title)
+    }
+
+    private val pack = listOf(menu("omnigui_demo_index"), menu("omnigui_demo_a"))
+    private val noError: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = { _, _ -> MenuValidationService.Result(emptyList()) }
+
+    private fun installer(staging: FakeStaging, menus: List<JsonObject> = pack, validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = noError) =
+        DemoPackInstaller(staging = { staging }, menus = { menus }, validate = validate)
+
+    private fun ids(staging: FakeStaging) =
+        staging.pages.getValue(DemoPackNames.PAGE_ID).getAsJsonArray("entries").map { it.asJsonObject.get("id").asString }
+
+    @Test
+    fun `first run creates the page and every menu`() {
+        val staging = FakeStaging()
+        val result = installer(staging).install()
+        assertEquals(DemoPackResult.Installed(created = 2, updated = 0, unchanged = 0, removed = 0), result)
+        assertEquals(listOf("omnigui_demo_index", "omnigui_demo_a"), ids(staging))
+        assertEquals(DemoPackNames.PAGE_TYPE, staging.pages.getValue(DemoPackNames.PAGE_ID).get("type").asString)
+    }
+
+    @Test
+    fun `a second run gives the same pages and writes nothing`() {
+        val staging = FakeStaging()
+        installer(staging).install()
+        val before = staging.pages.mapValues { it.value.deepCopy() }
+        staging.calls.clear()
+
+        val result = installer(staging).install()
+
+        assertEquals(DemoPackResult.Installed(created = 0, updated = 0, unchanged = 2, removed = 0), result)
+        assertEquals(before, staging.pages.toMap())
+        assertEquals(1, ids(staging).count { it == "omnigui_demo_index" })
+        assertTrue(staging.calls.isEmpty(), "an identical entry must not touch the staging: ${staging.calls}")
+    }
+
+    @Test
+    fun `an entry the admin edited is rewritten and the others are left`() {
+        val staging = FakeStaging()
+        installer(staging).install()
+        staging.updateEntry(DemoPackNames.PAGE_ID, menu("omnigui_demo_a", title = "edited"))
+
+        val result = installer(staging).install()
+
+        assertEquals(DemoPackResult.Installed(created = 0, updated = 1, unchanged = 1, removed = 0), result)
+        assertEquals("T", staging.entry(DemoPackNames.PAGE_ID, "omnigui_demo_a")!!.get("title").asString)
+    }
+
+    @Test
+    fun `a stale demo entry is removed and a foreign entry of the page is kept`() {
+        val staging = FakeStaging()
+        staging.page(DemoPackNames.PAGE_ID, menu("omnigui_demo_old"), menu("my_own_menu"))
+
+        val result = installer(staging).install()
+
+        assertEquals(DemoPackResult.Installed(created = 2, updated = 0, unchanged = 0, removed = 1), result)
+        assertEquals(setOf("my_own_menu", "omnigui_demo_index", "omnigui_demo_a"), ids(staging).toSet())
+    }
+
+    @Test
+    fun `an id used on another page refuses everything before any write`() {
+        val staging = FakeStaging()
+        staging.page("somewhere", menu("omnigui_demo_a"))
+
+        val result = installer(staging).install() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.ID_TAKEN, result.reason)
+        assertTrue("omnigui_demo_a (page somewhere)" in result.detail)
+        assertNull(staging.pages[DemoPackNames.PAGE_ID])
+        assertTrue(staging.calls.isEmpty())
+    }
+
+    @Test
+    fun `a menu with a blocking error refuses everything before any write`() {
+        val staging = FakeStaging()
+        val failing: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = { menu, _ ->
+            val broken = menu.get("id").asString == "omnigui_demo_a"
+            MenuValidationService.Result(
+                if (broken) listOf(MenuValidationService.Issue(MenuValidationService.Severity.ERROR, "x.broken", "broken", path = "p")) else emptyList(),
+            )
+        }
+
+        val result = installer(staging, validate = failing).install() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.INVALID_MENU, result.reason)
+        assertTrue("omnigui_demo_a: x.broken p" in result.detail)
+        assertNull(staging.pages[DemoPackNames.PAGE_ID])
+        assertTrue(staging.calls.isEmpty())
+    }
+
+    @Test
+    fun `a busy staging is answered, not waited for, and the textures are not touched`() {
+        val staging = FakeStaging()
+        val lock = Mutex(locked = true)
+        var textures = 0
+        val run = DemoPackRun(lock, installer(staging), { textures++ }, { })
+
+        val result = run.run() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.BUSY, result.reason)
+        assertEquals(0, textures)
+        assertTrue(staging.calls.isEmpty())
+    }
+
+    @Test
+    fun `the textures are written after a successful install only, and the lock is released`() {
+        val lock = Mutex()
+        var textures = 0
+        val ok = DemoPackRun(lock, installer(FakeStaging()), { textures++ }, { })
+        assertTrue(ok.run() is DemoPackResult.Installed)
+        assertEquals(1, textures)
+        assertFalse(lock.isLocked)
+
+        val taken = FakeStaging().also { it.page("somewhere", menu("omnigui_demo_a")) }
+        assertTrue(DemoPackRun(lock, installer(taken), { textures++ }, { }).run() is DemoPackResult.Refused)
+        assertEquals(1, textures)
+        assertFalse(lock.isLocked)
+    }
+
+    @Test
+    fun `a texture failure is reported and does not undo the install`() {
+        var failure: Exception? = null
+        val run = DemoPackRun(Mutex(), installer(FakeStaging()), { throw java.io.IOException("disk full") }, { failure = it })
+
+        assertTrue(run.run() is DemoPackResult.Installed)
+        assertNotNull(failure)
+    }
+
+    @Test
+    fun `the shipped menus follow the naming contract`() {
+        val menus = DemoPackResources.load()
+        assertEquals(4, menus.size)
+        assertTrue(menus.all { DemoPackNames.isOwnName(it.get("id").asString) })
+    }
+
+    @Test
+    fun `the shipped menus pass the validation without a blocking error and install twice identically`() {
+        EngineLoggerStub.install()
+        val menus = DemoPackResources.load()
+        val byId = menus.associateBy { it.get("id").asString }
+        for (menu in menus) {
+            val errors = MenuValidationService.validate(menu, byId::get).errors
+            assertTrue(errors.isEmpty(), "${menu.get("id").asString}: ${errors.map { "${it.code} ${it.path}" }}")
+        }
+
+        // The validator really runs here (not vacuous): a broken menu is caught.
+        val broken = JsonParser.parseString("""{"id":"omnigui_demo_x","guiType":"NOPE"}""").asJsonObject
+        assertTrue(MenuValidationService.validate(broken) { null }.errors.any { it.code == "menu.guiType.unknown" })
+
+        val staging = FakeStaging()
+        val real = DemoPackInstaller(staging = { staging })
+        assertEquals(DemoPackResult.Installed(4, 0, 0, 0), real.install())
+        val before = staging.pages.mapValues { it.value.deepCopy() }
+        assertEquals(DemoPackResult.Installed(0, 0, 4, 0), real.install())
+        assertEquals(before, staging.pages.toMap())
+    }
+
+    @Test
+    fun `the resource is valid json`() {
+        assertTrue(JsonParser.parseString(javaClass.getResource(DemoPackNames.RESOURCE)!!.readText()).isJsonArray)
+    }
+}

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### New (Vanilla default theme and demo pack)
+
+- The standalone pack now starts from a Vanilla theme: the base textures (button, hover, padding 1 and 8, background,
+  arrows, slot highlight, tilemap grid) are drawn by code (`VanillaTheme`), so the jar embeds no texture and no Mojang
+  pixel. A texture file already in the assets folder is never overwritten, so existing servers keep theirs. The BTC theme
+  stays reserved for the BTC server. Each texture can be replaced from the editor (custom images).
+- New command `/tw omnigui demo`, permission `typewriter.omnigui.demo`: writes a demo pack (page `omnigui_demo`, four
+  menus `omnigui_demo_*`: hub, text styles, views and navigation, hopper) into Typewriter's staging, through the
+  engine's staging API. It validates the menus first, writes nothing if one has a blocking error or if an id is already
+  used on another page, and publishes nothing: the admin publishes, then runs `/tw trigger omnigui_demo_index`. Running
+  it again rewrites only its own entries (identical ones are left untouched, stale `omnigui_demo_*` ones are removed,
+  other entries of the page are kept). Replies are editable snippets `content.omnigui.demo.*`.
+- The editor and the command share one staging lock: a command run during an editor save answers "busy" instead of
+  waiting.
+
 ### New (editor: pack item icons)
 
 - New route `GET /item-textures?id=<namespace:path>` of the web editor: the 2D icon (PNG) of a custom item of
