@@ -156,6 +156,10 @@
   refused). Entries are looked up by their staging `id` only, no longer by an `entryId` field.
 - `fetchEntriesByType` answers references only (`id`, `name`, `type`, `pageId`), like `fetchAllEntries`, instead of
   whole entries.
+- The menu written by `createMenu`, `updateMenu` and `patchMenu` is measured as it will be stored (iteratively): deeper
+  than 64 levels answers `{"error":"tooDeep"}`, larger than 1 MiB serialized `{"error":"tooLarge"}`, and nothing is
+  written. Several patches of legal size could add up past the 255 levels Typewriter reads, and the page was lost at
+  the next load.
 
 ### New (editor front)
 
