@@ -31,6 +31,8 @@ internal class EditorApi(
     val icons: TypewriterIcons = TypewriterIcons.absent(),
     /** The custom items of the pack plugins found at the start of the host; [PackItemIcons.absent] when there is none. */
     val packItems: PackItemIcons = PackItemIcons.absent(),
+    /** The vanilla menu textures the server's pack replaces (the same instance as the dispatcher's). */
+    private val vanilla: VanillaOverrides = VanillaOverrides.absent(),
 ) {
     /** The PNG of a pack glyph, or null. Reads the disk, off the Ktor thread; the provider availability comes from the global thread. */
     suspend fun texture(id: String): ByteArray? {
@@ -46,6 +48,9 @@ internal class EditorApi(
 
     /** The flat icon of a custom item of a pack plugin, or null. The lookup hops to the global thread and reads the disk off the Ktor one. */
     suspend fun itemTexture(id: PackItemId): ByteArray? = packItems.png(id)
+
+    /** The PNG the server's pack puts in place of the vanilla texture [path] (one of [VanillaOverrides.PATH_BY_KEY]), or null. Reads the disk off the Ktor thread. */
+    suspend fun vanillaTexture(path: String): ByteArray? = vanilla.texture(path)
 
     /**
      * Stores an uploaded PNG for [caller] and tells every open editor; the answer is the HTTP status and JSON of the
@@ -74,6 +79,8 @@ internal class EditorApi(
             val customAssets = CustomAssetStore(assetsDir(plugin))
             val assets = EditorAssetBridgeService(customAssets)
             val hub = EditorSessionHub()
+            // [packPlugins] were resolved by the caller before this runs on the IO dispatcher: no request thread asks Bukkit.
+            val vanilla = VanillaOverrides.discover(packPlugins)
             val dispatcher = EditorRequestDispatcher(
                 pack = pack,
                 entryBridge = EntryBridgeService(stagingLock = StagingLock.shared),
@@ -81,6 +88,7 @@ internal class EditorApi(
                 vocabulary = EditorVocabularyService(globalThread),
                 inGame = InGameTestService(plugin),
                 hub = hub,
+                vanilla = vanilla,
             )
             // Resolved here, once, on the thread that starts the host: no request thread ever asks Bukkit for the loader.
             val icons = TypewriterIcons(plugin.javaClass.classLoader)
@@ -88,7 +96,7 @@ internal class EditorApi(
             // Same rule for the pack plugins: [packPlugins] were resolved by the caller before this runs on the IO dispatcher.
             val packItems = PackItemIcons.discover(globalThread, packPlugins)
             if (packItems.available) logger.info("[OmniGUI] The editor shows the icons of the custom items of the pack plugins found.")
-            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons, packItems = packItems)
+            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons, packItems = packItems, vanilla = vanilla)
         }
 
         /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */

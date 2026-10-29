@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * front, opens sessions from a one-time link code or the long token, and carries the editor WebSocket (requests of at
  * most [MAX_MESSAGE_BYTES], routed by [EditorRequestDispatcher]). Routes: `GET /api/health`, `POST|DELETE /api/session`,
  * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `GET /materials/{id}.png`, `GET /item-textures?id=`,
- * `POST /api/assets/custom/{id}` (the five last ones need the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
+ * `GET /vanilla-textures?path=`, `POST /api/assets/custom/{id}` (the six last ones need the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
  * when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
  *
  * Every request first passes the guards (see [RequestGuards]): POST, DELETE and WebSocket upgrades hold a permit
@@ -78,7 +78,7 @@ internal class EditorHost(
     private val maxInFlightPerGroup: Int = MAX_IN_FLIGHT_PER_GROUP,
     /** What the socket, the textures, the custom images and the upload route are served from. */
     private val api: EditorApi,
-    /** `GET /item-textures` lookups running at once for one session; beyond, 429. */
+    /** `GET /item-textures` lookups running at once for one session, and as many `GET /vanilla-textures` ones, counted apart; beyond, 429. */
     private val maxItemTexturesPerSession: Int = MAX_ITEM_TEXTURES_PER_SESSION,
 ) : AutoCloseable {
 
@@ -86,7 +86,8 @@ internal class EditorHost(
     private val openSockets = AtomicInteger()
     private val inFlight = Semaphore(maxInFlight)
     private val inFlightByGroup = ConcurrentHashMap<String, Int>()
-    private val itemTexturesBySession = ConcurrentHashMap<String, Int>()
+    private val itemLookups = SessionCeiling(maxItemTexturesPerSession)
+    private val vanillaLookups = SessionCeiling(maxItemTexturesPerSession)
     private var server: ApplicationEngine? = null
 
     /** What `/api/health` announces: the fixed ones, plus the icons of Typewriter and of the pack plugins only when their source was found. */
@@ -280,6 +281,7 @@ internal class EditorHost(
             get("$CUSTOM_ASSETS_PATH/{name}") { serveCustomAsset(call) }
             get("$MATERIALS_PATH/{file}") { serveMaterialIcon(call) }
             get(ITEM_TEXTURES_PATH) { serveItemTexture(call) }
+            get(VANILLA_TEXTURES_PATH) { serveVanillaTexture(call) }
             post("$UPLOAD_PATH/{id}") { uploadCustomAsset(call) }
             get("{path...}") { serveStatic(call, front) }
         }
@@ -435,26 +437,52 @@ internal class EditorHost(
         val session = call.sessionId() ?: return call.respondError(HttpStatusCode.Unauthorized)
         // An answer already in memory costs nothing: only a lookup that will ask the plugin and the disk holds a place.
         val held = !api.packItems.isCached(id)
-        if (held && !enterItemTexture(session)) return call.respondError(HttpStatusCode.TooManyRequests)
+        if (held && !itemLookups.enter(session)) return call.respondError(HttpStatusCode.TooManyRequests)
         val png = try {
             api.itemTexture(id)
         } finally {
-            if (held) leaveItemTexture(session)
+            if (held) itemLookups.leave(session)
         } ?: return call.respondError(HttpStatusCode.NotFound)
         respondImage(call, png)
     }
 
-    private fun enterItemTexture(session: String): Boolean {
-        var granted = false
-        itemTexturesBySession.compute(session) { _, running ->
-            val now = running ?: 0
-            if (now >= maxItemTexturesPerSession) running else { granted = true; now + 1 }
-        }
-        return granted
+    /**
+     * `GET /vanilla-textures?path=<path>`: the PNG the server's pack puts in place of a vanilla menu texture (see
+     * [VanillaOverrides]). `path` must be one of the fixed paths [VanillaOverrides.PATH_BY_KEY] hands out (compared whole,
+     * nothing is resolved from it), else 404; a path the pack does not replace is a 404 too, and the editor then keeps the
+     * texture of its own fallback. Same per-session ceiling as [serveItemTexture] ([maxItemTexturesPerSession] lookups at
+     * once, the next is a 429), counted apart: the menu background must not be refused because icons are loading.
+     */
+    private suspend fun serveVanillaTexture(call: ApplicationCall) {
+        admitted(call) ?: return
+        if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
+        val path = call.request.queryParameters["path"]?.takeIf(VanillaOverrides::isAllowed) ?: return call.respondError(HttpStatusCode.NotFound)
+        val session = call.sessionId() ?: return call.respondError(HttpStatusCode.Unauthorized)
+        if (!vanillaLookups.enter(session)) return call.respondError(HttpStatusCode.TooManyRequests)
+        val png = try {
+            api.vanillaTexture(path)
+        } finally {
+            vanillaLookups.leave(session)
+        } ?: return call.respondError(HttpStatusCode.NotFound)
+        respondImage(call, png)
     }
 
-    private fun leaveItemTexture(session: String) {
-        itemTexturesBySession.compute(session) { _, running -> if (running == null || running <= 1) null else running - 1 }
+    /** Lookups running at once per session, at most [max]; one instance per route, so a page of item icons cannot starve the menu background. */
+    private class SessionCeiling(private val max: Int) {
+        private val bySession = ConcurrentHashMap<String, Int>()
+
+        fun enter(session: String): Boolean {
+            var granted = false
+            bySession.compute(session) { _, running ->
+                val now = running ?: 0
+                if (now >= max) running else { granted = true; now + 1 }
+            }
+            return granted
+        }
+
+        fun leave(session: String) {
+            bySession.compute(session) { _, running -> if (running == null || running <= 1) null else running - 1 }
+        }
     }
 
     /**
@@ -568,6 +596,7 @@ internal class EditorHost(
         const val UPLOAD_PATH = "/api/assets/custom"
         const val MATERIALS_PATH = "/materials"
         const val ITEM_TEXTURES_PATH = "/item-textures"
+        const val VANILLA_TEXTURES_PATH = "/vanilla-textures"
         const val REQUEST_HEADER_VALUE = "1"
 
         /** The code (HTTP body, socket close reason) of a request refused while the player of the session is offline. */

@@ -35,6 +35,8 @@ internal class EditorRequestDispatcher(
     val gate: ReloadGate = ReloadGate(),
     /** Where the audit lines go: the server log at info level. */
     private val audit: (String) -> Unit = { logger.info("[OmniGUI] $it") },
+    /** The vanilla menu textures the server's pack replaces; [VanillaOverrides.absent] answers "nothing replaced". */
+    private val vanilla: VanillaOverrides = VanillaOverrides.absent(),
 ) {
 
     private val handlers: Map<String, suspend (String) -> String> = mapOf(
@@ -61,7 +63,7 @@ internal class EditorRequestDispatcher(
         "fetchMenu" to entryBridge::handleFetchMenu,
         "migrateMenu" to entryBridge::handleMigrateMenu,
         "fetchButtonTypes" to entryBridge::handleFetchButtonTypes,
-        "fetchVanillaOverrides" to { _ -> entryBridge.handleFetchVanillaOverrides() },
+        "fetchVanillaOverrides" to { _ -> vanilla.overridesJson() },
         // Test on a real player
         "fetchOnlinePlayers" to { _ -> inGame.listOnlinePlayers() },
     )
