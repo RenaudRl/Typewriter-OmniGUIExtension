@@ -1,5 +1,5 @@
 import { BridgeResultSchema } from '../protocol/messages'
-import { ui } from '../net/text'
+import { OWNER_OFFLINE_TEXT, ui } from '../net/text'
 
 /** Taille maximale d'un import, celle du dépôt serveur (`CustomAssetStore.MAX_ASSET_SIZE_BYTES`). */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -52,6 +52,8 @@ export function uploadFailure(raw: unknown, fileName: string): string | null {
         `Serveur occupé pendant l'import de ${name} : réessayez.`,
         `The server is busy or could not check your permission while importing ${name}: try again shortly.`,
       )
+    case 'ownerOffline':
+      return ui(`Import de ${name} impossible : le joueur est hors ligne.`, OWNER_OFFLINE_TEXT)
     case 'NETWORK':
       return ui(`Serveur injoignable pendant l'import de ${name}.`, `The server could not be reached while importing ${name}.`)
     default:

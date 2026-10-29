@@ -31,6 +31,9 @@ export class ClientError extends Error {
  * Texts of the server's stable error codes (public profile): the envelope errors, the `error` of a failed bridge
  * result (writes, in-game test) and the validation codes worth explaining.
  */
+/** The editor session belongs to one player; the host keeps it but refuses everything while that player is offline. */
+export const OWNER_OFFLINE_TEXT = 'The player who opened this editor is offline: reconnect in game to continue.'
+
 const ERROR_TEXTS: Record<string, string> = {
   // Envelope and shared
   validation: 'The menu has validation errors. Fix them and try again.',
@@ -51,6 +54,8 @@ const ERROR_TEXTS: Record<string, string> = {
   idTaken: 'Another entry already uses this id.',
   tooDeep: 'The menu nests too deeply (over 64 levels).',
   tooLarge: 'The menu would be larger than 1 MiB.',
+  idNotUnique: 'Two entries share this id, so the editor cannot tell which one to change. Rename one of them in Typewriter.',
+  ownerOffline: OWNER_OFFLINE_TEXT,
   stagingFailed: 'The server could not write to the Typewriter staging.',
   // Test in game
   missingEntry: 'Select a menu to test first.',

@@ -12,6 +12,7 @@ import { z } from 'zod'
 export const CAPABILITY_AUTH_SESSION = 'auth.session'
 export const CAPABILITY_ASSETS_UPLOAD = 'assets.upload'
 export const CAPABILITY_TEST_IN_GAME = 'menus.test-in-game'
+export const CAPABILITY_TYPEWRITER_ICONS = 'icons.typewriter'
 
 export type EditorProfile =
   | { kind: 'legacy' }

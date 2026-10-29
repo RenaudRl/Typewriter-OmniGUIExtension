@@ -11,7 +11,7 @@ class FakeSocket {
   sent: string[] = []
   onopen: (() => void) | null = null
   onmessage: ((msg: { data: string }) => void) | null = null
-  onclose: ((event: { code: number }) => void) | null = null
+  onclose: ((event: { code: number; reason: string }) => void) | null = null
   onerror: (() => void) | null = null
 
   constructor(readonly url: string) {
@@ -31,9 +31,9 @@ class FakeSocket {
     this.onopen?.()
   }
 
-  drop(code: number) {
+  drop(code: number, reason = '') {
     this.readyState = 3
-    this.onclose?.({ code })
+    this.onclose?.({ code, reason })
   }
 }
 
@@ -117,6 +117,32 @@ describe('session mode (public profile)', () => {
 
     await vi.advanceTimersByTimeAsync(200)
     expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('keeps the session on a 1013 ownerOffline close, says so, fails the requests with the code and retries later', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: true })))
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+    const pending = wsClient.request('fetchMenuList')
+
+    lastSocket().drop(1013, 'ownerOffline')
+
+    await expect(pending).rejects.toMatchObject({ code: 'ownerOffline' })
+    expect(statuses.at(-1)).toBe('disconnected')
+    expect(wsClient.ownerOffline).toBe(true)
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(FakeSocket.instances).toHaveLength(2)
+    lastSocket().open()
+    expect(wsClient.ownerOffline).toBe(false)
+  })
+
+  it('does not flag ownerOffline for a plain 1013', () => {
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+    lastSocket().drop(1013)
+    expect(wsClient.ownerOffline).toBe(false)
   })
 
   it('shows the sign-in state when the host restarted and lost the session', async () => {

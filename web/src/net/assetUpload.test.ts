@@ -49,6 +49,7 @@ describe('uploadCustomPng', () => {
     [408, '{"error":408}', 'TIMEOUT'],
     [401, '{"error":401}', 'UNAUTHORIZED'],
     [503, '{"error":503}', 'UNAVAILABLE'],
+    [503, '{"success":false,"code":"ownerOffline"}', 'ownerOffline'],
     [415, '{"success":false,"error":"NOT_PNG"}', 'NOT_PNG'],
     [413, '{"success":false,"error":"Rejected: too big"}', 'TOO_LARGE'],
     [403, '{"error":403}', 'FORBIDDEN'],
@@ -74,5 +75,6 @@ describe('uploadFailure texts', () => {
     expect(uploadFailure({ success: false, code: 'BAD_DIMENSIONS' }, 'a.png')).toMatch(/1024 x 1024/)
     expect(uploadFailure({ success: true }, 'a.png')).toBeNull()
     expect(uploadFailure({ success: false, code: 'UNAVAILABLE' }, 'a.png')).toMatch(/busy/)
+    expect(uploadFailure({ success: false, code: 'ownerOffline' }, 'a.png')).toMatch(/offline.*reconnect in game/)
   })
 })

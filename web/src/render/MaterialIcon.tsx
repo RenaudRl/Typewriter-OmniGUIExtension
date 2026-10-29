@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { textureUrl } from '../assets/assetRegistry'
+import { CAPABILITY_TYPEWRITER_ICONS, hasCapability } from '../net/health'
 
 /**
  * Icône d'un slot, à la taille vanilla de 16×16.
@@ -35,7 +36,8 @@ export function MaterialIcon({ material, modelKey }: { material: string; modelKe
     )
   }
 
-  if (failed) {
+  // The public host serves /materials/<id>.png only with `icons.typewriter`: without it, no request, straight to the badge.
+  if (failed || !hasCapability(CAPABILITY_TYPEWRITER_ICONS)) {
     return (
       <span className="slot-material" style={{ background: materialColor(material) }}>
         {materialInitials(material)}

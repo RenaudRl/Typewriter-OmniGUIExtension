@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { FetchAllEntriesResponseSchema } from '../protocol/messages'
+import { FetchAllEntriesResponseSchema, FetchMenuResponseSchema } from '../protocol/messages'
 import { LEGACY_PROFILE, setProfile } from './health'
 import { ClientError, GENERIC_ERROR, ServerError, describeError, failureOf, validationText } from './text'
 
@@ -9,7 +9,7 @@ afterEach(() => setProfile(LEGACY_PROFILE))
 
 const WRITE_CODES = [
   'notFound', 'notMenu', 'typeChanged', 'idChanged', 'invalidId', 'idTaken', 'tooDeep', 'tooLarge', 'badRequest',
-  'internal', 'stagingFailed',
+  'internal', 'stagingFailed', 'idNotUnique', 'ownerOffline',
 ]
 const TEST_IN_GAME_CODES = ['missingEntry', 'invalidPlayer', 'playerOffline', 'notLoaded', 'openFailed', 'not_session_owner']
 
@@ -70,6 +70,13 @@ describe('validationText', () => {
     expect(validationText('some.other.code', 'raw server text')).toBe('raw server text')
     setProfile(LEGACY_PROFILE)
     expect(validationText('slot.repetition.tooMany', 'raw server text')).toBe('raw server text')
+  })
+})
+
+describe('fetchMenu answer', () => {
+  it('accepts editorIdsWritten, and stays valid without it', () => {
+    expect(FetchMenuResponseSchema.parse({ success: true, editorIdsWritten: 3 }).editorIdsWritten).toBe(3)
+    expect(FetchMenuResponseSchema.parse({ success: true }).editorIdsWritten).toBeUndefined()
   })
 })
 

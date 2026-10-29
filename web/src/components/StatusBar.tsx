@@ -1,7 +1,7 @@
 import { useEditorStore } from '../state/editorStore'
 import { usesSessionAuth } from '../net/health'
 import { closeSession } from '../net/session'
-import { ui } from '../net/text'
+import { OWNER_OFFLINE_TEXT, ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 
 function statusLabel(connection: string): { label: string; className: string } {
@@ -16,6 +16,7 @@ function statusLabel(connection: string): { label: string; className: string } {
         : { label: 'Token invalide', className: 'status-error' }
     default:
       // After a publish the public host restarts its editor: that gap is expected, not a failure.
+      if (wsClient.ownerOffline) return { label: OWNER_OFFLINE_TEXT, className: 'status-pending' }
       return wsClient.reloading
         ? { label: 'Reloading the editor…', className: 'status-pending' }
         : { label: ui('Déconnecté', 'Disconnected'), className: 'status-error' }

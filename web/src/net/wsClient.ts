@@ -46,6 +46,12 @@ class WsClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private manuallyClosed = false
   private awaitingReload = false
+  private ownerOfflineFlag = false
+
+  /** True while the last close was a 1013 `ownerOffline`: the status bar explains it, reconnection goes on. */
+  get ownerOffline(): boolean {
+    return this.ownerOfflineFlag
+  }
 
   /** True from the moment the server announced a reload (`publish` answered `reloading`) until it is reachable again. */
   get reloading(): boolean {
@@ -109,6 +115,7 @@ class WsClient {
     socket.onopen = () => {
       this.reconnectAttempt = 0
       this.awaitingReload = false
+      this.ownerOfflineFlag = false
       this.setStatus('connected')
     }
 
@@ -118,12 +125,16 @@ class WsClient {
 
     socket.onclose = (event) => {
       this.socket = null
+      // Public host, 1013 `ownerOffline`: the session is kept, only the player who opened the editor is away.
+      this.ownerOfflineFlag = event.code === 1013 && event.reason === 'ownerOffline' && getProfile().kind === 'public'
       this.failAllPending(
-        new ClientError(
-          event.code === 1009
-            ? ui('Message trop volumineux pour le serveur.', 'The server refused a message that was too large (over 1 MiB).')
-            : 'Connection closed',
-        ),
+        this.ownerOfflineFlag
+          ? new ServerError('ownerOffline')
+          : new ClientError(
+              event.code === 1009
+                ? ui('Message trop volumineux pour le serveur.', 'The server refused a message that was too large (over 1 MiB).')
+                : 'Connection closed',
+            ),
       )
       // 1008 = policy violation → invalid token or closed session, don't hammer the server.
       if (event.code === 1008) {

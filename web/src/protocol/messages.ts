@@ -193,6 +193,8 @@ export const FetchMenuResponseSchema = z.object({
   needsMigration: z.boolean().default(false),
   /** 'ghostSlots' = menu réellement en ancien format ; 'missingIds' = menu correct jamais ouvert ici. */
   migrationReason: z.enum(['ghostSlots', 'missingIds']).optional(),
+  /** Public host: how many missing editor ids the read wrote back; informational, no interface needs it. */
+  editorIdsWritten: z.number().optional(),
   message: z.string().optional(),
 })
 export type FetchMenuResponse = z.infer<typeof FetchMenuResponseSchema>
