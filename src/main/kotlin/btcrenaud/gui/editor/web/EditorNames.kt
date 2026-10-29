@@ -47,4 +47,7 @@ internal object EditorNames {
 
     /** `GET /materials/{id}.png`: the material icons of Typewriter's panel, present only when its jar really has them. */
     const val CAPABILITY_ICONS_TYPEWRITER = "icons.typewriter"
+
+    /** `GET /item-textures?id=`: the flat icon of a custom item of CraftEngine, Nexo or ItemsAdder, present only when one of their readers was found. */
+    const val CAPABILITY_ICONS_PACK_ITEMS = "icons.pack-items"
 }

@@ -2,6 +2,7 @@ package btcrenaud.gui.editor.web
 
 import btcrenaud.gui.editor.assets.CustomAssetStore
 import btcrenaud.gui.editor.assets.PngHeader
+import btcrenaud.gui.resourcepack.reader.PackItemId
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -51,8 +52,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * The web editor host (L5 T6, T7): Ktor CIO, relocated in the jar, bound to [EditorSettings.bind]. It serves the editor
  * front, opens sessions from a one-time link code or the long token, and carries the editor WebSocket (requests of at
  * most [MAX_MESSAGE_BYTES], routed by [EditorRequestDispatcher]). Routes: `GET /api/health`, `POST|DELETE /api/session`,
- * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `GET /materials/{id}.png`, `POST /api/assets/custom/{id}`
- * (the four last ones need the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
+ * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `GET /materials/{id}.png`, `GET /item-textures?id=`,
+ * `POST /api/assets/custom/{id}` (the five last ones need the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
  * when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
  *
  * Every request first passes the guards (see [RequestGuards]): POST, DELETE and WebSocket upgrades hold a permit
@@ -85,8 +86,12 @@ internal class EditorHost(
     private val inFlightByGroup = ConcurrentHashMap<String, Int>()
     private var server: ApplicationEngine? = null
 
-    /** What `/api/health` announces: the fixed ones, plus Typewriter's icons only when their probe succeeded. */
-    private val capabilities = if (api.icons.available) CAPABILITIES + EditorNames.CAPABILITY_ICONS_TYPEWRITER else CAPABILITIES
+    /** What `/api/health` announces: the fixed ones, plus the icons of Typewriter and of the pack plugins only when their source was found. */
+    private val capabilities = CAPABILITIES +
+        listOfNotNull(
+            EditorNames.CAPABILITY_ICONS_TYPEWRITER.takeIf { api.icons.available },
+            EditorNames.CAPABILITY_ICONS_PACK_ITEMS.takeIf { api.packItems.available },
+        )
 
     /**
      * Reads the front, binds and starts serving; throws when the address cannot be bound (the caller reports it). On
@@ -271,6 +276,7 @@ internal class EditorHost(
             get(TEXTURES_PATH) { serveTexture(call) }
             get("$CUSTOM_ASSETS_PATH/{name}") { serveCustomAsset(call) }
             get("$MATERIALS_PATH/{file}") { serveMaterialIcon(call) }
+            get(ITEM_TEXTURES_PATH) { serveItemTexture(call) }
             post("$UPLOAD_PATH/{id}") { uploadCustomAsset(call) }
             get("{path...}") { serveStatic(call, front) }
         }
@@ -413,6 +419,20 @@ internal class EditorHost(
     }
 
     /**
+     * `GET /item-textures?id=<namespace:path>`: the flat icon of a custom item of CraftEngine, Nexo or ItemsAdder (see
+     * [PackItemIcons]). The id is parsed to a [PackItemId] BEFORE any reader is asked, so a hostile id (`..`, capitals,
+     * a path, a query string) is a 404 that reaches no plugin and no file; there is no listing. Without a reader every
+     * id is a 404.
+     */
+    private suspend fun serveItemTexture(call: ApplicationCall) {
+        admitted(call) ?: return
+        if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
+        val id = PackItemId.parse(call.request.queryParameters["id"]) ?: return call.respondError(HttpStatusCode.NotFound)
+        val png = api.itemTexture(id) ?: return call.respondError(HttpStatusCode.NotFound)
+        respondImage(call, png)
+    }
+
+    /**
      * A GET of the front's own origin carries no `Origin` (an `<img>` or a same-origin `fetch` does not send one), so an
      * `Origin` that is not ours can only be another page asking: refused, whatever cookie it carries.
      */
@@ -522,6 +542,7 @@ internal class EditorHost(
         const val CUSTOM_ASSETS_PATH = "/assets/custom"
         const val UPLOAD_PATH = "/api/assets/custom"
         const val MATERIALS_PATH = "/materials"
+        const val ITEM_TEXTURES_PATH = "/item-textures"
         const val REQUEST_HEADER_VALUE = "1"
 
         /** The code (HTTP body, socket close reason) of a request refused while the player of the session is offline. */

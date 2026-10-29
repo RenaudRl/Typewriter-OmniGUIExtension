@@ -1,0 +1,8 @@
+package com.nexomc.nexo.items
+
+import net.kyori.adventure.key.Key
+
+/** Transcription of `public final net.kyori.adventure.key.Key getItemModel();` (javap, nexo-1.29.1.jar); see `NexoItems`. */
+class ItemBuilder {
+    fun getItemModel(): Key? = null
+}
