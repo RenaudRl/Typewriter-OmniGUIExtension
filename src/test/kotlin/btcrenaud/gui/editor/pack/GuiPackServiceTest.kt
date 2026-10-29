@@ -508,6 +508,69 @@ class GuiPackServiceTest {
         assertTrue(GuiPackService.canDeliver())
     }
 
+    /** Runs [body] while this thread holds the generator's lock, so a build started inside it cannot get past its start. */
+    private fun <T> whileBuildIsBlocked(body: () -> T): T = synchronized(StandalonePackGenerator) { body() }
+
+    private fun startHosted(config: GuiConfigEntry) = GuiPackService.start(plugin()) { config }
+
+    private fun awaitTrue(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (!condition()) {
+            if (System.nanoTime() > deadline) fail("timed out: $what")
+            Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun `a send asked while the first build runs is honoured when it ends, even with send on join off`() {
+        publishPage()
+        val config = GuiConfigEntry(
+            packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = freePort(),
+            packPublicUrl = "http://play.example.com:8083", packSendOnJoin = false,
+        )
+        val asked = java.util.concurrent.CopyOnWriteArrayList<UUID>()
+        val player = UUID.randomUUID()
+        val before = GuiPackService.playerLookup
+        GuiPackService.playerLookup = { asked += it; null }
+        try {
+            val job = whileBuildIsBlocked {
+                startHosted(config).also {
+                    GuiPackService.requestPack(player, com.typewritermc.core.interaction.InteractionContext(emptyMap()))
+                    assertTrue(asked.isEmpty(), "the build has not ended: nothing is delivered yet")
+                }
+            }
+            runBlocking { withTimeout(60_000) { job.join() } }
+
+            assertEquals(listOf(player), asked.toList(), "the player who asked during the build is served when it ends")
+        } finally {
+            GuiPackService.playerLookup = before
+        }
+    }
+
+    @Test
+    fun `a reload serves the pack already on disk while it rebuilds, not a 503`() {
+        publishPage()
+        val port = freePort()
+        load(hostedOn(port))
+        val onDisk = Files.readAllBytes(packFile)
+
+        val job = whileBuildIsBlocked {
+            startHosted(hostedOn(port)).also {
+                awaitTrue("the host serves the pack on disk during the rebuild") {
+                    try {
+                        get(port, "/pack.zip").let { it.statusCode() == 200 && it.body().contentEquals(onDisk) }
+                    } catch (_: IOException) {
+                        false
+                    }
+                }
+                assertEquals(PackHostServer.sha1Hex(onDisk), String(get(port, "/pack.sha1").body(), Charsets.US_ASCII))
+            }
+        }
+        runBlocking { withTimeout(60_000) { job.join() } }
+
+        assertContentEquals(onDisk, get(port, "/pack.zip").body())
+    }
+
     @Test
     fun `the config defaults host nothing and send nothing`() {
         val defaults = btcrenaud.gui.GuiConfigEntry()

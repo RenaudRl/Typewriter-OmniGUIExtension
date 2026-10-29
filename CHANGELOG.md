@@ -14,6 +14,19 @@
   `packHostingPort`, `packPublicUrl`, `packSendOnJoin`, `packPrompt`, `packRequired`. When hosting is on,
   the pack is served at `/pack.zip` and `/pack.sha1` and sent to players with the resource-pack stack
   (`sendResourcePacks`), so a pack plugin's own pack is not replaced.
+- New action entry `send_gui_pack`: sends the pack to the player when the admin wants (with `packSendOnJoin`
+  off it is the only way). `packPrompt` is now a variable (`Var<String>`), resolved for each player with
+  PlaceholderAPI; its values are inserted as plain text. A `packPublicUrl` with credentials, a query or a
+  fragment is refused. `packAssetsFolder` and `packOutputFile` must sit under `gui/` (the output ends in
+  `.zip` and is not inside the assets folder), or the default is used.
+- The pack host is a small bounded server (no JDK `httpserver`): three new `gui_config` fields,
+  `packHostingMaxConnections` (64), `packHostingMaxConnectionsPerIp` (8, an IPv6 /64 counts as one) and
+  `packHostingExchangeTimeoutSeconds` (120). `packHostingBindAddress` must be an IP address, not a name; behind
+  a reverse proxy set it to 127.0.0.1 and limit connections there. A failed rebuild keeps serving the pack
+  already on disk, and so does the host while the rebuild runs.
+- `pack.mcmeta` declares resource pack formats 46 (1.21.4) to 97 (26.3), with `pack_format`/`supported_formats`
+  for clients before 1.21.9 and `min_format`/`max_format` for the later ones (it was format 34 before).
+  Nine-patch bitmaps no layer uses any more are deleted from `gui/assets/ninepatch/`.
 - Only the Standalone pack is produced for now. CraftEngine, Nexo and ItemsAdder injection comes with the
   provider work; on a server running one of them, leave hosting off.
 

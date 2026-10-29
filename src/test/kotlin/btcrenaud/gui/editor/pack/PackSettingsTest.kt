@@ -126,6 +126,36 @@ class PackSettingsTest {
     }
 
     @Test
+    fun `a percent-encoded path prefix is kept as written, not decoded and encoded again`() {
+        assertEquals("http://play.example.com/my%20packs/pack.zip", settings(GuiConfigEntry(packPublicUrl = "http://play.example.com/my%20packs/")).packUri.toString())
+        assertEquals("http://play.example.com/a%2Fb/pack.zip", settings(GuiConfigEntry(packPublicUrl = "http://play.example.com/a%2Fb")).packUri.toString())
+    }
+
+    @Test
+    fun `a port outside 1 to 65535 is replaced by the default, with a warning`() {
+        for (bad in listOf(0, -1, 65536, 100_000)) {
+            warnings.clear()
+            assertEquals(8083, settings(GuiConfigEntry(packHostingPort = bad)).port, "$bad")
+            assertEquals(1, warnings.size, "$bad: $warnings")
+        }
+        warnings.clear()
+        assertEquals(65535, settings(GuiConfigEntry(packHostingPort = 65535)).port)
+        assertEquals(1, settings(GuiConfigEntry(packHostingPort = 1)).port)
+        assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
+    @Test
+    fun `a placeholder in the prompt is inserted as text, never read as MiniMessage`() {
+        val plain = PlainTextComponentSerializer.plainText()
+
+        val prompt = PackDelivery.prompt("<green>Hello %player_name%") { "<red>Mallory</red>" }
+
+        assertEquals("Hello <red>Mallory</red>", plain.serialize(prompt ?: Component.empty()))
+        assertNull(PackDelivery.prompt("   ") { error("blank: nothing to resolve") })
+        assertEquals("Hello %x%", plain.serialize(PackDelivery.prompt("Hello %x%") { it } ?: Component.empty()), "a token left unchanged stays")
+    }
+
+    @Test
     fun `an address with credentials, a query or a fragment is refused without echoing it`() {
         for (bad in listOf(
             "http://user:secret@play.example.com", "http://user@play.example.com:8083", "https://:token@host.example.com",

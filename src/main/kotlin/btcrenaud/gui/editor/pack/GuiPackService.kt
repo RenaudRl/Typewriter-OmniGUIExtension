@@ -66,8 +66,15 @@ object GuiPackService : Listener {
         @Volatile
         var building = true
 
-        /** Players who joined before the first build ended: they get the pack when it does. */
-        val waiting: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+        /**
+         * Players who asked for the pack (they joined, or a `send_gui_pack` ran) before the first build
+         * ended, with the context of the request: they get it when it does.
+         */
+        val waiting: MutableMap<UUID, InteractionContext> = ConcurrentHashMap()
+
+        /** The pack the previous load left on disk, read at the start of the build; dropped once it is over. */
+        @Volatile
+        var onDisk: ByteArray? = null
 
         /** The pack can be sent at all: it is hosted and players know where to download it. */
         val canDeliver: Boolean get() = host != null && settings.packUri != null
@@ -134,7 +141,10 @@ object GuiPackService : Listener {
      * a no-op, with one warning per load, when the pack is not hosted or has no public address; and when
      * the first build is still running, the pack goes out when it ends.
      */
-    fun sendPack(player: Player, context: InteractionContext) {
+    fun sendPack(player: Player, context: InteractionContext) = requestPack(player.uniqueId, context)
+
+    /** [sendPack] for a player known by id: the player is looked up when the pack goes out. */
+    internal fun requestPack(id: UUID, context: InteractionContext) {
         val current = running ?: return
         if (!current.canDeliver) {
             if (!current.warnedUnavailable) {
@@ -143,8 +153,12 @@ object GuiPackService : Listener {
             }
             return
         }
-        whenBuilt(current, player) { sendLater(current, player, context) }
+        whenBuilt(current, id, context) { deliverTo(current, id, context) }
     }
+
+    /** Where the player of an id is found; replaced in tests, which have no server. */
+    @Volatile
+    internal var playerLookup: (UUID) -> Player? = Bukkit::getPlayer
 
     /**
      * Generates the pack with [settings] and hands it to [host]. Null when the generation failed or when
@@ -165,40 +179,57 @@ object GuiPackService : Listener {
 
     private fun rebuild(current: Running) {
         try {
+            // Until the rebuild is done the host serves what the previous load wrote, not a 503.
+            publishOnDisk(current)
             val generated = generate(current.settings, current.host) { running === current } ?: previousPack(current) ?: return
             // A reload that came in during the build owns the next one.
             if (running !== current) return
-            val sha1 = PackHostServer.sha1Hex(generated.zip)
+            val sha1 = current.host?.sha1() ?: PackHostServer.sha1Hex(generated.zip)
             current.sha1 = sha1
-            if (!current.deliversOnJoin) return
+            if (!current.canDeliver) return
             val uri = current.settings.packUri ?: return
 
-            // Everyone online when the pack changed, or when it was never announced (hosting just turned on)...
+            // Everyone online when the pack changed, or when it was never announced (hosting just turned on):
+            // only for a pack that is sent without being asked...
             val version = Announced(sha1, uri)
-            val everyone = if (generated.changed || announced != version) Bukkit.getOnlinePlayers().map { it.uniqueId } else emptyList()
-            announced = version
-            // ...and the joiners who waited, each of them only if no join handler took them first.
-            val joiners = current.waiting.filter(current.waiting::remove)
-            (everyone.toSet() + joiners).forEach { id -> Bukkit.getPlayer(id)?.let { sendLater(current, it, noContext) } }
+            val everyone = if (current.deliversOnJoin && (generated.changed || announced != version)) {
+                Bukkit.getOnlinePlayers().map { it.uniqueId }
+            } else {
+                emptyList()
+            }
+            if (current.deliversOnJoin) announced = version
+            // ...and whoever asked while it was building (a join, or a send_gui_pack action), each of them
+            // only if no handler took them first.
+            val asked = current.waiting.keys.toList().mapNotNull { id -> current.waiting.remove(id)?.let { id to it } }.toMap()
+            asked.forEach { (id, context) -> deliverTo(current, id, context) }
+            everyone.filter { it !in asked }.forEach { deliverTo(current, it, noContext) }
         } finally {
+            current.onDisk = null
             current.building = false
         }
     }
 
-    /**
-     * The generation failed: the pack the previous load left on disk, published to this load's host, or
-     * null when there is none. Not [StandalonePackGenerator.Generated.changed]: players already have it.
-     */
-    private fun previousPack(current: Running): StandalonePackGenerator.Generated? {
-        if (running !== current) return null
+    /** Publishes the pack already on disk to the host of [current], if any, and remembers it for [previousPack]. */
+    private fun publishOnDisk(current: Running) {
+        val host = current.host ?: return
         val file = current.settings.outputZip
         val zip = try {
             if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
         } catch (failure: IOException) {
             logger.warning("[GUI] The previous resource pack could not be read: $failure")
             null
-        } ?: return null
-        current.host?.publish(zip)
+        } ?: return
+        current.onDisk = zip
+        host.publish(zip)
+    }
+
+    /**
+     * The generation failed: the pack [publishOnDisk] found (already served by the host), or null when
+     * there is none. Not [StandalonePackGenerator.Generated.changed]: players already have it.
+     */
+    private fun previousPack(current: Running): StandalonePackGenerator.Generated? {
+        if (running !== current) return null
+        val zip = current.onDisk ?: return null
         logger.warning("[GUI] The resource pack could not be rebuilt: the one already on disk stays hosted.")
         return StandalonePackGenerator.Generated(zip, changed = false)
     }
@@ -207,18 +238,22 @@ object GuiPackService : Listener {
     fun onJoin(event: PlayerJoinEvent) {
         val current = running ?: return
         val player = event.player
-        whenBuilt(current, player) { send(current, player, noContext) }
+        whenBuilt(current, player.uniqueId, noContext) { send(current, player, noContext) }
     }
 
     /** Runs [send] once the pack of [current] is known: now, or when the first build ends. */
-    private fun whenBuilt(current: Running, player: Player, send: () -> Unit) {
+    private fun whenBuilt(current: Running, id: UUID, context: InteractionContext, send: () -> Unit) {
         if (current.sha1 == null) {
             if (!current.building) return
             // Add first, then look again: a build that ends in between would otherwise miss this player.
-            current.waiting += player.uniqueId
-            if (current.sha1 == null || !current.waiting.remove(player.uniqueId)) return
+            current.waiting[id] = context
+            if (current.sha1 == null || current.waiting.remove(id) == null) return
         }
         send()
+    }
+
+    private fun deliverTo(current: Running, id: UUID, context: InteractionContext) {
+        playerLookup(id)?.let { sendLater(current, it, context) }
     }
 
     private fun sendLater(current: Running, player: Player, context: InteractionContext) {
@@ -230,7 +265,7 @@ object GuiPackService : Listener {
         val sha1 = current.sha1 ?: return
         if (!player.isOnline) return
         try {
-            val prompt = current.settings.prompt.get(player, context).parsePlaceholders(player)
+            val prompt = PackDelivery.prompt(current.settings.prompt.get(player, context)) { it.parsePlaceholders(player) }
             player.sendResourcePacks(PackDelivery.request(uri, sha1, prompt, current.settings.required))
         } catch (failure: Exception) {
             logger.warning("[GUI] Could not send the resource pack to ${player.name}: $failure")

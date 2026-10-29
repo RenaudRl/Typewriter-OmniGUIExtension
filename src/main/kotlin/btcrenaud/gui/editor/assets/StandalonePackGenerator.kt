@@ -57,10 +57,15 @@ object StandalonePackGenerator {
     /**
      * [generatePack], returning the zip, or null on failure.
      *
-     * [isCurrent] is asked once the lock is held, before anything is written and again before the frames
-     * are published: a caller that waited for the lock while a newer generation ran (a reload came in)
-     * must neither overwrite its zip nor replace its frames. Null is returned then too.
+     * [isCurrent] is asked once this generator's lock is held, then before the zip is written and again
+     * before the frames are published: a caller that waited for the lock while a newer generation ran (a
+     * reload came in) neither overwrites its zip nor replaces its frames. Null is returned then too.
+     *
+     * The lock is this object's, not the one of `GuiPackService.start`/`stop`: a reload that lands between
+     * the last check and the write is not prevented. Its own generation waits for this lock and writes
+     * after, so the newer pack is the one left on disk.
      */
+    @JvmOverloads
     @Synchronized
     fun generate(
         assetsDir: Path,

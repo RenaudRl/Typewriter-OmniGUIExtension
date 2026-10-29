@@ -15,7 +15,7 @@ import java.nio.file.Path
  * [warn] says so. The two paths are confined to `<data folder>/gui/` because the output file is
  * overwritten at every load: it must never be able to designate a page or the Typewriter configuration.
  */
-data class PackSettings(
+data class PackSettings @JvmOverloads constructor(
     val assetsDir: Path,
     val outputZip: Path,
     val pagesDir: Path,
@@ -80,7 +80,10 @@ data class PackSettings(
                 description = settings.packDescription,
                 hostingEnabled = settings.packHostingEnabled,
                 bindAddress = settings.packHostingBindAddress,
-                port = settings.packHostingPort,
+                port = settings.packHostingPort.takeIf { it in 1..65535 } ?: run {
+                    warn("[GUI] GuiConfigEntry.packHostingPort ${settings.packHostingPort} is not a TCP port (1 to 65535): using ${defaults.packHostingPort}.")
+                    defaults.packHostingPort
+                },
                 packUri = packUri(settings.packPublicUrl, warn),
                 sendOnJoin = settings.packSendOnJoin,
                 prompt = settings.packPrompt,
@@ -99,7 +102,8 @@ data class PackSettings(
         /**
          * The pack URL under [publicUrl], or null when it is blank or not a plain http(s) address: no
          * credentials, no query, no fragment (they would end up in logs, or be cut by the added path).
-         * The result is assembled from its parts, never by gluing strings.
+         * The result is assembled from its parts: the origin by the URI constructor, the path as it was
+         * written (raw, so that a `%20` is neither decoded nor encoded twice).
          */
         fun packUri(publicUrl: String, warn: (String) -> Unit): URI? {
             val text = publicUrl.trim()
@@ -109,7 +113,10 @@ data class PackSettings(
                 it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrEmpty() &&
                     it.rawUserInfo == null && it.rawQuery == null && it.rawFragment == null
             }?.let {
-                runCatching { URI(it.scheme.lowercase(), null, it.host, it.port, it.path.orEmpty().trimEnd('/') + PACK_PATH, null, null) }.getOrNull()
+                runCatching {
+                    val origin = URI(it.scheme.lowercase(), null, it.host, it.port, null, null, null)
+                    URI(origin.toString() + it.rawPath.orEmpty().trimEnd('/') + PACK_PATH)
+                }.getOrNull()
             }
             if (uri == null) {
                 // The value is not echoed: an address may carry credentials.

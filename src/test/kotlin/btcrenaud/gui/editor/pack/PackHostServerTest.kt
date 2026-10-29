@@ -277,6 +277,89 @@ class PackHostServerTest {
     }
 
     @Test
+    fun `an IPv4 address is counted by itself, an IPv6 address by its 64 bit prefix`() {
+        fun group(text: String) = PackHostServer.addressGroup(java.net.InetAddress.getByName(text))
+
+        assertEquals(group("2001:db8:1:2::1"), group("2001:db8:1:2:ffff:eeee:dddd:cccc"), "one subscriber, many addresses")
+        assertTrue(group("2001:db8:1:2::1") != group("2001:db8:1:3::1"), "another /64 is another client")
+        assertTrue(group("192.0.2.1") != group("192.0.2.2"), "IPv4 addresses stay apart")
+        assertTrue(group("192.0.2.1") != group("2001:db8:1:2::1"))
+        assertEquals(group("192.0.2.1"), group("::ffff:192.0.2.1"), "an IPv4-mapped address is the IPv4 address")
+    }
+
+    @Test
+    fun `a client that keeps sending after its answer is let go within the linger budget, not at the exchange deadline`() {
+        val limits = PackHostServer.Limits(exchangeTimeoutMillis = 30_000, headerTimeoutMillis = 30_000, readTimeoutMillis = 10_000)
+        PackHostServer.start("127.0.0.1", 0, limits).use { host ->
+            connect(host).use { socket ->
+                val started = System.nanoTime()
+                socket.getOutputStream().write("POST /pack.zip HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+                // A byte every 40 ms: each read would succeed, so a timeout per read never fires.
+                val dripper = thread(isDaemon = true) {
+                    try {
+                        repeat(300) { socket.getOutputStream().write(1); socket.getOutputStream().flush(); Thread.sleep(40) }
+                    } catch (_: IOException) {
+                    }
+                }
+
+                awaitTrue("the connection is let go", timeoutMillis = 10_000) { host.activeConnections == 0 }
+                val elapsedMillis = (System.nanoTime() - started) / 1_000_000
+                assertTrue(elapsedMillis < PackHostServer.LINGER_BUDGET_MILLIS + 2_500, "held for $elapsedMillis ms")
+                dripper.join(15_000)
+            }
+        }
+    }
+
+    private fun threads(failWith: () -> Throwable?): java.util.concurrent.ThreadFactory = java.util.concurrent.ThreadFactory { task ->
+        failWith()?.let { throw it }
+        Thread(task).apply { isDaemon = true }
+    }
+
+    @Test
+    fun `an error while taking a connection frees what it held, is logged without the address, and the server goes on`() {
+        val logged = java.util.concurrent.CopyOnWriteArrayList<String>()
+        var failures = 1
+        val factory = threads { if (failures-- > 0) InternalError("no thread today") else null }
+        PackHostServer.start("127.0.0.1", 0, PackHostServer.Limits(maxConnections = 2, maxConnectionsPerIp = 2), logged::add, factory).use { host ->
+            host.publish(zip)
+
+            connect(host).use { first ->
+                val dropped = try {
+                    first.getInputStream().read() == -1
+                } catch (_: IOException) {
+                    true
+                }
+                assertTrue(dropped, "the connection that could not be served is closed")
+            }
+            awaitTrue("the permit came back") { host.activeConnections == 0 }
+            assertEquals(1, logged.size, logged.toString())
+            assertTrue("127.0.0.1" !in logged.single(), logged.single())
+
+            connect(host).use { second ->
+                second.sendGet("/pack.sha1")
+                assertEquals("HTTP/1.1 200 OK", second.statusLine(), "the next connection is served")
+            }
+        }
+    }
+
+    @Test
+    fun `an out of memory while taking a connection frees what it held before it goes on`() {
+        PackHostServer.start(
+            "127.0.0.1", 0, PackHostServer.Limits(maxConnections = 2), {}, threads { OutOfMemoryError("test") },
+        ).use { host ->
+            connect(host).use { socket ->
+                val dropped = try {
+                    socket.getInputStream().read() == -1
+                } catch (_: IOException) {
+                    true
+                }
+                assertTrue(dropped)
+            }
+            awaitTrue("the permit came back") { host.activeConnections == 0 }
+        }
+    }
+
+    @Test
     fun `closing the server frees its port and cuts the connections it holds`() {
         val host = PackHostServer.start("127.0.0.1", 0, PackHostServer.Limits(maxConnections = 2))
         val port = host.port

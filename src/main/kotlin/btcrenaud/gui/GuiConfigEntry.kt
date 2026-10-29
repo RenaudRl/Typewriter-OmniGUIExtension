@@ -75,7 +75,8 @@ class GuiConfigEntry(
     @Help(
         "IP address (not a host name) the pack server listens on. The server is small and limits what a client may " +
             "hold open, but it is no replacement for a web server: for a public server put a reverse proxy (nginx, Caddy) " +
-            "in front of it, set this to 127.0.0.1 and point the public address at the proxy. " +
+            "in front of it, set this to 127.0.0.1 and point the public address at the proxy, and let the proxy " +
+            "cap what one client may open (nginx: limit_conn and limit_req on /pack.zip). " +
             "0.0.0.0 accepts every network interface and exposes the port directly."
     )
     val packHostingBindAddress: String = "0.0.0.0",
@@ -115,7 +116,7 @@ class GuiConfigEntry(
     @Max(1024)
     @Default("8")
     @Help(
-        "Most simultaneous connections from one IP address. Behind a reverse proxy on this machine every player comes from " +
+        "Most simultaneous connections from one IP address (an IPv6 /64 network counts as one address). Behind a reverse proxy on this machine every player comes from " +
             "the proxy's address: set it to the same value as the maximum connections."
     )
     val packHostingMaxConnectionsPerIp: Int = 8,

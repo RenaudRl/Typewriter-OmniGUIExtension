@@ -1,7 +1,9 @@
 package btcrenaud.gui.editor.pack
 
 import java.io.IOException
+import com.typewritermc.engine.paper.logger
 import java.io.InputStream
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -14,6 +16,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.Semaphore
+import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -43,6 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger
 class PackHostServer private constructor(
     private val listener: ServerSocket,
     private val limits: Limits,
+    private val warn: (String) -> Unit,
+    workerThreads: ThreadFactory,
 ) : AutoCloseable {
 
     /**
@@ -72,13 +77,13 @@ class PackHostServer private constructor(
     private var closed = false
 
     private val slots = Semaphore(limits.maxConnections)
-    private val perAddress = ConcurrentHashMap<InetAddress, Int>()
+    private val perAddress = ConcurrentHashMap<String, Int>()
     private val open: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
 
     private val workers = ThreadPoolExecutor(
         limits.maxConnections, limits.maxConnections, IDLE_WORKER_SECONDS, TimeUnit.SECONDS,
         // Never holds more than the permits allow: a task is only submitted once it owns a permit.
-        LinkedBlockingQueue(), daemonThreads("OmniGUI-PackHost-Worker"),
+        LinkedBlockingQueue(), workerThreads,
     ).apply { allowCoreThreadTimeOut(true) }
 
     private val watchdog = ScheduledThreadPoolExecutor(1, daemonThreads("OmniGUI-PackHost-Watchdog")).apply {
@@ -125,8 +130,6 @@ class PackHostServer private constructor(
 
     /** One accepted connection holding a permit, and the two timers that cut it off. */
     private inner class Exchange(val socket: Socket) {
-        val address: InetAddress = socket.inetAddress
-
         private val exchangeDeadline: ScheduledFuture<*> =
             watchdog.schedule({ closeQuietly(socket) }, limits.exchangeTimeoutMillis, TimeUnit.MILLISECONDS)
         private val headerDeadline: ScheduledFuture<*> = watchdog.schedule(
@@ -146,24 +149,33 @@ class PackHostServer private constructor(
         }
     }
 
-    /** Takes the connection if the limits allow, answers 503 and closes it otherwise. */
+    /**
+     * Takes the connection if the limits allow, answers 503 and closes it otherwise.
+     *
+     * Whatever goes wrong after the permit is taken (a thread that cannot be created, say) gives the
+     * permit back and is logged without the address; the accepting thread goes on. Only an
+     * [OutOfMemoryError] is rethrown, once everything is released: the process is in no state to serve.
+     */
     private fun admit(socket: Socket) {
         if (!slots.tryAcquire()) return refuse(socket)
-        if (!countAddress(socket.inetAddress)) {
+        if (!countAddress(addressGroup(socket.inetAddress))) {
             slots.release()
             return refuse(socket)
         }
         open += socket
+        var exchange: Exchange? = null
         try {
-            val exchange = Exchange(socket)
-            try {
-                workers.execute { serve(exchange) }
-            } catch (failure: RejectedExecutionException) {
-                exchange.finish()
-            }
+            val created = Exchange(socket)
+            exchange = created
+            workers.execute { serve(created) }
         } catch (_: RejectedExecutionException) {
-            // Closed while accepting: the watchdog is gone before the exchange exists.
-            release(socket)
+            // Closed while accepting.
+            exchange?.finish() ?: release(socket)
+        } catch (failure: Throwable) {
+            exchange?.finish() ?: release(socket)
+            if (failure is OutOfMemoryError) throw failure
+            // A failing log must not end the accepting thread either.
+            runCatching { warn("[GUI] The pack server could not serve a connection: $failure") }
         }
     }
 
@@ -171,13 +183,13 @@ class PackHostServer private constructor(
     private fun release(socket: Socket) {
         closeQuietly(socket)
         open -= socket
-        perAddress.computeIfPresent(socket.inetAddress) { _, count -> if (count <= 1) null else count - 1 }
+        perAddress.computeIfPresent(addressGroup(socket.inetAddress)) { _, count -> if (count <= 1) null else count - 1 }
         slots.release()
     }
 
-    private fun countAddress(address: InetAddress): Boolean {
+    private fun countAddress(group: String): Boolean {
         var admitted = false
-        perAddress.compute(address) { _, count ->
+        perAddress.compute(group) { _, count ->
             val now = count ?: 0
             if (now < limits.maxConnectionsPerIp) {
                 admitted = true
@@ -284,11 +296,16 @@ class PackHostServer private constructor(
      */
     private fun lingerRead(socket: Socket) {
         socket.shutdownOutput()
-        socket.soTimeout = LINGER_MILLIS
         val scrap = ByteArray(LINGER_BYTES)
         var drained = 0
+        // One budget for the whole drain: a timeout per read would let a client that sends a byte now
+        // and then keep the worker until the exchange deadline.
+        val end = System.nanoTime() + LINGER_BUDGET_MILLIS * 1_000_000
         try {
             while (drained < LINGER_BYTES) {
+                val left = (end - System.nanoTime()) / 1_000_000
+                if (left <= 0) return
+                socket.soTimeout = left.toInt()
                 val read = socket.getInputStream().read(scrap, 0, LINGER_BYTES - drained)
                 if (read < 0) return
                 drained += read
@@ -325,7 +342,8 @@ class PackHostServer private constructor(
         private const val LF = '\n'.code.toByte()
         private const val IDLE_WORKER_SECONDS = 10L
         private const val ACCEPT_FAILURE_PAUSE_MILLIS = 100L
-        private const val LINGER_MILLIS = 250
+        /** Longest a connection is kept after its answer, to read what the client still sends. */
+        internal const val LINGER_BUDGET_MILLIS = 1_000L
         private const val LINGER_BYTES = 8 * 1024
 
         /**
@@ -335,7 +353,18 @@ class PackHostServer private constructor(
          * Throws [IllegalArgumentException] for anything else, and [IOException] when the address cannot be
          * bound; the caller reports it and goes on without hosting.
          */
-        fun start(bindAddress: String, port: Int, limits: Limits = Limits()): PackHostServer {
+        @JvmOverloads
+        fun start(bindAddress: String, port: Int, limits: Limits = Limits()): PackHostServer =
+            start(bindAddress, port, limits, { logger.warning(it) }, daemonThreads("OmniGUI-PackHost-Worker"))
+
+        /** [start] with the log and the worker threads given, so a test can make thread creation fail. */
+        internal fun start(
+            bindAddress: String,
+            port: Int,
+            limits: Limits,
+            warn: (String) -> Unit,
+            workerThreads: ThreadFactory,
+        ): PackHostServer {
             val address = InetSocketAddress(literalAddress(bindAddress), port)
             val listener = ServerSocket()
             try {
@@ -344,10 +373,18 @@ class PackHostServer private constructor(
                 listener.close()
                 throw failure
             }
-            val host = PackHostServer(listener, limits)
+            val host = PackHostServer(listener, limits, warn, workerThreads)
             host.acceptor.start()
             return host
         }
+
+        /**
+         * What the per-address limit counts: an IPv4 address by itself, an IPv6 address by its /64 prefix,
+         * since one subscriber is routinely given a whole /64 and could otherwise open a connection from
+         * each of its addresses.
+         */
+        internal fun addressGroup(address: InetAddress): String =
+            if (address is Inet6Address) address.address.take(8).joinToString("") { "%02x".format(it) } + "/64" else address.hostAddress
 
         fun sha1Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -367,9 +404,9 @@ class PackHostServer private constructor(
             }
         }
 
-        private fun daemonThreads(prefix: String): java.util.concurrent.ThreadFactory {
+        private fun daemonThreads(prefix: String): ThreadFactory {
             val count = AtomicInteger()
-            return java.util.concurrent.ThreadFactory { task ->
+            return ThreadFactory { task ->
                 Thread(task, "$prefix-${count.incrementAndGet()}").apply { isDaemon = true }
             }
         }
