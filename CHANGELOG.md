@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (complete demo pack)
+
+- `/tw omnigui demo` now writes 45 menus instead of 4: an index by category, Vanilla theme textures and nine-patches,
+  title lines with PlaceholderAPI values (`%player_name%`, plus a `%luckperms_prefix%` injection check), a simulated
+  camera, a scrolling viewport (alone and inside views, over the player inventory), views with history and
+  breadcrumb, paginated, scrollable and flex layouts, click types, permissions, cooldowns and sounds, a menu template,
+  and one menu per container type. The four first ids are kept, so nothing is retired. The menus are written by
+  `tools/demo/build-demo-menus.mjs`; `docs/demo-inventory.md` maps them to the custom showcase.
+
 ### Fixed (bench L7, pass A)
 
 - The demo menu `omnigui_demo_index` no longer logs a "Slot overlap" warning on first display (its second row of
