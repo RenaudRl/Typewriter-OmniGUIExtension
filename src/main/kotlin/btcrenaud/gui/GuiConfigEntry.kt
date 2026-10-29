@@ -1,5 +1,6 @@
 package btcrenaud.gui
 
+import btcrenaud.gui.editor.pack.PackProviderChoice
 import com.typewritermc.core.books.pages.Colors
 import com.typewritermc.core.extension.annotations.Entry
 import com.typewritermc.core.extension.annotations.Default
@@ -88,6 +89,20 @@ class GuiConfigEntry(
     @Default("false")
     @Help("Require the pack: a player who declines it is kicked by the client.")
     val packRequired: Boolean = false,
+    @Default("\"AUTO\"")
+    @Help(
+        "Who ships the GUI resource pack. AUTO: the first of CraftEngine, Nexo and ItemsAdder that is installed, otherwise OmniGUI " +
+            "itself (STANDALONE). Naming a plugin forces it; if it is not installed, AUTO applies. When a pack plugin ships the pack, " +
+            "its pack receives the GUI content and the hosting and sending above are turned off. Applied at load and reload, and when " +
+            "one of those plugins is enabled later."
+    )
+    val packProvider: PackProviderChoice = PackProviderChoice.AUTO,
+    @Default("true")
+    @Help(
+        "When the pack of the pack plugin does not hold the current GUI content, run the plugin's own rebuild command once " +
+            "(craftengine reload pack, nexo reload pack, iazip), grouped. Off: the console only says which command to run."
+    )
+    val packRebuildAutomatically: Boolean = true,
 ) : ManifestEntry {
     override val name: String get() = "gui_config"
 }

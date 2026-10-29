@@ -13,9 +13,21 @@ repositories {
     mavenCentral()
     maven("https://maven.typewritermc.com/beta/")
     maven("https://jitpack.io/")
+    // CraftEngine: https://xiao-momi.github.io/craft-engine-wiki/api
+    maven("https://repo.momirealms.net/releases/")
+    // Nexo: https://docs.nexomc.com/community-guides/api.md
+    maven("https://repo.nexomc.com/releases/")
 }
 
 dependencies {
+    // The three resource pack plugins are optional at runtime: they are compile-only, never transitive, and every
+    // class that touches them is loaded only once the plugin is found enabled (see editor/pack/carrier and
+    // the *GlyphReader classes). CraftEngine's glyphs are read by reflection, which the adapter tests drive.
+    compileOnly("net.momirealms:craft-engine-core:26.9.1") { isTransitive = false }
+    compileOnly("net.momirealms:craft-engine-bukkit:26.9.1") { isTransitive = false }
+    compileOnly("com.nexomc:nexo:1.28.0") { isTransitive = false }
+    // ItemsAdder API: https://github.com/LoneDev6/API-ItemsAdder (Maven Central, beer.devs:itemsadder-api, 4.0.17 = ItemsAdder 4.0.17)
+    compileOnly("beer.devs:itemsadder-api:4.0.17") { isTransitive = false }
     // Provided at runtime by the PacketEvents plugin, which Typewriter itself requires.
     // Used to read the held-item-change packet the client sends when the wheel is scrolled.
     compileOnly("com.github.retrooper:packetevents-spigot:2.11.0")
@@ -56,6 +68,10 @@ typewriter {
 
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        // Nexo 1.28 is built with Kotlin 2.4 metadata; only its Java-visible event API is used here.
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
 }
 
 publishing {

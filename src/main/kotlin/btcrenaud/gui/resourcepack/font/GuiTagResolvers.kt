@@ -76,9 +76,9 @@ object GuiTagResolvers {
     private fun space(pixels: Int): Component =
         if (pixels == 0) Component.empty() else MagicDigitFontGenerator.spaceComponent(pixels).decoration(TextDecoration.BOLD, false)
 
-    /** Advance of the registry glyphs by codepoint: drawn width + 1 pixel of spacing. */
+    /** Advance of the registry glyphs by codepoint: [GlyphInfo.advance], else drawn width + 1 pixel of spacing. */
     internal fun glyphAdvances(registry: ResourcePackRegistry): Map<Int, Int> =
         registry.getAllGlyphs()
             .filter { it.unicode != Char.MIN_VALUE } // a glyph with no codepoint must not shadow U+0000
-            .associate { it.unicode.code to (it.width + 1) }
+            .associate { it.unicode.code to (it.advance ?: (it.width + 1)) }
 }

@@ -2,164 +2,88 @@ package btcrenaud.gui.resourcepack.adapters
 
 import btcrenaud.gui.resourcepack.AssetInfo
 import btcrenaud.gui.resourcepack.GlyphInfo
+import btcrenaud.gui.resourcepack.PackPathGuard
+import btcrenaud.gui.resourcepack.PluginProbe
 import btcrenaud.gui.resourcepack.ResourcePackProvider
+import btcrenaud.gui.resourcepack.SheetGrid
+import btcrenaud.gui.resourcepack.font.GuiTextFontCache
 import com.typewritermc.engine.paper.logger
-import org.bukkit.Bukkit
+import java.nio.file.Files
 
 /**
- * Bridges Nexo's font/glyph system to the GUI editor.
+ * Bridges Nexo's glyphs to the GUI: the glyphs a title may carry, measured as the client measures them, and the
+ * glyph sheets.
  *
- * All access is via reflection. This adapter covers both Nexo
- * and its predecessor Oraxen (same package structure).
+ * API: Nexo 1.28.0, `NexoPlugin.instance().fontManager().glyphs()` and `Glyph` (`id`, `texture`, `height`,
+ * `unicodes`); docs https://docs.nexomc.com/community-guides/api.md. Nexo is only touched, through
+ * [NexoGlyphReader], once it is found enabled, so the class loads and works without it.
  *
- * The [detectedPlugin] field tracks which plugin was actually found
- * so that the correct class paths are used in data methods.
+ * Like [CraftEngineRPAdapter], [getGlyphs] and [getSheetGrids] answer from a snapshot that [refresh] builds.
+ *
+ * @param declarations the glyphs Nexo loaded; injectable so the scan runs without Nexo.
+ * @param declaredTexture bytes of a `<namespace>:<path>` texture; by default read from Nexo's `pack` folder.
  */
-class NexoRPAdapter : ResourcePackProvider {
+class NexoRPAdapter internal constructor(
+    private val declarations: () -> List<BitmapGlyphScan.Declaration>,
+    private val declaredTexture: (String) -> ByteArray?,
+) : ResourcePackProvider {
+
+    constructor() : this({ NexoGlyphReader.read() }, ::readNexoTexture)
 
     override val providerId = "nexo"
     override val displayName = "Nexo"
     override val priority = 50
 
-    private var cachedAssets: List<AssetInfo>? = null
-    private var lastScanTime = 0L
+    private class Snapshot(val glyphs: List<GlyphInfo>, val files: Map<String, BitmapGlyphScan.ScannedFile>)
 
-    /** Which plugin was actually detected: "Nexo", "Oraxen", or null. */
-    private var detectedPlugin: String? = null
+    @Volatile
+    private var snapshot = Snapshot(emptyList(), emptyMap())
 
-    /** Base Unicode codepoint for sequential glyph assignment (Private Use Area). */
-    private val GLYPH_UNICODE_BASE = 0xE000
+    override fun isAvailable(): Boolean = PluginProbe.enabled(PLUGIN_NAME)
 
-    override fun isAvailable(): Boolean {
-        if (Bukkit.getPluginManager().getPlugin("Nexo") != null) {
-            detectedPlugin = "Nexo"
-            return true
+    override fun getGlyphs(): Collection<GlyphInfo> = snapshot.glyphs
+
+    override fun getSheetGrids(): Map<String, SheetGrid> =
+        snapshot.files.values.filter { it.grid.isSheet }.associate { it.file to it.grid }
+
+    override fun refresh() {
+        val scan = try {
+            BitmapGlyphScan.scan(declarations(), declaredTexture)
+        } catch (failure: Exception) {
+            logger.warning("[GUI] Nexo glyph enumeration failed: $failure")
+            return
         }
-        if (Bukkit.getPluginManager().getPlugin("Oraxen") != null) {
-            detectedPlugin = "Oraxen"
-            return true
+        if (scan.unreadable > 0) {
+            logger.warning("[GUI] Nexo: ${scan.unreadable} glyph texture(s) could not be read, left out of the title measure.")
         }
-        detectedPlugin = null
-        return false
+        snapshot = Snapshot(scan.glyphs, scan.files)
     }
 
-    /**
-     * Returns the class path candidates appropriate for the detected plugin.
-     * Nexo uses com.nexomc.nexo.*, Oraxen uses io.th0rgal.oraxen.*
-     */
-    private fun getFontManagerCandidates(): List<String> = when (detectedPlugin) {
-        "Nexo" -> listOf("com.nexomc.nexo.fonts.FontManager")
-        "Oraxen" -> listOf("io.th0rgal.oraxen.font.FontManager")
-        else -> listOf("com.nexomc.nexo.fonts.FontManager", "io.th0rgal.oraxen.font.FontManager")
+    /** The glyph is cell (0, 0): serving the whole sheet would squash it into the cell of the glyph. Reads the disk. */
+    override fun getGlyphTexture(glyphId: String): ByteArray? {
+        val glyph = snapshot.files[glyphId] ?: return null
+        return runCatching { declaredTexture(glyph.file)?.let(glyph.grid::firstCell) }
+            .onFailure { logger.warning("[GUI] Nexo glyph texture lookup failed for '$glyphId': ${it.message}") }
+            .getOrNull()
     }
 
-    private fun getItemsClassCandidates(): List<String> = when (detectedPlugin) {
-        "Nexo" -> listOf("com.nexomc.nexo.items.NexoItems")
-        "Oraxen" -> listOf("io.th0rgal.oraxen.items.OraxenItems")
-        else -> listOf("com.nexomc.nexo.items.NexoItems", "io.th0rgal.oraxen.items.OraxenItems")
+    override fun getGlyphWidths(): Map<Int, Int> = GuiTextFontCache.getAllGlyphWidths()
+
+    /** The first cell of every glyph of the snapshot, as the editor lists them. */
+    override fun getAssets(): Collection<AssetInfo> =
+        snapshot.glyphs.filter { it.id in snapshot.files }
+            .map { AssetInfo(it.id, it.name, it.path, "\\u%04X".format(it.unicode.code)) }
+
+    private companion object {
+        const val PLUGIN_NAME = "Nexo"
     }
+}
 
-    override fun getGlyphs(): Collection<GlyphInfo> {
-        return runCatching {
-            val fontManagerClass = resolveClass(*getFontManagerCandidates().toTypedArray())
-                ?: return emptyList()
-
-            val getInstanceMethod = try {
-                fontManagerClass.getMethod("getInstance")
-            } catch (_: NoSuchMethodException) {
-                fontManagerClass.getMethod("get")
-            }
-            val instance = getInstanceMethod.invoke(null)
-
-            val getGlyphsMethod = try {
-                fontManagerClass.getMethod("getGlyphs")
-            } catch (_: NoSuchMethodException) {
-                try {
-                    fontManagerClass.getMethod("getFonts")
-                } catch (_: NoSuchMethodException) {
-                    fontManagerClass.getMethod("getAll")
-                }
-            }
-
-            @Suppress("UNCHECKED_CAST")
-            val glyphs = getGlyphsMethod.invoke(instance) as? Collection<*> ?: return emptyList()
-
-            glyphs.mapNotNull { glyph ->
-                runCatching {
-                    val glyphClass = glyph!!.javaClass
-                    val id = glyphClass.getMethod("getName").invoke(glyph) as String
-                    val name = id
-
-                    val unicode = try {
-                        val getCharMethod = glyphClass.getMethod("getCharacter")
-                        getCharMethod.invoke(glyph) as? Char ?: '\uE000'
-                    } catch (_: Exception) { '\uE000' }
-
-                    val width = try {
-                        glyphClass.getMethod("getWidth").invoke(glyph) as? Int ?: 16
-                    } catch (_: Exception) { 16 }
-
-                    val height = try {
-                        glyphClass.getMethod("getHeight").invoke(glyph) as? Int ?: 16
-                    } catch (_: Exception) { 16 }
-
-                    GlyphInfo(id = id, name = name, path = "", unicode = unicode, width = width, height = height)
-                }.getOrNull()
-            }
-        }.onFailure {
-            logger.warning("[GUI-Editor] Nexo glyph enumeration failed: ${it.message}")
-        }.getOrDefault(emptyList())
-    }
-
-    override fun getGlyphTexture(glyphId: String): ByteArray? = null
-
-    override fun getGlyphWidths(): Map<Int, Int> = emptyMap()
-
-    override fun getAssets(): Collection<AssetInfo> {
-        val now = System.currentTimeMillis()
-        if (cachedAssets != null && (now - lastScanTime) < 30_000) {
-            return cachedAssets!!
-        }
-        lastScanTime = now
-
-        cachedAssets = runCatching {
-            val itemsClass = resolveClass(*getItemsClassCandidates().toTypedArray())
-                ?: return emptyList()
-
-            val getEntriesMethod = try {
-                itemsClass.getMethod("getEntries")
-            } catch (_: Exception) {
-                itemsClass.getMethod("getItems")
-            }
-
-            @Suppress("UNCHECKED_CAST")
-            val entries = getEntriesMethod.invoke(null) as? Collection<*> ?: return emptyList()
-
-            entries.mapIndexedNotNull { index, entry ->
-                runCatching {
-                    val entryClass = entry!!.javaClass
-                    val id = entryClass.getMethod("getItemID").invoke(entry) as String
-                    val name = id
-                    val path = try {
-                        entryClass.getMethod("getTexturePath").invoke(entry) as? String ?: ""
-                    } catch (_: Exception) { "" }
-
-                    val unicode = "\\u%04X".format(GLYPH_UNICODE_BASE + index)
-                    AssetInfo(id = "nexo:$id", name = name, path = path, unicode = unicode)
-                }.getOrNull()
-            }
-        }.onFailure {
-            logger.warning("[GUI-Editor] Nexo asset enumeration failed: ${it.message}")
-        }.getOrDefault(emptyList())
-
-        logger.info("[GUI-Editor] Nexo: ${cachedAssets!!.size} items loaded as assets")
-        return cachedAssets!!
-    }
-
-    private fun resolveClass(vararg candidates: String): Class<*>? {
-        for (name in candidates) {
-            runCatching { return Class.forName(name) }
-        }
-        return null
-    }
+/** Texture `<namespace>:<path>` from the `pack` folder of Nexo (`assets/<namespace>/textures/<path>.png`), or null. */
+private fun readNexoTexture(declaredFile: String): ByteArray? {
+    val root = PluginProbe.dataFolder("Nexo")?.resolve("pack") ?: return null
+    val namespace = declaredFile.substringBefore(':', "minecraft")
+    val relative = declaredFile.substringAfter(':').removeSuffix(".png")
+    val file = PackPathGuard.resolveUnder(root, "assets/$namespace/textures/$relative.png") ?: return null
+    return if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
 }

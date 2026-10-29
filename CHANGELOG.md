@@ -14,8 +14,22 @@
   `packHostingPort`, `packPublicUrl`, `packSendOnJoin`, `packPrompt`, `packRequired`. When hosting is on,
   the pack is served at `/pack.zip` and `/pack.sha1` and sent to players with the resource-pack stack
   (`sendResourcePacks`), so a pack plugin's own pack is not replaced.
-- Only the Standalone pack is produced for now. CraftEngine, Nexo and ItemsAdder injection comes with the
-  provider work; on a server running one of them, leave hosting off.
+- A resource pack plugin that is enabled (CraftEngine 26.9.1+, Nexo 1.28+, ItemsAdder 4.0.17+) now carries the
+  GUI pack in its own pack, without being modified: CraftEngine and Nexo take the zip through their public
+  events, ItemsAdder through files dropped in `contents/omnigui/resourcepack`. OmniGUI then neither hosts nor
+  sends anything. The provider is picked automatically (CraftEngine, Nexo, ItemsAdder, else Standalone) or
+  forced with the new `gui_config` field `packProvider`; a forced plugin that is not enabled falls back to
+  the automatic choice with a warning. A plugin enabled or disabled later restarts the choice.
+- When the GUI content changed, OmniGUI asks the pack plugin to rebuild (`craftengine reload pack`,
+  `nexo reload pack`, `iazip`), once per content and grouped, on the console through the global scheduler;
+  `packRebuildAutomatically` (default on) off only logs the command for the admin. The content carries a
+  stamp, `assets/gui/omnigui.fingerprint`, read back from the pack the plugin built; a pack that still lacks
+  the content is reported, never rebuilt in a loop.
+- The glyphs of CraftEngine, Nexo and ItemsAdder are registered for titles. CraftEngine glyphs are measured from
+  their textures as the client does (they used to be a fixed 16 pixels), every cell of a sheet is a glyph, offset
+  characters advance by their offset, and a glyph sheet keeps its cut when a title glyph is moved to another
+  height (the cut was lost before: the whole sheet was squashed into one cell). Nexo and ItemsAdder glyph readers
+  use the real plugin API; Oraxen is no longer detected through guessed class names.
 
 ### Behaviour changes (menu states)
 

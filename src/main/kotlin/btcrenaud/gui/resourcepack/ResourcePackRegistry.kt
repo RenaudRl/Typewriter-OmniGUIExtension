@@ -108,6 +108,15 @@ class ResourcePackRegistry {
         return merged
     }
 
+    /** Glyph sheets of every available provider; for one path, the highest priority wins. */
+    fun getSheetGrids(): Map<String, SheetGrid> {
+        val merged = HashMap<String, SheetGrid>()
+        for (provider in getAvailableProviders()) {
+            provider.getSheetGrids().forEach { (file, grid) -> merged.putIfAbsent(file, grid) }
+        }
+        return merged
+    }
+
     /** Look up a glyph texture across all providers (first match wins by priority). */
     fun getGlyphTexture(glyphId: String): ByteArray? {
         for (provider in getAvailableProviders()) {

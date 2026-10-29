@@ -2,7 +2,13 @@ package btcrenaud.gui.editor.pack
 
 import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.editor.assets.StandalonePackGenerator
+import btcrenaud.gui.editor.pack.carrier.PackCarrier
+import btcrenaud.gui.editor.pack.carrier.PackCarriers
+import btcrenaud.gui.resourcepack.ResourcePackProvider
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
+import btcrenaud.gui.resourcepack.adapters.CraftEngineRPAdapter
+import btcrenaud.gui.resourcepack.adapters.ItemsAdderRPAdapter
+import btcrenaud.gui.resourcepack.adapters.NexoRPAdapter
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
 import com.typewritermc.core.entries.Query
 import com.typewritermc.engine.paper.logger
@@ -18,27 +24,33 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.server.PluginDisableEvent
+import org.bukkit.event.server.PluginEnableEvent
 import org.bukkit.plugin.Plugin
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns the life of the GUI resource pack for the length of one load of the extension: builds it
- * ([StandalonePackGenerator]), publishes the viewport frames, hosts it ([PackHostServer]) and sends it
- * to players ([PackDelivery]).
+ * ([StandalonePackGenerator]), publishes the viewport frames, and gets it to the players, one of two ways.
+ *
+ *  - A pack plugin that is installed (CraftEngine, Nexo, ItemsAdder; [PackCarriers]) takes the GUI content into
+ *    its own pack through a [PackCarrier], and asks to rebuild when the content changed ([PackRebuildCycle]).
+ *    It distributes the pack: OmniGUI neither hosts nor sends anything then.
+ *  - Otherwise the Standalone pack is hosted ([PackHostServer]) and sent to players ([PackDelivery]).
  *
  * [start] runs at every load and reload of the extension (Typewriter reloads re-initialize it, and
  * publishing a page reloads Typewriter): the pack is rebuilt then, off the game threads, from the
- * published pages. A reload also replaces the viewport frames, which live in memory only.
+ * published pages. A reload also replaces the viewport frames, which live in memory only. A pack plugin that
+ * is enabled or disabled later restarts the load, so the right way is picked again.
  *
- * L3 hook: the Standalone pack is built from a registry that also sees every provider registered in
- * [GuiTitleTags.registry]. The CraftEngine, Nexo and ItemsAdder providers will not call
- * [StandalonePackGenerator] but take the [btcrenaud.gui.editor.assets.GuiPackAssembler] content and
- * inject it into their own pack; hosting and delivery below then stay off for them.
+ * The glyphs of the three pack plugins are registered in [GuiTitleTags.registry] for the length of the load, so
+ * titles and pack know their advances whichever way the pack travels.
  *
- * Folia: delivery uses the player's own scheduler, but [Bukkit.getOnlinePlayers] is read from an I/O
- * thread; the extension targets Paper, so that is left as is.
+ * Folia: delivery uses the player's own scheduler and the rebuild command the global region scheduler, but
+ * [Bukkit.getOnlinePlayers] is read from an I/O thread; the extension targets Paper, so that is left as is.
  */
 object GuiPackService : Listener {
 
@@ -48,7 +60,18 @@ object GuiPackService : Listener {
         val settings: PackSettings,
         val host: PackHostServer?,
         val scope: CoroutineScope,
+        val carrier: PackCarrier?,
+        val glyphs: List<ResourcePackProvider>,
+        val selectCarrier: (PackSettings) -> PackCarrier?,
+        val dispatch: (Plugin, String) -> Unit,
     ) {
+        /** Decides what to do about the pack plugin's pack; null with no carrier. */
+        var cycle: PackRebuildCycle? = null
+
+        /** Fingerprint of the content last handed to the carrier. */
+        @Volatile
+        var published: String? = null
+
         /** SHA-1 of the pack being hosted; null until the first build succeeds. */
         @Volatile
         var sha1: String? = null
@@ -60,23 +83,51 @@ object GuiPackService : Listener {
         /** Players who joined before the first build ended: they get the pack when it does. */
         val waiting: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
-        val delivers: Boolean get() = host != null && settings.sendOnJoin && settings.packUri != null
+        val delivers: Boolean get() = carrier == null && host != null && settings.sendOnJoin && settings.packUri != null
     }
 
     @Volatile
     private var running: Running? = null
 
+    /** Ticks a rebuild command waits, so that the changes of one reload ask for a single rebuild. */
+    private const val REBUILD_DELAY_TICKS = 100L // shortcut: not configurable, an internal grouping delay
+
+    /** One console command at a time is waiting: later requests ride on it (it merges the latest content). */
+    private val rebuildScheduled = AtomicBoolean(false)
+
     /**
      * Builds the pack in the background, starts hosting if configured. Safe to call again: it restarts.
      * The returned job is the first build, which the caller may ignore.
      */
-    fun start(plugin: Plugin): Job {
+    fun start(plugin: Plugin): Job = start(plugin, ::selectCarrier, ::scheduleConsoleCommand)
+
+    /** [start] with the pack plugin and the console command swapped out, for what runs without a server. */
+    internal fun start(
+        plugin: Plugin,
+        selectCarrier: (PackSettings) -> PackCarrier?,
+        dispatch: (Plugin, String) -> Unit,
+    ): Job {
         stop()
         val settings = PackSettings.from(configured(), plugin.dataFolder.toPath()) { logger.warning(it) }
-        val host = if (settings.hostingEnabled) startHost(settings) else null
-        val current = Running(plugin, settings, host, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        val carrier = selectCarrier(settings)?.let { openCarrier(it, plugin, settings) }
+        val host = if (carrier == null && settings.hostingEnabled) startHost(settings) else null
+        if (carrier != null && settings.hostingEnabled) {
+            logger.info("[GUI] ${carrier.name} ships the GUI resource pack: OmniGUI's own pack hosting stays off.")
+        }
+        val current = Running(
+            plugin, settings, host, CoroutineScope(SupervisorJob() + Dispatchers.IO), carrier,
+            listOf(CraftEngineRPAdapter(), NexoRPAdapter(), ItemsAdderRPAdapter()), selectCarrier, dispatch,
+        )
+        if (carrier != null) {
+            current.cycle = PackRebuildCycle(
+                settings.rebuildAutomatically, carrier.rebuildCommand,
+                { requestRebuild(current, carrier) }, { logger.warning(it) },
+            )
+        }
         running = current
-        if (current.delivers) Bukkit.getPluginManager().registerEvents(this, plugin)
+        current.glyphs.forEach(GuiTitleTags.registry::register)
+        // No server to register on in the unit tests.
+        if (Bukkit.getServer() != null) Bukkit.getPluginManager().registerEvents(this, plugin)
         return current.scope.launch { rebuild(current) }
     }
 
@@ -84,22 +135,25 @@ object GuiPackService : Listener {
         val current = running ?: return
         running = null
         HandlerList.unregisterAll(this)
+        current.glyphs.forEach { GuiTitleTags.registry.unregister(it.providerId) }
+        current.carrier?.close()
         current.scope.cancel()
         current.host?.close()
         current.waiting.clear()
     }
 
     /**
-     * Generates the pack with [settings] and hands it to [host]. Null when the generation failed (the
-     * previous pack stays hosted). The same registry rule as [start], without the server around it.
+     * Generates the pack with [settings], hands the content to [carrier] and the zip to [host]. Null when the
+     * generation failed (the previous pack stays hosted). The same registry rule as [start], without the server around it.
      */
-    internal fun generate(settings: PackSettings, host: PackHostServer?): StandalonePackGenerator.Generated? {
+    internal fun generate(settings: PackSettings, host: PackHostServer?, carrier: PackCarrier? = null): StandalonePackGenerator.Generated? {
         val registry = ResourcePackRegistry().also { merged ->
             StandalonePackGenerator.standaloneRegistry(settings.assetsDir).getAllProviders().forEach(merged::register)
             GuiTitleTags.registry.getAllProviders().forEach(merged::register)
         }
         val generated = StandalonePackGenerator.generate(
             settings.assetsDir, settings.outputZip, registry, settings.pagesDir, settings.description,
+            handOver = { content -> carrier?.publish(content) },
         ) ?: return null
         host?.publish(generated.zip)
         return generated
@@ -107,10 +161,16 @@ object GuiPackService : Listener {
 
     private fun rebuild(current: Running) {
         try {
-            val generated = generate(current.settings, current.host) ?: return
+            refreshGlyphs(current)
+            val generated = generate(current.settings, current.host, current.carrier) ?: return
             // A reload that came in during the build owns the next one.
             if (running !== current) return
             current.sha1 = PackHostServer.sha1Hex(generated.zip)
+            val carrier = current.carrier
+            if (carrier != null && generated.fingerprint != null) {
+                current.published = generated.fingerprint
+                current.cycle?.published(generated.fingerprint, carrier.builtFingerprint())
+            }
             if (!current.delivers) return
             val recipients = if (generated.changed) Bukkit.getOnlinePlayers().toList() else emptyList()
             // Joined players who were waiting for the pack, then everyone online when it changed.
@@ -123,9 +183,63 @@ object GuiPackService : Listener {
         }
     }
 
+    /** Reads again the glyphs of the pack plugins that are enabled. */
+    private fun refreshGlyphs(current: Running) {
+        for (provider in current.glyphs) {
+            if (!provider.isAvailable()) continue
+            try {
+                provider.refresh()
+            } catch (failure: Exception) {
+                logger.warning("[GUI] ${provider.displayName} glyphs could not be read: $failure")
+            }
+        }
+    }
+
+    /** The pack plugin built a pack: is the GUI content in it, and its glyphs may have changed. */
+    private fun onBuilt(carrier: PackCarrier) {
+        val current = running?.takeIf { it.carrier === carrier } ?: return
+        current.cycle?.built(current.published, carrier.builtFingerprint())
+        current.scope.launch { refreshGlyphs(current) }
+    }
+
+    private fun requestRebuild(current: Running, carrier: PackCarrier) {
+        logger.info("[GUI] The GUI resource pack changed: asking ${carrier.name} to rebuild its pack ('${carrier.rebuildCommand}').")
+        current.dispatch(current.plugin, carrier.rebuildCommand)
+    }
+
+    /** Runs [command] as the console, on the global region scheduler, once the delay is over; one at a time. */
+    private fun scheduleConsoleCommand(plugin: Plugin, command: String) {
+        if (!rebuildScheduled.compareAndSet(false, true)) return
+        Bukkit.getGlobalRegionScheduler().runDelayed(plugin, { _ ->
+            rebuildScheduled.set(false)
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)
+        }, REBUILD_DELAY_TICKS)
+    }
+
+    /** [carrier] listening to its plugin, or null when it cannot (the plugin lacks the events this was written for). */
+    private fun openCarrier(carrier: PackCarrier, plugin: Plugin, settings: PackSettings): PackCarrier? = try {
+        carrier.open(plugin, settings.outputZip) { onBuilt(carrier) }
+        carrier
+    } catch (failure: LinkageError) {
+        logger.warning("[GUI] ${carrier.name} is enabled but its API is not the expected one ($failure): the Standalone pack is used.")
+        null
+    }
+
+    private fun selectCarrier(settings: PackSettings): PackCarrier? {
+        val choice = PackCarriers.resolve(settings.provider, warn = { logger.warning(it) })
+        return try {
+            PackCarriers.create(choice)
+        } catch (failure: LinkageError) {
+            // The plugin is there but lacks the API this was written for (an older version).
+            logger.warning("[GUI] $choice is enabled but its API is not the expected one ($failure): the Standalone pack is used.")
+            null
+        }
+    }
+
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
         val current = running ?: return
+        if (!current.delivers) return
         val player = event.player
         if (current.sha1 == null) {
             if (!current.building) return
@@ -134,6 +248,21 @@ object GuiPackService : Listener {
             if (current.sha1 == null || !current.waiting.remove(player.uniqueId)) return
         }
         send(current, player)
+    }
+
+    @EventHandler
+    fun onPluginEnable(event: PluginEnableEvent) = packPluginChanged(event.plugin)
+
+    @EventHandler
+    fun onPluginDisable(event: PluginDisableEvent) = packPluginChanged(event.plugin)
+
+    /** A pack plugin came or went: the way the pack travels may change, so the load starts again, outside the event. */
+    private fun packPluginChanged(changed: Plugin) {
+        val current = running ?: return
+        if (changed === current.plugin || changed.name !in PackCarriers.PLUGIN_NAMES) return
+        Bukkit.getGlobalRegionScheduler().run(current.plugin) { _ ->
+            if (running === current) start(current.plugin, current.selectCarrier, current.dispatch)
+        }
     }
 
     private fun sendLater(current: Running, player: Player) {
