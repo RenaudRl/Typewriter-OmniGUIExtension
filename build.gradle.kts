@@ -5,6 +5,9 @@ plugins {
     kotlin("jvm") version "2.2.10"
     id("com.typewritermc.module-plugin") version "2.2.0"
     id("com.gradleup.shadow") version "9.4.1"
+    // ABI guard: the 23 public extensions are compiled against this jar, so `apiCheck` (part of `check`) fails on any
+    // removed or changed public signature. `apiDump` records an intended addition.
+    id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.1"
     `maven-publish`
 }
 
