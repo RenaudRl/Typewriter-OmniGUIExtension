@@ -32,8 +32,12 @@ import java.util.UUID
  * The engine is resolved on each call (it may not be up while the extension initializes).
  *
  * Answers are the JSON strings of the editor protocol (`{"success":true,...}`); a failure is `{"success":false,"message":...}`,
- * with a stable `error` code when the front reacts to it (`validation`, `conflict`, `busy`). The messages are protocol
- * text for the editor's log and tooltips, in English; the front keys its own wording on the code.
+ * with a stable `error` code when the front reacts to it (`validation`, `conflict`, `busy`, and the [MenuScope.Refusal]
+ * codes). The messages are protocol text for the editor's log and tooltips, in English; the front keys its own wording
+ * on the code.
+ *
+ * Only menus are written or read in full, whatever the request says: see [MenuScope]. Other entries are seen only as
+ * references (id, name, type, page) by the pickers.
  */
 internal class EntryBridgeService(
     private val staging: () -> StagingManager = { KoinJavaComponent.get(StagingManager::class.java) },
@@ -152,24 +156,16 @@ internal class EntryBridgeService(
         source.get(field)?.let { dest.add(field, it) }
     }
 
-    /**
-     * True for the common open_gui entry and for extension-owned menu entries that expose the same layoutPool
-     * contract: a menu entry is discovered by its runtime data, not by a hard-coded list of extensions.
-     */
-    private fun isGuiMenuType(type: String?, entry: JsonObject? = null): Boolean {
-        if (type == "open_gui" || type?.endsWith(":open_gui") == true) return true
-        val pool = entry?.get("layoutPool")?.takeIf { it.isJsonArray }
-        return pool != null && entry.get("mainLayoutId")?.isJsonPrimitive == true
-    }
+    /** The menu perimeter as the loaded extensions declare it now (see [MenuScope]). */
+    private fun menuScope(): MenuScope = MenuScope(schemas.menuTypes())
 
-    /** Pages with their GUI entries; each staging page is `{id, name, ..., entries: [...]}`. */
+    /** Pages with their menu entries; each staging page is `{id, name, ..., entries: [...]}`. */
     private fun fetchAllPages(st: StagingManager): Map<String, List<JsonObject>> {
         val now = clock()
         cachedPages?.let { if (now - cacheTimestamp < CACHE_TTL_MILLIS) return it }
+        val scope = menuScope()
         return runCatching {
-            st.pages.mapValues { (_, page) ->
-                pageEntries(page).filter { entry -> isGuiMenuType(entry.str("type"), entry) }
-            }.also {
+            st.pages.mapValues { (_, page) -> pageEntries(page).filter(scope::isMenu) }.also {
                 cachedPages = it
                 cacheTimestamp = now
             }
@@ -201,7 +197,8 @@ internal class EntryBridgeService(
         invalidateCache()
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val menuData = json.get("menuData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@handle errorResult("Missing menuData")
-        validateOpenGui(st, menuData)?.let { return@handle it }
+        menuScope().checkCreation(menuData) { id -> findAnyEntry(st, id) != null }?.let { return@handle refusalJson(it) }
+        validateMenu(st, menuData)?.let { return@handle it }
         st.createEntry(pageId, menuData).toResponse(menuData.str("id"))
     }
 
@@ -209,7 +206,9 @@ internal class EntryBridgeService(
         invalidateCache()
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val menuData = json.get("menuData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@handle errorResult("Missing menuData")
-        validateOpenGui(st, menuData)?.let { return@handle it }
+        val existing = menuData.str("id")?.let { findRawEntry(st, pageId, it) }
+        menuScope().checkReplacement(existing, menuData)?.let { return@handle refusalJson(it) }
+        validateMenu(st, menuData)?.let { return@handle it }
         st.updateEntry(pageId, menuData).toResponse()
     }
 
@@ -217,6 +216,7 @@ internal class EntryBridgeService(
         invalidateCache()
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
+        menuScope().checkExisting(findRawEntry(st, pageId, entryId))?.let { return@handle refusalJson(it) }
         st.deleteEntry(pageId, entryId).toResponse()
     }
 
@@ -230,21 +230,30 @@ internal class EntryBridgeService(
         val patch = json.get("patch")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@handle errorResult("Missing patch")
 
         // One entry, read straight from its page: patches arrive in bursts during a drag.
-        val entry = findRawEntry(st, pageId, entryId) ?: return@handle errorResult("Entry not found: $entryId in page $pageId")
+        val entry = findRawEntry(st, pageId, entryId)
+        val scope = menuScope()
+        scope.checkExisting(entry)?.let { return@handle refusalJson(it) }
         val patched = try {
-            JsonPatch.apply(entry, patch)
+            JsonPatch.apply(entry!!, patch)
         } catch (conflict: JsonPatch.ConflictException) {
             return@handle conflictJson(conflict.paths)
         }
-        validateOpenGui(st, patched)?.let { return@handle it }
+        // A patch may rewrite `/type` or `/id`: the result must still be the same menu, or it would overwrite another entry.
+        scope.checkReplacement(entry, patched)?.let { return@handle refusalJson(it) }
+        validateMenu(st, patched)?.let { return@handle it }
         invalidateCache()
         st.updateEntry(pageId, patched).toResponse()
     }
 
+    /** The entry of [pageId] whose staging `id` is [entryId]: the id the staging writes and deletes by, never an alias. */
     private fun findRawEntry(st: StagingManager, pageId: String, entryId: String): JsonObject? {
         val page = st.pages[pageId] ?: return null
-        return pageEntries(page).firstOrNull { it.str("id") == entryId || it.str("entryId") == entryId }
+        return pageEntries(page).firstOrNull { it.str("id") == entryId }
     }
+
+    /** Any staged entry of any page with that id, menu or not: what a new id must not collide with. */
+    private fun findAnyEntry(st: StagingManager, entryId: String): JsonObject? =
+        st.pages.values.firstNotNullOfOrNull { page -> pageEntries(page).firstOrNull { it.str("id") == entryId } }
 
     /** The result of a publish: the answer, and whether it was written because the host was about to stop. */
     class Published(val json: String, val releasedByReload: Boolean)
@@ -334,7 +343,7 @@ internal class EntryBridgeService(
                 val found = JsonArray()
                 for ((pid, entries) in fetchAllPages(st)) {
                     if (pageId != null && pid != pageId) continue
-                    entries.filter { it.str("type") == type }.forEach(found::add)
+                    entries.filter { it.str("type") == type }.forEach { found.add(entryRef(it, it.str("type").orEmpty(), pid)) }
                 }
                 gson.toJson(JsonObject().apply { add("data", found); addProperty("success", true) })
             }
@@ -369,17 +378,16 @@ internal class EntryBridgeService(
                 addProperty("success", true)
             })
         }
-        errorJson("Entry not found: $entryId")
+        refusalJson(MenuScope.Refusal.NOT_FOUND)
     }
 
     // --- Unified model (editor V2) ----------------------------------------------------------------------------------
 
     /**
-     * Validates an `open_gui` entry against [MenuValidationService]. A failure answer when blocking errors exist, null
-     * when valid (warnings alone never block). Non-menu entries are never validated.
+     * Validates a menu entry (already inside the [MenuScope]) against [MenuValidationService]. A failure answer when
+     * blocking errors exist, null when valid (warnings alone never block).
      */
-    private fun validateOpenGui(st: StagingManager, entry: JsonObject): String? {
-        if (!isGuiMenuType(entry.str("type"), entry)) return null
+    private fun validateMenu(st: StagingManager, entry: JsonObject): String? {
         val result = validator(entry) { entryId -> findRawEntryAnyPage(st, entryId) }
         if (result.isValid) return null
         return gson.toJson(JsonObject().apply {
@@ -390,11 +398,9 @@ internal class EntryBridgeService(
         })
     }
 
-    /** A raw staged entry by id across all pages (template chain lookups). */
-    private fun findRawEntryAnyPage(st: StagingManager, entryId: String): JsonObject? {
-        for (page in st.pages.values) pageEntries(page).firstOrNull { it.str("id") == entryId }?.let { return it }
-        return null
-    }
+    /** A staged MENU by id across all pages (template chain lookups): a template that is not a menu is not read. */
+    private fun findRawEntryAnyPage(st: StagingManager, entryId: String): JsonObject? =
+        findAnyEntry(st, entryId)?.takeIf(menuScope()::isMenu)
 
     /**
      * Full menu fetch for the unified editor: the raw entry, its resolved template chain (closest first), the current
@@ -403,8 +409,10 @@ internal class EntryBridgeService(
     suspend fun handleFetchMenu(data: String): String = handle("fetchMenu", data) { st, json ->
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
-        val entry = backfilledOnOpen(st, pageId, findRawEntry(st, pageId, entryId)
-            ?: return@handle errorResult("Entry not found: $entryId in page $pageId"))
+        val found = findRawEntry(st, pageId, entryId)
+        // Before the backfill: it writes, and only a menu may be written.
+        menuScope().checkExisting(found)?.let { return@handle refusalJson(it) }
+        val entry = backfilledOnOpen(st, pageId, found!!)
 
         // Template chain, cycle-guarded, closest ancestor first.
         val templates = JsonArray()
@@ -442,10 +450,11 @@ internal class EntryBridgeService(
     suspend fun handleFetchButtonTypes(data: String): String = handle("fetchButtonTypes", data) { st, json ->
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
-        val entry = findRawEntry(st, pageId, entryId) ?: return@handle errorResult("Entry not found: $entryId in page $pageId")
+        val entry = findRawEntry(st, pageId, entryId)
+        menuScope().checkExisting(entry)?.let { return@handle refusalJson(it) }
 
         val contributions = JsonArray()
-        for (contribution in ButtonTypeRegistry.contributionsFor(jsonMenuContext(entry))) {
+        for (contribution in ButtonTypeRegistry.contributionsFor(jsonMenuContext(entry!!))) {
             contributions.add(JsonObject().apply {
                 addProperty("extensionId", contribution.extensionId)
                 addProperty("displayName", contribution.displayName)
@@ -490,12 +499,7 @@ internal class EntryBridgeService(
                 for (entry in pageEntries(page)) {
                     val type = entry.str("type") ?: continue
                     if (!EntryTypeFilter.matches(type, filterContains)) continue
-                    entries.add(JsonObject().apply {
-                        addProperty("id", entry.str("id") ?: "")
-                        addProperty("name", entry.str("name") ?: "Unnamed")
-                        addProperty("type", type)
-                        addProperty("pageId", pageId)
-                    })
+                    entries.add(entryRef(entry, type, pageId))
                 }
             }
             entries
@@ -503,6 +507,17 @@ internal class EntryBridgeService(
     } catch (failure: Exception) {
         if (failure is kotlinx.coroutines.CancellationException) throw failure
         errorJson(failure.message ?: "Unknown error")
+    }
+
+    /**
+     * What the editor's reference pickers read of an entry, and nothing more: an entry outside the menu perimeter (a
+     * console command, a fact) is never sent whole.
+     */
+    private fun entryRef(entry: JsonObject, type: String, pageId: String): JsonObject = JsonObject().apply {
+        addProperty("id", entry.str("id") ?: "")
+        addProperty("name", entry.str("name") ?: "Unnamed")
+        addProperty("type", type)
+        addProperty("pageId", pageId)
     }
 
     /**
@@ -577,8 +592,9 @@ internal class EntryBridgeService(
         invalidateCache()
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
-        val entry = findRawEntry(st, pageId, entryId)?.deepCopy()
-            ?: return@handle errorResult("Entry not found: $entryId in page $pageId")
+        val found = findRawEntry(st, pageId, entryId)
+        menuScope().checkExisting(found)?.let { return@handle refusalJson(it) }
+        val entry = found!!.deepCopy()
 
         val backfilled = backfillEditorIds(entry)
         val pool = entry.get("layoutPool")?.takeIf { it.isJsonArray }?.asJsonArray
@@ -720,6 +736,10 @@ internal class EntryBridgeService(
     )
 
     private fun errorResult(message: String): String = """{"success":false,"error":"${message.escapeJson()}"}"""
+
+    /** A request outside the menu perimeter: nothing was read or written. */
+    private fun refusalJson(refusal: MenuScope.Refusal): String =
+        """{"success":false,"error":"${refusal.code}","message":"${refusal.message}"}"""
 
     /** Patch refused because another client changed [paths]: the editor resyncs, nothing was written. */
     private fun conflictJson(paths: List<String>): String {

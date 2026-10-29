@@ -148,7 +148,7 @@ class EditorRequestDispatcherTest {
 
     @Test
     fun `fetchEntrySchemas answers every blueprint, or the one of a type`() {
-        assertEquals(2, f.ask("fetchEntrySchemas").data().getAsJsonArray("schemas").size())
+        assertEquals(4, f.ask("fetchEntrySchemas").data().getAsJsonArray("schemas").size())
         val one = f.ask("fetchEntrySchemas", """{"type":"ext:open_gui"}""").data().getAsJsonArray("schemas")
         assertEquals("open_gui", one.single().asJsonObject.get("id").asString)
     }

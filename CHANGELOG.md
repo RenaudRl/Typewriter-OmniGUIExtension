@@ -144,6 +144,18 @@
   memory, at render, in the editor validation and in the migration). The editor validation reports it as the
   blocking error `slot.repetition.tooMany`. New public API: `SlotRepetition.MAX_POSITIONS`,
   `SlotRepetition.exceedsMaxPositions`.
+- The editor only writes and reads in full the entries whose DECLARED type is a menu: `open_gui`, a type tagged
+  `gui_menu` (`@Tags("gui_menu")`), or a type whose generated blueprint declares `layoutPool` (a list of layouts) and
+  `mainLayoutId`. A menu used to be recognised by its content, so a console command sent with a `layoutPool` and a
+  `mainLayoutId` was written as a menu. `createMenu`, `updateMenu`, `patchMenu`, `deleteMenu`, `migrateMenu`,
+  `fetchMenu` (and the `editorId` backfill it writes), `fetchButtonTypes` and the template chain check the entry in
+  staging AND the entry sent; a menu cannot change its type or its id. Refusals answer
+  `{"success":false,"error":<code>,"message"}` with the codes `notFound`, `notMenu`, `typeChanged`, `idChanged`,
+  `invalidId`, `idTaken`; nothing is written.
+- `createMenu` requires an `id` matching `^[a-z0-9_]+$` and used by no entry of any page (a UUID with dashes is
+  refused). Entries are looked up by their staging `id` only, no longer by an `entryId` field.
+- `fetchEntriesByType` answers references only (`id`, `name`, `type`, `pageId`), like `fetchAllEntries`, instead of
+  whole entries.
 
 ### New (editor front)
 

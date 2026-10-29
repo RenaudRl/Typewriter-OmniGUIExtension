@@ -165,12 +165,21 @@ internal class EditorFixture(
     val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub)
     val api = EditorApi(dispatcher, hub, assets, pack, log = {})
 
-    /** What the engine's `extensionJson` would hold: one extension with two blueprints. */
+    /**
+     * What the engine's `extensionJson` would hold: OmniGUI's `open_gui`, a fact, an extension menu that declares the
+     * layout contract in its blueprint (`shop_menu`), and a console command whose blueprint does not.
+     */
     val extensions: JsonArray = JsonParser.parseString(
         """[{"entries":[
-            {"id":"open_gui","name":"Open GUI","className":"OpenGuiActionEntry","dataBlueprint":{"kind":"object"},
+            {"id":"open_gui","name":"Open GUI","className":"OpenGuiActionEntry","tags":["gui","gui_menu"],"dataBlueprint":{"kind":"object"},
              "contextKeys":[{"name":"gui_page"},{"name":"gui_page"},{"name":"gui_slot"}]},
-            {"id":"fact_x","name":"Fact X","extension":"X"}]}]""",
+            {"id":"fact_x","name":"Fact X","extension":"X"}]},
+           {"entries":[
+            {"id":"shop_menu","name":"Shop menu","dataBlueprint":{"kind":"object","fields":{
+              "layoutPool":{"kind":"list","type":{"kind":"algebraic","cases":{}}},
+              "mainLayoutId":{"kind":"primitive","type":"string"}}}},
+            {"id":"console_run_command","name":"Console command","dataBlueprint":{"kind":"object","fields":{
+              "command":{"kind":"primitive","type":"string"}}}}]}]""",
     ).asJsonArray
 
     /** Entries whose title says "bad" fail the validation: how a test provokes the `validation` answer. */

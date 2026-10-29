@@ -67,6 +67,43 @@ internal class EntrySchemaRegistry(
         return names.toList()
     }
 
+    /**
+     * The entry types the web editor may treat as menus, from what the loaded extensions DECLARE, never from the content
+     * of a staged entry: `open_gui` always; a type tagged [MENU_TAG]; a type whose generated blueprint declares the
+     * OmniGUI layout contract, `layoutPool` (a list of layouts) and `mainLayoutId` (a string). Extensions have no common
+     * menu interface, so the blueprint (generated from the entry class) is the narrowest declared fact they share.
+     * Only `open_gui` when the engine cannot be read: the editor then edits less, never more.
+     */
+    fun menuTypes(): Set<String> {
+        val types = mutableSetOf(OPEN_GUI)
+        val loaded = runCatching { extensions() }.getOrNull() ?: return types
+        for (extensionJson in loaded) {
+            val entries = extensionJson.takeIf { it.isJsonObject }?.asJsonObject
+                ?.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray ?: continue
+            for (entry in entries) {
+                val source = entry.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                val id = source.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: continue
+                if (hasMenuTag(source) || declaresLayoutContract(source)) types += id
+            }
+        }
+        return types
+    }
+
+    private fun hasMenuTag(source: JsonObject): Boolean =
+        source.get("tags")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.any { it.isJsonPrimitive && it.asString == MENU_TAG } == true
+
+    private fun declaresLayoutContract(source: JsonObject): Boolean {
+        val fields = source.get("dataBlueprint")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("fields")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
+        val pool = fields.get("layoutPool")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
+        val main = fields.get("mainLayoutId")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
+        val poolItem = pool.get("type")?.takeIf { it.isJsonObject }?.asJsonObject
+        return pool.kind() == "list" && poolItem?.kind() == "algebraic" && main.kind() == "primitive"
+    }
+
+    private fun JsonObject.kind(): String? = get("kind")?.takeIf { it.isJsonPrimitive }?.asString
+
     /** The blueprint whose id is [type] (a namespaced `ext:id` is cut to its last segment); every blueprint when [type] is blank. */
     fun forType(type: String?): JsonArray {
         val requested = type?.substringAfterLast(':')?.takeIf { it.isNotBlank() }
@@ -82,8 +119,14 @@ internal class EntrySchemaRegistry(
         source.get(name)?.takeIf { it.isJsonPrimitive }?.let { target.add(name, it.deepCopy()) }
     }
 
-    private companion object {
-        fun engineExtensionJson(): JsonArray =
+    companion object {
+        /** OmniGUI's own menu entry. */
+        const val OPEN_GUI = "open_gui"
+
+        /** The tag `open_gui` carries; an extension's menu entry declares itself a menu with `@Tags("gui_menu")`. */
+        const val MENU_TAG = "gui_menu"
+
+        private fun engineExtensionJson(): JsonArray =
             KoinJavaComponent.get<ExtensionLoader>(ExtensionLoader::class.java).extensionJson
     }
 }

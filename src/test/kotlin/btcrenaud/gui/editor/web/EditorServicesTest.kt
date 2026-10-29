@@ -93,6 +93,26 @@ class EntrySchemaRegistryTest {
     fun `no extension loaded is an empty list`() {
         assertEquals(0, EntrySchemaRegistry { JsonArray() }.all().size())
     }
+
+    @Test
+    fun `menu types are what the extensions declare, by tag or by the layout contract of their blueprint`() {
+        val declared = JsonParser.parseString(
+            """[{"entries":[
+                {"id":"tagged","tags":["gui_menu"]},
+                {"id":"shop","dataBlueprint":{"kind":"object","fields":{
+                  "layoutPool":{"kind":"list","type":{"kind":"algebraic","cases":{}}},"mainLayoutId":{"kind":"primitive"}}}},
+                {"id":"pool_only","dataBlueprint":{"kind":"object","fields":{"layoutPool":{"kind":"list","type":{"kind":"algebraic"}}}}},
+                {"id":"pool_as_text","dataBlueprint":{"kind":"object","fields":{
+                  "layoutPool":{"kind":"primitive"},"mainLayoutId":{"kind":"primitive"}}}},
+                {"id":"console_run_command","tags":["action"]}]}]""",
+        ).asJsonArray
+        assertEquals(setOf("open_gui", "tagged", "shop"), EntrySchemaRegistry { declared }.menuTypes())
+    }
+
+    @Test
+    fun `an engine that cannot be read leaves open_gui alone`() {
+        assertEquals(setOf("open_gui"), EntrySchemaRegistry { error("engine not up") }.menuTypes())
+    }
 }
 
 class PackViewTest {
