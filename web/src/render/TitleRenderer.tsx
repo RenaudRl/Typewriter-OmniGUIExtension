@@ -1,15 +1,15 @@
-import { Fragment, useMemo, useSyncExternalStore } from 'react'
+import { Fragment, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { assetPreviewUrl, glyphFor, resolveLayerSrc, type AssetRegistry } from '../assets/assetRegistry'
 import { glyphAdvance } from '../assets/assetSize'
-import { useClientJar } from '../clientjar/clientAssets'
 import { DEFAULT_TITLE_TINT, fontAscent, GLYPH_TINT } from '../compiler/titleFonts'
 import { AssetImage } from './AssetImage'
 import type { ContainerMeta } from '../model/container'
-import { getProfile, onProfileChange } from '../net/health'
+import { ui } from '../net/text'
 import { charAdvance } from './mcfont'
 import { parseMiniMessage, type TextStyle } from './minimessage'
-import { selectTitleFont, TTF_TITLE_FONT, type BitmapGlyph, type TitleFont } from './titleFont'
+import { TTF_TITLE_FONT, type BitmapGlyph, type TitleFont } from './titleFont'
+import { useTitleFont } from './useTitleFont'
 
 /**
  * Renders a menu title MiniMessage string the way the Minecraft client does:
@@ -64,9 +64,7 @@ function isPrivateUse(codepoint: number): boolean {
 }
 
 export function TitleRenderer({ title, registry, meta, drawnByCanvas = NO_ADVANCES, band = 0, bandCount = 0 }: TitleRendererProps) {
-  const clientJar = useClientJar()
-  const profile = useSyncExternalStore(onProfileChange, getProfile)
-  const font = useMemo(() => selectTitleFont(clientJar, profile), [clientJar, profile])
+  const font = useTitleFont()
   const { placed: allPlaced, advance } = useMemo(
     () => layoutTitle(title, registry, drawnByCanvas, font),
     [title, registry, drawnByCanvas, font],
@@ -104,8 +102,12 @@ export function layoutTitle(
   registry: AssetRegistry,
   drawnByCanvas: ReadonlyMap<number, number> = NO_ADVANCES,
   font: TitleFont = TTF_TITLE_FONT,
+  /** Color of the runs that name none: a text layer keeps its own color under tags that set none. */
+  baseColor?: string,
 ): { placed: Placed[]; advance: number } {
-  const tokens = parseMiniMessage(title)
+  const tokens = parseMiniMessage(title).map((token) =>
+    baseColor && token.kind !== 'shift' && !token.style.color ? { ...token, style: { ...token.style, color: baseColor } } : token,
+  )
   const placed: Placed[] = []
   let cursor = 0
   let sequence = 0
@@ -133,7 +135,7 @@ export function layoutTitle(
               title={unresolvedImageTitle(token.id)}
               style={{ position: 'absolute', left: cursor, top: 0, width: TITLE_LINE_HEIGHT, height: TITLE_LINE_HEIGHT }}
             >
-              ?
+              {unresolvedMark(font)}
             </span>
           ),
         })
@@ -256,8 +258,19 @@ export function layoutTitle(
 }
 
 function unresolvedImageTitle(id: string): string {
-  return `Image « ${id} » non résolue : absente du registre des assets. Importez-la ou corrigez l’identifiant.`
+  return ui(
+    `Image « ${id} » non résolue : absente du registre des assets. Importez-la ou corrigez l’identifiant.`,
+    `Image “${id}” not resolved: it is missing from the asset registry. Import it or fix the id.`,
+  )
 }
+
+/** The "?" of a missing image: a letter of the sheets when the title is drawn from them, so no system font paints it. */
+function unresolvedMark(font: TitleFont): ReactNode {
+  if (font.source === 'ttf') return '?'
+  return letterNode(font, '?', { color: UNRESOLVED_COLOR }, 0, { runWidth: charAdvance('?'), offset: 0 })
+}
+
+const UNRESOLVED_COLOR = 'var(--danger, #d9534f)'
 
 /**
  * Teinte que le client multiplie à un glyphe : la couleur du texte, ou le gris du titre sans couleur.

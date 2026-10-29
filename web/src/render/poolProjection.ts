@@ -27,6 +27,7 @@ import {
 } from '../model/scrollBounds'
 import type { LayerOverride } from '../model/states'
 import { assetPreviewUrl, type AssetRegistry } from '../assets/assetRegistry'
+import { ui } from '../net/text'
 import { plainText } from './minimessage'
 import { readItem, storagePlaceholderMaterial } from '../model/itemComponents'
 
@@ -231,7 +232,10 @@ export function projectPool({
           const role = (button as Record<string, unknown>).role
           const hidden = isPaginationButtonDrawn(role, page, pageCount)
             ? null
-            : 'Bouton de pagination en butée : le moteur ne le dessine pas sur cette page.'
+            : ui(
+                'Bouton de pagination en butée : le moteur ne le dessine pas sur cette page.',
+                'Pagination button at its limit: the engine does not draw it on this page.',
+              )
           projectItems(
             element, [item], context, `n${index}`,
             paginationButtonAction(button, layoutId), hidden,
@@ -284,7 +288,7 @@ export function projectPool({
           projectItems(
             element, [placed], { ...context, clipWidth: null, clipHeight: null }, `b${index}`,
             scrollButtonAction(button, layoutId, sharedStrip),
-            arrow ? null : 'Flèche en butée : le moteur ne la dessine pas dans ce sens.',
+            arrow ? null : ui('Flèche en butée : le moteur ne la dessine pas dans ce sens.', 'Arrow at its limit: the engine does not draw it in this direction.'),
             arrow ? (lore) => mergedArrowLore(lore, arrow) : undefined,
           )
         })

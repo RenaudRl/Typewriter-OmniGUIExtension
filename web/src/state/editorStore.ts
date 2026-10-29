@@ -332,7 +332,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     try {
       const raw = await wsClient.request('fetchMenu', { pageId: doc.pageId, entryId: doc.entryId })
       const parsed = FetchMenuResponseSchema.parse(raw)
-      if (!parsed.success || !parsed.entry) throw new Error(parsed.message ?? 'fetchMenu a échoué')
+      if (!parsed.success || !parsed.entry) throw new Error(parsed.message ?? ui('fetchMenu a échoué', 'fetchMenu failed'))
       // Le document a pu changer pendant le `await` : on repart de sa version courante.
       const current = get().docs[doc.entryId] ?? doc
       setActiveDoc({
@@ -525,7 +525,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       try {
         const raw = await wsClient.request('fetchMenu', { pageId, entryId })
         const parsed = FetchMenuResponseSchema.parse(raw)
-        if (!parsed.success || !parsed.entry) throw new Error(parsed.message ?? 'fetchMenu a échoué')
+        if (!parsed.success || !parsed.entry) throw new Error(parsed.message ?? ui('fetchMenu a échoué', 'fetchMenu failed'))
         const entry = parsed.entry
         const settingsOf = (source: Record<string, unknown>): MenuSettings => ({
           guiType: typeof source.guiType === 'string' ? source.guiType : null,
@@ -565,9 +565,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
         // deviendrait la baseline. La sauvegarde suivante effacerait tout champ Typewriter absent
         // de cet extrait. Un menu qu'on ne peut pas charger entièrement ne s'ouvre pas.
         set({
-          saveError: `Menu non chargé, édition refusée pour éviter une perte de champs : ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          saveError: ui(
+            `Menu non chargé, édition refusée pour éviter une perte de champs : ${error instanceof Error ? error.message : String(error)}`,
+            `Menu not loaded, editing refused to avoid losing fields: ${error instanceof Error ? error.message : String(error)}`,
+          ),
         })
       }
     },
@@ -634,7 +635,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           entryId: selection.entryId,
         })
         const result = MigrateResultSchema.parse(raw)
-        if (!result.success) throw new Error(result.message ?? result.error ?? 'Échec de la migration')
+        if (!result.success) throw new Error(result.message ?? result.error ?? ui('Échec de la migration', 'Migration failed'))
         set((state) => {
           const docs = { ...state.docs }
           delete docs[selection.entryId]
@@ -679,7 +680,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           },
         })
         const result = BridgeResultSchema.parse(raw)
-        if (!result.success) throw failureOf(result, 'Échec de la création')
+        if (!result.success) throw failureOf(result, ui('Échec de la création', 'Creation failed'))
         const createdId = result.entryId ?? entryId
         await get().loadMenus()
         get().selectMenu(pageId, createdId)
@@ -885,7 +886,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
             await resyncAfterConflict(doc, result.conflicts ?? [])
             return
           }
-          throw failureOf(result, 'Patch refusé')
+          throw failureOf(result, ui('Patch refusé', 'Patch refused'))
         }
         const current = latest()
         setActiveDoc({
@@ -951,7 +952,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       try {
         const raw = await wsClient.request('publish')
         const result = BridgeResultSchema.parse(raw)
-        if (!result.success) throw failureOf(result, 'Échec de la publication')
+        if (!result.success) throw failureOf(result, ui('Échec de la publication', 'Publish failed'))
         // The public host reloads right after this answer: its socket closes, the client reconnects on its own.
         if (result.reloading) wsClient.expectReload()
         set({ saving: false, lastPublishedAt: Date.now() })

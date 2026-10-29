@@ -6,7 +6,8 @@ import { defaultTextColor } from '../model/textColor'
 import { ownerViewId, withLayerView } from '../model/viewLayers'
 import { VIEWPORT_LIMITS, viewportGeometry, viewportName } from '../model/viewport'
 import { useActiveView } from '../render/useActiveView'
-import { inertHints, NO_EFFECT_IN_GAME, VIEWPORT_WHEEL_EDITOR_ONLY, type InertHint } from '../model/inertProperties'
+import { inertHints, noEffectInGame, viewportWheelEditorOnly, type InertHint } from '../model/inertProperties'
+import { ui } from '../net/text'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
 /**
@@ -29,9 +30,9 @@ export function PropertiesPanel() {
     return (
       <div className="properties-panel">
         <div className="panel-header">
-          <h2>Propriétés</h2>
+          <h2>{ui('Propriétés', 'Properties')}</h2>
         </div>
-        <p className="panel-info">Sélectionnez un layer sur le canvas ou dans l’arbre.</p>
+        <p className="panel-info">{ui('Sélectionnez un layer sur le canvas ou dans l’arbre.', 'Select a layer on the canvas or in the tree.')}</p>
       </div>
     )
   }
@@ -47,23 +48,23 @@ export function PropertiesPanel() {
   return (
     <div className="properties-panel">
       <div className="panel-header">
-        <h2>Propriétés — {layer.type}</h2>
+        <h2>{ui('Propriétés', 'Properties')} — {layer.type}</h2>
       </div>
 
-      <Field label="Nom" inert={inert.name}>
+      <Field label={ui('Nom', 'Name')} inert={inert.name}>
         <input value={layer.name} onChange={(e) => patch({ name: e.target.value })} />
       </Field>
 
       {/* Seule une racine se rattache : un calque imbriqué suit la vue de sa racine. */}
       {attachable.length > 0 && doc?.layers.some((root) => root.id === layer.id) && (
-        <Field label="Vue">
+        <Field label={ui('Vue', 'View')}>
           <select
             value={ownerViewId(layer, attachableIds) ?? ''}
             onChange={(e) =>
               mutateLayers((layers) => updateLayer(layers, layer.id, (current) => withLayerView(current, e.target.value || null)))
             }
           >
-            <option value="">Décor commun (toutes les vues)</option>
+            <option value="">{ui('Décor commun (toutes les vues)', 'Shared backdrop (all views)')}</option>
             {attachable.map((view) => (
               <option key={view.id} value={view.id}>
                 {view.name}
@@ -84,7 +85,7 @@ export function PropertiesPanel() {
       {/* La grille d'un tilemap recalcule sa taille : colonnes × lignes × tuile. */}
       {layer.type !== 'tilemap' && (
         <div className="field-row">
-          <Field label="Largeur" inert={inert.width}>
+          <Field label={ui('Largeur', 'Width')} inert={inert.width}>
             <NumberInput
               value={layer.width}
               min={layer.type === 'ninepatch' ? ninePatchMinimumSize(layer).width : 1}
@@ -92,7 +93,7 @@ export function PropertiesPanel() {
               onChange={(width) => patch({ width })}
             />
           </Field>
-          <Field label="Hauteur" inert={inert.height}>
+          <Field label={ui('Hauteur', 'Height')} inert={inert.height}>
             <NumberInput
               value={layer.height}
               min={layer.type === 'ninepatch' ? ninePatchMinimumSize(layer).height : 1}
@@ -103,7 +104,7 @@ export function PropertiesPanel() {
         </div>
       )}
 
-      <Field label={`Opacité — ${Math.round(layer.opacity * 100)}%`} inert={inert.opacity}>
+      <Field label={`${ui('Opacité', 'Opacity')} — ${Math.round(layer.opacity * 100)}%`} inert={inert.opacity}>
         <input
           type="range"
           min={0}
@@ -118,7 +119,7 @@ export function PropertiesPanel() {
       {layer.type === 'image' && (
         <Field label="Asset (texture)">
           <select value={layer.src ?? ''} onChange={(e) => patch({ src: e.target.value || undefined })}>
-            <option value="">— aucun —</option>
+            <option value="">{none()}</option>
             {assets.assets.map((asset) => (
               <option key={asset.id} value={asset.id}>
                 {asset.name} ({asset.id})
@@ -130,7 +131,7 @@ export function PropertiesPanel() {
 
       {layer.type === 'text' && (
         <>
-          <Field label="Texte">
+          <Field label={ui('Texte', 'Text')}>
             <textarea
               rows={2}
               value={layer.text ?? ''}
@@ -138,32 +139,34 @@ export function PropertiesPanel() {
             />
           </Field>
           <div className="field-row">
-            <Field label="Couleur">
+            <Field label={ui('Couleur', 'Color')}>
               <input
                 type="color"
                 value={(layer.color ?? defaultTextColor(assets)).toLowerCase()}
                 onChange={(e) => patch({ color: e.target.value })}
               />
             </Field>
-            <Field label="Alignement" inert={inert.alignment}>
+            <Field label={ui('Alignement', 'Alignment')} inert={inert.alignment}>
               <select
                 value={layer.alignment}
                 onChange={(e) => patch({ alignment: e.target.value as GuiLayer['alignment'] })}
               >
-                <option value="left">Gauche</option>
-                <option value="center">Centre</option>
-                <option value="right">Droite</option>
+                <option value="left">{ui('Gauche', 'Left')}</option>
+                <option value="center">{ui('Centre', 'Center')}</option>
+                <option value="right">{ui('Droite', 'Right')}</option>
               </select>
             </Field>
           </div>
           {/* Alphabets du pack : placent le texte à sa hauteur en jeu, placeholders compris (`<gui_line>`). */}
-          <Field label="Police">
+          <Field label={ui('Police', 'Font')}>
             <select
               value={layer.textFont ?? ''}
               onChange={(e) => patch({ textFont: e.target.value || undefined })}
             >
               <option value="">
-                {assets.textAlphabets?.length ? `Par défaut (${assets.textAlphabets[0]})` : 'Aucun alphabet dans le pack'}
+                {assets.textAlphabets?.length
+                  ? ui(`Par défaut (${assets.textAlphabets[0]})`, `Default (${assets.textAlphabets[0]})`)
+                  : ui('Aucun alphabet dans le pack', 'No alphabet in the pack')}
               </option>
               {(assets.textAlphabets ?? []).map((key) => (
                 <option key={key} value={key}>{key}</option>
@@ -182,8 +185,8 @@ export function PropertiesPanel() {
                 value={flex.direction}
                 onChange={(e) => patchFlex({ direction: e.target.value as FlexProps['direction'] })}
               >
-                <option value="row">Ligne</option>
-                <option value="column">Colonne</option>
+                <option value="row">{ui('Ligne', 'Row')}</option>
+                <option value="column">{ui('Colonne', 'Column')}</option>
               </select>
             </Field>
             <Field label="Wrap">
@@ -191,8 +194,8 @@ export function PropertiesPanel() {
                 value={flex.wrap}
                 onChange={(e) => patchFlex({ wrap: e.target.value as FlexProps['wrap'] })}
               >
-                <option value="nowrap">Non</option>
-                <option value="wrap">Oui</option>
+                <option value="nowrap">{ui('Non', 'No')}</option>
+                <option value="wrap">{ui('Oui', 'Yes')}</option>
               </select>
             </Field>
           </div>
@@ -218,19 +221,19 @@ export function PropertiesPanel() {
                 <option value="center">Center</option>
                 <option value="end">End</option>
                 {/* Les enfants ont une taille explicite : rien à étirer, ni dans le canevas ni en jeu. */}
-                <option value="stretch" disabled>Stretch ({NO_EFFECT_IN_GAME})</option>
+                <option value="stretch" disabled>Stretch ({noEffectInGame()})</option>
               </select>
             </Field>
           </div>
           <div className="field-row">
-            <Field label="Gap colonne">
+            <Field label={ui('Gap colonne', 'Column gap')}>
               <NumberInput
                 value={flex.columnGap}
                 min={0}
                 onChange={(columnGap) => patchFlex({ columnGap })}
               />
             </Field>
-            <Field label="Gap ligne">
+            <Field label={ui('Gap ligne', 'Row gap')}>
               <NumberInput
                 value={flex.rowGap}
                 min={0}
@@ -245,7 +248,7 @@ export function PropertiesPanel() {
         <>
           <div className="section-title">Tilemap</div>
           <div className="field-row">
-            <Field label="Colonnes">
+            <Field label={ui('Colonnes', 'Columns')}>
               <NumberInput
                 value={layer.tileCols ?? 1}
                 min={1}
@@ -253,7 +256,7 @@ export function PropertiesPanel() {
                 onChange={(tileCols) => patch(resizeTilemap(layer, tileCols, layer.tileRows ?? 1))}
               />
             </Field>
-            <Field label="Lignes">
+            <Field label={ui('Lignes', 'Rows')}>
               <NumberInput
                 value={layer.tileRows ?? 1}
                 min={1}
@@ -262,7 +265,7 @@ export function PropertiesPanel() {
               />
             </Field>
           </div>
-          <Field label="Taille de tuile (px)">
+          <Field label={ui('Taille de tuile (px)', 'Tile size (px)')}>
             <NumberInput
               value={layer.tileSize ?? 18}
               min={2}
@@ -277,8 +280,10 @@ export function PropertiesPanel() {
             />
           </Field>
           <p className="panel-info">
-            Sélectionnez un asset (pinceau) dans le panneau du bas puis peignez les cellules.
-            Alt/clic droit = gomme.
+            {ui(
+              'Sélectionnez un asset (pinceau) dans le panneau du bas puis peignez les cellules. Alt/clic droit = gomme.',
+              'Select an asset (brush) in the bottom panel, then paint the cells. Alt/right click = eraser.',
+            )}
           </p>
         </>
       )}
@@ -300,7 +305,7 @@ function ViewportProperties({ layer, patch }: { layer: GuiLayer; patch: (partial
   return (
     <>
       <div className="section-title">Viewport</div>
-      <Field label="Nom (actions gui:viewport)">
+      <Field label={ui('Nom (actions gui:viewport)', 'Name (gui:viewport actions)')}>
         <input
           value={layer.scrollId ?? ''}
           placeholder={layer.id}
@@ -308,15 +313,15 @@ function ViewportProperties({ layer, patch }: { layer: GuiLayer; patch: (partial
         />
       </Field>
       <div className="field-row">
-        <Field label="Pas horizontal (px)">
+        <Field label={ui('Pas horizontal (px)', 'Horizontal step (px)')}>
           <NumberInput value={geometry.stepX} min={1} max={VIEWPORT_LIMITS.maxSide} onChange={(v) => patch({ scrollStepX: v })} />
         </Field>
-        <Field label="Pas vertical (px)">
+        <Field label={ui('Pas vertical (px)', 'Vertical step (px)')}>
           <NumberInput value={geometry.stepY} min={1} max={VIEWPORT_LIMITS.maxSide} onChange={(v) => patch({ scrollStepY: v })} />
         </Field>
       </div>
       <div className="field-row">
-        <Field label="Largeur du monde (0 = auto)">
+        <Field label={ui('Largeur du monde (0 = auto)', 'World width (0 = auto)')}>
           <NumberInput
             value={layer.scrollContentWidth ?? 0}
             min={0}
@@ -324,7 +329,7 @@ function ViewportProperties({ layer, patch }: { layer: GuiLayer; patch: (partial
             onChange={(v) => patch({ scrollContentWidth: optional(v) })}
           />
         </Field>
-        <Field label="Hauteur du monde (0 = auto)">
+        <Field label={ui('Hauteur du monde (0 = auto)', 'World height (0 = auto)')}>
           <NumberInput
             value={layer.scrollContentHeight ?? 0}
             min={0}
@@ -335,9 +340,9 @@ function ViewportProperties({ layer, patch }: { layer: GuiLayer; patch: (partial
       </div>
       <p className="panel-info">
         {geometry.columns * geometry.rows} position(s) ({geometry.columns} × {geometry.rows}, maximum {VIEWPORT_LIMITS.maxFrames}).
-        Boutons : <code>gui:viewport {name} 1 0</code> (droite), <code>-1 0</code> (gauche), <code>0 1</code> (bas), <code>0 -1</code> (haut).
+        {ui('Boutons :', 'Buttons:')} <code>gui:viewport {name} 1 0</code> ({ui('droite', 'right')}), <code>-1 0</code> ({ui('gauche', 'left')}), <code>0 1</code> ({ui('bas', 'down')}), <code>0 -1</code> ({ui('haut', 'up')}).
       </p>
-      <p className="panel-info">{VIEWPORT_WHEEL_EDITOR_ONLY}</p>
+      <p className="panel-info">{viewportWheelEditorOnly()}</p>
     </>
   )
 }
@@ -364,9 +369,9 @@ function NinePatchProperties({
   return (
     <>
       <div className="section-title">Ninepatch</div>
-      <Field label="Asset source">
+      <Field label={ui('Asset source', 'Source asset')}>
         <select value={layer.src ?? ''} onChange={(e) => patch({ src: e.target.value || undefined })}>
-          <option value="">— aucun —</option>
+          <option value="">{none()}</option>
           {assets.map((asset) => (
             <option key={asset.id} value={asset.id}>
               {asset.name} ({asset.id})
@@ -374,40 +379,45 @@ function NinePatchProperties({
           ))}
         </select>
       </Field>
-      <p className="panel-info">Les marges sont des pixels de la texture source. Les coins restent toujours à taille fixe.</p>
+      <p className="panel-info">
+        {ui(
+          'Les marges sont des pixels de la texture source. Les coins restent toujours à taille fixe.',
+          'The margins are pixels of the source texture. The corners always keep a fixed size.',
+        )}
+      </p>
       <div className="field-row">
-        <Field label="Haut"><NumberInput value={insets.top} min={0} onChange={(value) => updateInset('top', value)} /></Field>
-        <Field label="Droite"><NumberInput value={insets.right} min={0} onChange={(value) => updateInset('right', value)} /></Field>
+        <Field label={ui('Haut', 'Top')}><NumberInput value={insets.top} min={0} onChange={(value) => updateInset('top', value)} /></Field>
+        <Field label={ui('Droite', 'Right')}><NumberInput value={insets.right} min={0} onChange={(value) => updateInset('right', value)} /></Field>
       </div>
       <div className="field-row">
-        <Field label="Bas"><NumberInput value={insets.bottom} min={0} onChange={(value) => updateInset('bottom', value)} /></Field>
-        <Field label="Gauche"><NumberInput value={insets.left} min={0} onChange={(value) => updateInset('left', value)} /></Field>
+        <Field label={ui('Bas', 'Bottom')}><NumberInput value={insets.bottom} min={0} onChange={(value) => updateInset('bottom', value)} /></Field>
+        <Field label={ui('Gauche', 'Left')}><NumberInput value={insets.left} min={0} onChange={(value) => updateInset('left', value)} /></Field>
       </div>
       <div className="field-row">
-        <Field label="Bords">
+        <Field label={ui('Bords', 'Edges')}>
           <select
             value={layer.ninePatchEdgeMode ?? 'stretch'}
             onChange={(e) => patch({ ninePatchEdgeMode: e.target.value as NinePatchRepeat })}
           >
-            <option value="stretch">Étirement</option>
-            <option value="repeat">Répétition</option>
-            <option value="round">Répétition ajustée</option>
+            <option value="stretch">{ui('Étirement', 'Stretch')}</option>
+            <option value="repeat">{ui('Répétition', 'Repeat')}</option>
+            <option value="round">{ui('Répétition ajustée', 'Round')}</option>
           </select>
         </Field>
-        <Field label="Centre">
+        <Field label={ui('Centre', 'Center')}>
           <select
             value={layer.ninePatchCenterMode ?? 'stretch'}
             onChange={(e) => patch({ ninePatchCenterMode: e.target.value as GuiLayer['ninePatchCenterMode'] })}
           >
-            <option value="stretch">Étirement</option>
-            <option value="repeat">Répétition</option>
-            <option value="round">Répétition ajustée</option>
-            <option value="none">Transparent</option>
+            <option value="stretch">{ui('Étirement', 'Stretch')}</option>
+            <option value="repeat">{ui('Répétition', 'Repeat')}</option>
+            <option value="round">{ui('Répétition ajustée', 'Round')}</option>
+            <option value="none">{ui('Transparent', 'Transparent')}</option>
           </select>
         </Field>
       </div>
       <label className="prop-field prop-checkbox">
-        <span className="prop-label">Remplir le centre</span>
+        <span className="prop-label">{ui('Remplir le centre', 'Fill the center')}</span>
         <input
           type="checkbox"
           checked={layer.ninePatchFill !== false}
@@ -417,6 +427,8 @@ function NinePatchProperties({
     </>
   )
 }
+
+const none = () => ui('— aucun —', '— none —')
 
 /** Rebuilds the tile array on grid resize, preserving overlapping cells. */
 function resizeTilemap(layer: GuiLayer, cols: number, rows: number): Partial<GuiLayer> {

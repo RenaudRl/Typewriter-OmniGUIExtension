@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { newMenuState, OPERATORS, overrideTakesEffect, type FactCondition, type LayerOverride, type MenuState } from '../model/states'
+import { newMenuState, OPERATORS, overrideTakesEffect, readOperator, type FactCondition, type LayerOverride, type MenuState } from '../model/states'
 import { findLayer } from '../model/layerOps'
 import { findItemByEditorId } from '../model/poolOps'
+import { isPublicProfile } from '../net/health'
+import { ui } from '../net/text'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
 /**
@@ -36,13 +38,15 @@ export function StatesPanel() {
 
   if (!doc) return null
   if (doc.statesStatus === 'pending') {
-    return <p className="panel-info">Chargement des états…</p>
+    return <p className="panel-info">{ui('Chargement des états…', 'Loading states…')}</p>
   }
   if (doc.statesStatus === 'failed') {
     return (
       <p className="panel-info" role="alert">
-        Le chargement des états a échoué : ils ne sont ni affichés ni enregistrés, pour ne pas
-        effacer ceux du serveur. « Recharger » réessaie (abandonne les modifications locales).
+        {ui(
+          'Le chargement des états a échoué : ils ne sont ni affichés ni enregistrés, pour ne pas effacer ceux du serveur. « Recharger » réessaie (abandonne les modifications locales).',
+          'Loading the states failed: they are neither shown nor saved, so the server’s are not overwritten. “Reload” tries again (it discards local changes).',
+        )}
       </p>
     )
   }
@@ -54,7 +58,7 @@ export function StatesPanel() {
     : null
 
   const handleAdd = () => {
-    const name = window.prompt('Nom du nouvel état (ex: hovered, locked, premium) :')
+    const name = window.prompt(ui('Nom du nouvel état (ex: hovered, locked, premium) :', 'Name of the new state (e.g. hovered, locked, premium):'))
     if (!name) return
     const id = name.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_')
     if (!id || doc.states[id]) return
@@ -65,20 +69,20 @@ export function StatesPanel() {
   return (
     <div className="states-panel">
       <div className="panel-header">
-        <h2>États ({states.length})</h2>
-        <button className="icon-button" onClick={handleAdd} title="Ajouter un état">
+        <h2>{ui('États', 'States')} ({states.length})</h2>
+        <button className="icon-button" onClick={handleAdd} title={ui('Ajouter un état', 'Add a state')}>
           +
         </button>
       </div>
 
       <label className="prop-field">
-        <span className="prop-label">Aperçu sur le canvas</span>
+        <span className="prop-label">{ui('Aperçu sur le canvas', 'Preview on the canvas')}</span>
         <select
           value={activeStateId ?? ''}
           disabled={states.length === 0}
           onChange={(e) => setActiveState(e.target.value || null)}
         >
-          <option value="">Défaut (aucun état)</option>
+          <option value="">{ui('Défaut (aucun état)', 'Default (no state)')}</option>
           {states.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -89,8 +93,10 @@ export function StatesPanel() {
 
       {states.length === 0 && (
         <p className="panel-info">
-          Aucun état. Les états permettent de modifier l’apparence du menu selon des conditions
-          (facts Typewriter, permissions…).
+          {ui(
+            'Aucun état. Les états permettent de modifier l’apparence du menu selon des conditions (facts Typewriter, permissions…).',
+            'No states. States change how the menu looks depending on conditions (Typewriter facts, permissions…).',
+          )}
         </p>
       )}
 
@@ -109,7 +115,7 @@ export function StatesPanel() {
             </span>
             <button
               className="tree-action danger"
-              title="Supprimer l’état"
+              title={ui('Supprimer l’état', 'Delete the state')}
               onClick={(e) => {
                 e.stopPropagation()
                 deleteState(s.id)
@@ -140,7 +146,7 @@ export function StatesPanel() {
 
 // ─── Single state editor ────────────────────────────────────────────────────
 
-interface StateEditorProps {
+export interface StateEditorProps {
   menuState: MenuState
   allStates: MenuState[]
   selectedLayerId: string | null
@@ -150,7 +156,7 @@ interface StateEditorProps {
   onSetOverride: (layerId: string, override: LayerOverride | null) => void
 }
 
-function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, layerName, onChange, onSetOverride }: StateEditorProps) {
+export function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, layerName, onChange, onSetOverride }: StateEditorProps) {
   const patch = (partial: Partial<MenuState>) => onChange({ ...menuState, ...partial })
 
   const isFact = (c: unknown): c is FactCondition =>
@@ -166,15 +172,15 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
 
   return (
     <div className="state-editor">
-      <div className="section-title">État « {menuState.name} »</div>
+      <div className="section-title">{ui(`État « ${menuState.name} »`, `State “${menuState.name}”`)}</div>
 
       <div className="field-row">
         <label className="prop-field">
-          <span className="prop-label">Nom</span>
+          <span className="prop-label">{ui('Nom', 'Name')}</span>
           <input value={menuState.name} onChange={(e) => patch({ name: e.target.value })} />
         </label>
         <label className="prop-field">
-          <span className="prop-label">Priorité</span>
+          <span className="prop-label">{ui('Priorité', 'Priority')}</span>
           <input
             type="number"
             value={menuState.priority}
@@ -184,12 +190,12 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
       </div>
 
       <label className="prop-field">
-        <span className="prop-label">Hérite de</span>
+        <span className="prop-label">{ui('Hérite de', 'Inherits from')}</span>
         <select
           value={menuState.parentId ?? ''}
           onChange={(e) => patch({ parentId: e.target.value || null })}
         >
-          <option value="">— aucun —</option>
+          <option value="">{ui('— aucun —', '— none —')}</option>
           {allStates
             .filter((s) => s.id !== menuState.id && !isDescendant(allStates, menuState.id, s.id))
             .map((s) => (
@@ -205,7 +211,7 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
         Conditions
         <button
           className="icon-button small"
-          title="Ajouter une condition de fact"
+          title={ui('Ajouter une condition de fact', 'Add a fact condition')}
           onClick={() =>
             patch({
               conditions: [
@@ -219,7 +225,12 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
         </button>
       </div>
       {menuState.conditions.length === 0 && (
-        <p className="panel-info">Aucune condition — l’état ne s’activera jamais seul (utilisable comme parent).</p>
+        <p className="panel-info">
+          {ui(
+            'Aucune condition — l’état ne s’activera jamais seul (utilisable comme parent).',
+            'No condition — the state never activates on its own (usable as a parent).',
+          )}
+        </p>
       )}
       {menuState.conditions.map((condition, index) => (
         <div key={index} className="condition-row">
@@ -227,7 +238,7 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
             <>
               <input
                 className="condition-fact"
-                placeholder="fact (ex: player.level)"
+                placeholder={ui('fact (ex: player.level)', 'fact (e.g. player.level)')}
                 value={condition.factKey}
                 onChange={(e) => patchCondition(index, { factKey: e.target.value })}
               />
@@ -235,6 +246,9 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
                 value={condition.operator}
                 onChange={(e) => patchCondition(index, { operator: e.target.value })}
               >
+                {isPublicProfile() && !(OPERATORS as readonly string[]).includes(condition.operator) && (
+                  <option value={condition.operator}>{operatorLabel(condition.operator)}</option>
+                )}
                 {OPERATORS.map((op) => (
                   <option key={op} value={op}>
                     {op}
@@ -249,7 +263,10 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
               />
             </>
           ) : (
-            <code className="condition-opaque" title="Condition composite (and/or/not) — préservée telle quelle">
+            <code
+              className="condition-opaque"
+              title={ui('Condition composite (and/or/not) — préservée telle quelle', 'Composite condition (and/or/not) — kept as is')}
+            >
               {JSON.stringify(condition).slice(0, 40)}…
             </code>
           )}
@@ -262,27 +279,27 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
         </div>
       ))}
 
-      <div className="section-title">Disposition dynamique</div>
+      <div className="section-title">{ui('Disposition dynamique', 'Dynamic layout')}</div>
       <div className="prop-grid">
         <label className="prop-field">
-          Slots visibles (indices)
+          {ui('Slots visibles (indices)', 'Visible slots (indices)')}
           <input
             value={(menuState.layoutOverrides.visibleSlots ?? []).join(',')}
-            placeholder="tous"
+            placeholder={ui('tous', 'all')}
             onChange={(e) => patch({ layoutOverrides: { ...menuState.layoutOverrides, visibleSlots: parseSlotIndices(e.target.value) } })}
           />
         </label>
         <label className="prop-field">
-          Slots masqués (indices)
+          {ui('Slots masqués (indices)', 'Hidden slots (indices)')}
           <input
             value={(menuState.layoutOverrides.hiddenSlots ?? []).join(',')}
-            placeholder="aucun"
+            placeholder={ui('aucun', 'none')}
             onChange={(e) => patch({ layoutOverrides: { ...menuState.layoutOverrides, hiddenSlots: parseSlotIndices(e.target.value) } })}
           />
         </label>
       </div>
       <label className="prop-field">
-        Page imposée (0 = première)
+        {ui('Page imposée (0 = première)', 'Forced page (0 = first)')}
         <input
           type="number"
           min={0}
@@ -293,27 +310,30 @@ function StateEditor({ menuState, allStates, selectedLayerId, selectedSlotKey, l
 
       {/* Layer overrides */}
       <div className="section-title">
-        Overrides visuels et slots
+        {ui('Overrides visuels et slots', 'Visual and slot overrides')}
         {(selectedSlotKey ?? selectedLayerId) && !menuState.layerOverrides[selectedSlotKey ?? selectedLayerId!] && (
           <button
             className="icon-button small"
-            title="Surcharger le slot ou layer sélectionné"
+            title={ui('Surcharger le slot ou layer sélectionné', 'Override the selected slot or layer')}
             onClick={() => onSetOverride(selectedSlotKey ?? selectedLayerId!, {})}
           >
-            + sélection
+            {ui('+ sélection', '+ selection')}
           </button>
         )}
       </div>
       {Object.keys(menuState.layerOverrides).length === 0 && (
         <p className="panel-info">
-          Sélectionnez un slot réel ou un layer sur le canvas puis cliquez « + sélection ».
+          {ui(
+            'Sélectionnez un slot réel ou un layer sur le canvas puis cliquez « + sélection ».',
+            'Select a real slot or a layer on the canvas, then click “+ selection”.',
+          )}
         </p>
       )}
       {Object.entries(menuState.layerOverrides).map(([layerId, override]) => (
         <OverrideEditor
           key={layerId}
           layerId={layerId}
-          layerLabel={!overrideTakesEffect(layerId) ? layerName(layerId) : layerId.includes(':') ? `Slot virtuel ${layerId}` : `Slot ${layerId}`}
+          layerLabel={!overrideTakesEffect(layerId) ? layerName(layerId) : layerId.includes(':') ? ui(`Slot virtuel ${layerId}`, `Virtual slot ${layerId}`) : `Slot ${layerId}`}
           noEffectInGame={!overrideTakesEffect(layerId)}
           override={override}
           onChange={(next) => onSetOverride(layerId, next)}
@@ -337,6 +357,7 @@ interface OverrideEditorProps {
 }
 
 function OverrideEditor({ layerLabel, noEffectInGame, override, onChange, onRemove }: OverrideEditorProps) {
+  const inheritText = ui('hériter', 'inherit')
   const setNum = (key: keyof LayerOverride, raw: string) => {
     if (raw === '') {
       const next = { ...override }
@@ -367,12 +388,15 @@ function OverrideEditor({ layerLabel, noEffectInGame, override, onChange, onRemo
         {noEffectInGame && (
           <span
             className="panel-info"
-            title="Le moteur ne recompose pas les calques décoratifs par état : seuls les slots (x:y ou index) sont surchargés en jeu."
+            title={ui(
+              'Le moteur ne recompose pas les calques décoratifs par état : seuls les slots (x:y ou index) sont surchargés en jeu.',
+              'The engine does not recompose decorative layers per state: only slots (x:y or index) are overridden in game.',
+            )}
           >
-            sans effet en jeu
+            {ui('sans effet en jeu', 'no effect in game')}
           </span>
         )}
-        <button className="tree-action danger" onClick={onRemove} title="Retirer l’override">
+        <button className="tree-action danger" onClick={onRemove} title={ui('Retirer l’override', 'Remove the override')}>
           ✕
         </button>
       </div>
@@ -392,19 +416,19 @@ function OverrideEditor({ layerLabel, noEffectInGame, override, onChange, onRemo
               }
             }}
           >
-            <option value="">hériter</option>
-            <option value="1">visible</option>
-            <option value="0">masqué</option>
+            <option value="">{inheritText}</option>
+            <option value="1">{ui('visible', 'visible')}</option>
+            <option value="0">{ui('masqué', 'hidden')}</option>
           </select>
         </label>
         <label className="prop-field">
-          <span className="prop-label">Opacité</span>
+          <span className="prop-label">{ui('Opacité', 'Opacity')}</span>
           <input
             type="number"
             step={0.05}
             min={0}
             max={1}
-            placeholder="hériter"
+            placeholder={inheritText}
             value={override.opacity ?? ''}
             onChange={(e) => setNum('opacity', e.target.value)}
           />
@@ -430,37 +454,37 @@ function OverrideEditor({ layerLabel, noEffectInGame, override, onChange, onRemo
       </div>
       <div className="field-row">
         <label className="prop-field">
-          <span className="prop-label">Texte</span>
-          <input placeholder="hériter" value={override.text ?? ''} onChange={(e) => setStr('text', e.target.value)} />
+          <span className="prop-label">{ui('Texte', 'Text')}</span>
+          <input placeholder={inheritText} value={override.text ?? ''} onChange={(e) => setStr('text', e.target.value)} />
         </label>
         <label className="prop-field">
-          <span className="prop-label">Couleur</span>
+          <span className="prop-label">{ui('Couleur', 'Color')}</span>
           <input placeholder="#…" value={override.color ?? ''} onChange={(e) => setStr('color', e.target.value)} />
         </label>
       </div>
       <label className="prop-field">
         <span className="prop-label">Asset (src)</span>
-        <input placeholder="hériter" value={override.src ?? ''} onChange={(e) => setStr('src', e.target.value)} />
+        <input placeholder={inheritText} value={override.src ?? ''} onChange={(e) => setStr('src', e.target.value)} />
       </label>
       <div className="field-row">
         <label className="prop-field">
           <span className="prop-label">Material</span>
-          <input placeholder="hériter" value={override.material ?? ''} onChange={(e) => setStr('material', e.target.value)} />
+          <input placeholder={inheritText} value={override.material ?? ''} onChange={(e) => setStr('material', e.target.value)} />
         </label>
         <label className="prop-field">
           <span className="prop-label">Custom model data</span>
           <input type="number" min={0} value={override.customModelData ?? ''} onChange={(e) => setNum('customModelData', e.target.value)} />
         </label>
         <label className="prop-field">
-          <span className="prop-label">Quantité</span>
+          <span className="prop-label">{ui('Quantité', 'Amount')}</span>
           <input type="number" min={1} value={override.amount ?? ''} onChange={(e) => setNum('amount', e.target.value)} />
         </label>
       </div>
       <label className="prop-field">
-        <span className="prop-label">Lore (une ligne par entrée)</span>
+        <span className="prop-label">{ui('Lore (une ligne par entrée)', 'Lore (one line per entry)')}</span>
         <textarea
           rows={2}
-          placeholder="hériter"
+          placeholder={inheritText}
           value={override.lore?.join('\n') ?? ''}
           onChange={(e) => {
             const next = { ...override }
@@ -472,6 +496,14 @@ function OverrideEditor({ layerLabel, noEffectInGame, override, onChange, onRemo
       </label>
     </div>
   )
+}
+
+/**
+ * The select only lists the canonical names; an operator it does not list (an engine alias such as `>=`, or a
+ * value that is not an operator at all, like `7`) still has to read as what it is rather than as `EQ`.
+ */
+function operatorLabel(operator: string): string {
+  return readOperator(operator) ? operator : `“${operator}” — unknown operator`
 }
 
 function parseSlotIndices(raw: string): number[] | undefined {

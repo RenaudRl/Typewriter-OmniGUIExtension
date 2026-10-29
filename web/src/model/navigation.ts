@@ -7,6 +7,7 @@
  * comme le jeu — d'où une lecture séparée du rendu, testable sans navigateur.
  */
 
+import { ui } from '../net/text'
 import { VIEW_TAB_PREFIX } from './menuViews'
 import type { PoolElement, PoolItem } from './pool'
 import { contentViewport, scrollExtent, shiftedScroll, TAB_STRIP_PAGE, type ScrollViewport } from './scrollBounds'
@@ -226,27 +227,50 @@ export interface NavContext {
  * panne : c'est la raison d'être du `notice`, qui existe même sur un effet nul.
  */
 export function resolveNavigation(action: NavAction | null, context: NavContext): NavResolution {
-  if (!action) return { effect: { kind: 'none' }, notice: 'Ce slot ne déclenche aucune navigation.' }
+  if (!action) return { effect: { kind: 'none' }, notice: ui('Ce slot ne déclenche aucune navigation.', 'This slot triggers no navigation.') }
 
   switch (action.kind) {
     case 'page': {
       const layoutId = action.layoutId ?? context.ownLayoutId
-      if (!layoutId) return inert('Bouton de pagination sans cible : le moteur ne saurait pas non plus quoi tourner.')
+      if (!layoutId) {
+        return inert(
+          ui(
+            'Bouton de pagination sans cible : le moteur ne saurait pas non plus quoi tourner.',
+            'Pagination button without a target: the engine would not know what to turn either.',
+          ),
+        )
+      }
       const count = paginatedPageCount(context.pool, layoutId)
-      if (count === null) return inert(`« ${layoutId} » n'est pas un layout paginé — ce bouton reste sans effet en jeu.`)
+      if (count === null) {
+        return inert(
+          ui(
+            `« ${layoutId} » n'est pas un layout paginé — ce bouton reste sans effet en jeu.`,
+            `"${layoutId}" is not a paginated layout — this button has no effect in game.`,
+          ),
+        )
+      }
       const current = context.pages[layoutId] ?? 0
       const next = clamp(current + action.delta, 0, count - 1)
       if (next === current) {
-        return inert(`Déjà sur la page ${current + 1}/${count} de « ${layoutId} ».`)
+        return inert(
+          ui(`Déjà sur la page ${current + 1}/${count} de « ${layoutId} ».`, `Already on page ${current + 1}/${count} of "${layoutId}".`),
+        )
       }
       return {
         effect: { kind: 'setPage', layoutId, page: next },
-        notice: `Page ${next + 1}/${count} de « ${layoutId} ».`,
+        notice: ui(`Page ${next + 1}/${count} de « ${layoutId} ».`, `Page ${next + 1}/${count} of "${layoutId}".`),
       }
     }
     case 'scroll': {
       const layoutId = action.layoutId ?? context.ownLayoutId
-      if (!layoutId) return inert('Bouton de défilement sans cible : le moteur ne saurait pas non plus quoi décaler.')
+      if (!layoutId) {
+        return inert(
+          ui(
+            'Bouton de défilement sans cible : le moteur ne saurait pas non plus quoi décaler.',
+            'Scroll button without a target: the engine would not know what to scroll either.',
+          ),
+        )
+      }
       const current = context.scrolls[layoutId] ?? { x: 0, y: 0 }
       // Une fenêtre non calculée laisse le défilement libre : borner sans connaître la fenêtre
       // masquerait du contenu que le jeu affiche.
@@ -260,50 +284,62 @@ export function resolveNavigation(action: NavAction | null, context: NavContext)
       const content = viewport ? contentViewport(byId.get(layoutId)?.value.buttons, viewport) : SINGLE_CELL_STEP
       const next = shiftedScroll(current, action, extent, content)
       if (next.x === current.x && next.y === current.y) {
-        return inert(`Déjà en butée sur « ${layoutId} ».`)
+        return inert(ui(`Déjà en butée sur « ${layoutId} ».`, `Already at the end on "${layoutId}".`))
       }
       return {
         effect: { kind: 'setScroll', layoutId, ...next },
-        notice: `Défilement de « ${layoutId} » : ${next.x}, ${next.y}.`,
+        notice: ui(`Défilement de « ${layoutId} » : ${next.x}, ${next.y}.`, `Scroll of "${layoutId}": ${next.x}, ${next.y}.`),
       }
     }
     case 'view': {
       if (!context.knownViewIds.has(action.viewId)) {
-        return inert(`La vue « ${action.viewId} » n'est déclarée nulle part — l'onglet reste sans effet en jeu.`)
+        return inert(
+          ui(
+            `La vue « ${action.viewId} » n'est déclarée nulle part — l'onglet reste sans effet en jeu.`,
+            `The view "${action.viewId}" is declared nowhere — the tab has no effect in game.`,
+          ),
+        )
       }
-      return { effect: { kind: 'setView', viewId: action.viewId }, notice: `Vue « ${action.viewId} ».` }
+      return {
+        effect: { kind: 'setView', viewId: action.viewId },
+        notice: ui(`Vue « ${action.viewId} ».`, `View "${action.viewId}".`),
+      }
     }
     case 'open': {
       const aliased = context.menuAliases?.[action.target]
       const entryId = context.openableMenuIds.has(action.target) ? action.target : aliased
       if (!entryId || !context.openableMenuIds.has(entryId)) {
         return inert(
-          `« ${action.target} » n'est pas un menu que l'éditeur connaît : c'est une entrée d'une ` +
-            'autre extension, ou un id qui ne résout pas (le moteur l’ignorerait aussi).',
+          ui(
+            `« ${action.target} » n'est pas un menu que l'éditeur connaît : c'est une entrée d'une ` +
+              'autre extension, ou un id qui ne résout pas (le moteur l’ignorerait aussi).',
+            `"${action.target}" is not a menu the editor knows: it is an entry of another ` +
+              'extension, or an id that does not resolve (the engine would ignore it too).',
+          ),
         )
       }
       return {
         effect: { kind: 'openMenu', entryId },
         notice: entryId === action.target
-          ? `Ouverture de « ${action.target} ».`
-          : `Ouverture de « ${entryId} », via l'entrée « ${action.target} ».`,
+          ? ui(`Ouverture de « ${action.target} ».`, `Opening "${action.target}".`)
+          : ui(`Ouverture de « ${entryId} », via l'entrée « ${action.target} ».`, `Opening "${entryId}", via the entry "${action.target}".`),
       }
     }
     case 'back': {
-      if (context.stackDepth < 1) return inert('Retour arrière : aucun écran derrière celui-ci.')
-      return { effect: { kind: 'popMenu', depth: 1 }, notice: 'Retour à l’écran précédent.' }
+      if (context.stackDepth < 1) return inert(ui('Retour arrière : aucun écran derrière celui-ci.', 'Back: no screen behind this one.'))
+      return { effect: { kind: 'popMenu', depth: 1 }, notice: ui('Retour à l’écran précédent.', 'Back to the previous screen.') }
     }
     case 'home': {
-      if (context.stackDepth < 1) return inert('Écran d’entrée : vous y êtes déjà.')
+      if (context.stackDepth < 1) return inert(ui('Écran d’entrée : vous y êtes déjà.', 'Entry screen: you are already there.'))
       return {
         effect: { kind: 'popMenu', depth: context.stackDepth },
-        notice: 'Retour à l’écran d’entrée.',
+        notice: ui('Retour à l’écran d’entrée.', 'Back to the entry screen.'),
       }
     }
     case 'close':
-      return inert('Ce bouton ferme le menu.')
+      return inert(ui('Ce bouton ferme le menu.', 'This button closes the menu.'))
     case 'refresh':
-      return inert('Ce bouton redessine le menu sans rien changer à l’écran.')
+      return inert(ui('Ce bouton redessine le menu sans rien changer à l’écran.', 'This button redraws the menu without changing anything on screen.'))
   }
 }
 

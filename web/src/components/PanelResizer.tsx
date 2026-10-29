@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ui } from '../net/text'
 
 /**
  * Poignée de redimensionnement d'un panneau latéral, largeur retenue d'une session à l'autre.
@@ -63,7 +64,7 @@ export function PanelResizer({
       className={`panel-resizer ${side}`}
       onPointerDown={startDrag}
       onDoubleClick={() => setWidth(defaultWidth)}
-      title="Glisser pour redimensionner · double-clic pour la largeur par défaut"
+      title={ui('Glisser pour redimensionner · double-clic pour la largeur par défaut', 'Drag to resize · double-click for the default width')}
     />
   )
 }

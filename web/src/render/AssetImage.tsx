@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ImgHTMLAttributes } from 'react'
+import { ui } from '../net/text'
 
 /**
  * `<img>` d'un asset qui se signale quand il ne charge pas.
@@ -13,7 +14,10 @@ export const IMAGE_FAILED_CLASS = 'asset-image-failed'
 
 /** Infobulle d'une image en échec : l'identifiant, et les causes que le navigateur ne distingue pas. */
 export function imageFailureTitle(assetId: string): string {
-  return `Image « ${assetId} » introuvable : jeton expiré (rechargez la page), fichier absent du pack ou serveur arrêté.`
+  return ui(
+    `Image « ${assetId} » introuvable : jeton expiré (rechargez la page), fichier absent du pack ou serveur arrêté.`,
+    `Image "${assetId}" not found: expired token (reload the page), file missing from the pack or server stopped.`,
+  )
 }
 
 interface AssetImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { movePage, readBookPages } from '../model/book'
+import { ui } from '../net/text'
 import { plainText } from '../render/minimessage'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
@@ -20,7 +21,7 @@ export function BookPagesPanel() {
   const book = useMemo(() => doc?.pool.find((element) => element.case === 'book') ?? null, [doc])
   const pages = useMemo(() => (doc ? readBookPages(doc.pool) : []), [doc])
 
-  if (!book) return <p className="panel-info">Ce menu n'est pas un livre.</p>
+  if (!book) return <p className="panel-info">{ui('Ce menu n\'est pas un livre.', 'This menu is not a book.')}</p>
 
   const editorId = book.value.editorId
   const commit = (next: unknown[]) => {
@@ -33,13 +34,13 @@ export function BookPagesPanel() {
   return (
     <div className="book-pages-panel">
       <div className="section-title">
-        Pages du livre ({pages.length})
-        <button className="icon-button small" title="Ajouter une page" onClick={() => commit([...raw, ''])}>
+        {ui('Pages du livre', 'Book pages')} ({pages.length})
+        <button className="icon-button small" title={ui('Ajouter une page', 'Add a page')} onClick={() => commit([...raw, ''])}>
           +
         </button>
       </div>
 
-      {pages.length === 0 && <p className="panel-info">Aucune page : le livre s'ouvrira vide.</p>}
+      {pages.length === 0 && <p className="panel-info">{ui('Aucune page : le livre s\'ouvrira vide.', 'No page: the book will open empty.')}</p>}
 
       {pages.map((page, index) => (
         <div key={index} className="book-page-row">
@@ -48,7 +49,7 @@ export function BookPagesPanel() {
             <button
               className="icon-button small"
               disabled={index === 0}
-              title="Monter"
+              title={ui('Monter', 'Move up')}
               onClick={() => commit(movePage(raw, index, index - 1))}
             >
               ↑
@@ -56,14 +57,14 @@ export function BookPagesPanel() {
             <button
               className="icon-button small"
               disabled={index >= pages.length - 1}
-              title="Descendre"
+              title={ui('Descendre', 'Move down')}
               onClick={() => commit(movePage(raw, index, index + 1))}
             >
               ↓
             </button>
             <button
               className="icon-button danger small"
-              title="Supprimer la page"
+              title={ui('Supprimer la page', 'Delete the page')}
               onClick={() => commit(raw.filter((_, i) => i !== index))}
             >
               ✕
@@ -72,18 +73,20 @@ export function BookPagesPanel() {
 
           {page.dynamic ? (
             <p className="panel-info">
-              Page calculée en jeu : son contenu n'existe qu'à l'ouverture. Modifiable dans les champs
-              Typewriter.
+              {ui(
+                'Page calculée en jeu : son contenu n\'existe qu\'à l\'ouverture. Modifiable dans les champs Typewriter.',
+                'Page computed in game: its content only exists when the book opens. Editable in the Typewriter fields.',
+              )}
             </p>
           ) : (
             <>
               <textarea
                 rows={5}
                 value={page.text}
-                placeholder="Texte MiniMessage…"
+                placeholder={ui('Texte MiniMessage…', 'MiniMessage text…')}
                 onChange={(event) => commit(raw.map((value, i) => (i === index ? event.target.value : value)))}
               />
-              <p className="book-page-preview">{plainText(page.text) || '(page vide)'}</p>
+              <p className="book-page-preview">{plainText(page.text) || ui('(page vide)', '(empty page)')}</p>
             </>
           )}
         </div>

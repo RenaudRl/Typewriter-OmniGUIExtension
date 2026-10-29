@@ -444,16 +444,6 @@ code {
   letter-spacing: 0.02em;
 }
 
-.slot-amount {
-  position: absolute;
-  right: 1px;
-  bottom: 0;
-  font-family: 'MinecraftPreview', monospace;
-  font-size: 8px;
-  color: #ffffff;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
-}
-
 .layer-missing-texture {
   width: 100%;
   height: 100%;

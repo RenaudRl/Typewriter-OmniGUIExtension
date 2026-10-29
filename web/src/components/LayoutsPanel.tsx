@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { POOL_CASES, type PoolCase, type PoolElement } from '../model/pool'
 import { firstFreeCell, layoutIdTaken } from '../model/poolOps'
+import { ui } from '../net/text'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 import { BlueprintField, type Blueprint } from './EntryFieldsPanel'
 import { SchemaGroup } from './SchemaGroup'
@@ -11,7 +12,7 @@ import { SchemaGroup } from './SchemaGroup'
  * layout, edit per-case properties and drive the pagination/scroll previews.
  */
 
-const CASE_LABELS: Record<PoolCase, string> = {
+const CASE_LABELS_FR: Record<PoolCase, string> = {
   simple: 'Simple',
   flex: 'Flex',
   paginated: 'Paginé',
@@ -23,6 +24,24 @@ const CASE_LABELS: Record<PoolCase, string> = {
   storage: 'Stockage',
   leaderboard: 'Classement',
 }
+
+const CASE_LABELS_EN: Record<PoolCase, string> = {
+  simple: 'Simple',
+  flex: 'Flex',
+  paginated: 'Paginated',
+  scrollable: 'Scrollable',
+  frame: 'Frames',
+  composite: 'Composite',
+  book: 'Book',
+  merchant: 'Merchant',
+  storage: 'Storage',
+  leaderboard: 'Leaderboard',
+}
+
+/** Title of the group that lists every Typewriter field of a layout. */
+const fullFieldsTitle = () => ui('Champs Typewriter complets', 'All Typewriter fields')
+
+const caseLabel = (poolCase: PoolCase): string => ui(CASE_LABELS_FR[poolCase], CASE_LABELS_EN[poolCase])
 
 const CASE_ICONS: Record<PoolCase, string> = {
   simple: '▦',
@@ -59,7 +78,7 @@ export function LayoutsPanel() {
   const [newCase, setNewCase] = useState<PoolCase>('simple')
   const [newId, setNewId] = useState('')
 
-  if (!doc) return <p className="panel-info">Sélectionnez un menu.</p>
+  if (!doc) return <p className="panel-info">{ui('Sélectionnez un menu.', 'Select a menu.')}</p>
 
   const selected = selectedLayoutId
     ? (doc.pool.find((element) => element.value.editorId === selectedLayoutId) ?? null)
@@ -72,7 +91,7 @@ export function LayoutsPanel() {
 
   return (
     <div className="properties-panel">
-      <div className="section-title">Layouts du menu</div>
+      <div className="section-title">{ui('Layouts du menu', 'Menu layouts')}</div>
       <ul className="layout-list">
         {doc.pool.map((element) => {
           const id = element.value.id ?? ''
@@ -83,16 +102,16 @@ export function LayoutsPanel() {
               className={`layout-row${element.value.editorId === selectedLayoutId ? ' selected' : ''}`}
               onClick={() => selectLayout(element.value.editorId ?? null)}
             >
-              <span className="layout-icon" title={CASE_LABELS[element.case]}>
+              <span className="layout-icon" title={caseLabel(element.case)}>
                 {CASE_ICONS[element.case]}
               </span>
-              <span className="layout-name">{id || '(sans id)'}</span>
-              {isMain && <span className="layout-main-badge" title="Layout principal">★</span>}
+              <span className="layout-name">{id || ui('(sans id)', '(no id)')}</span>
+              {isMain && <span className="layout-main-badge" title={ui('Layout principal', 'Main layout')}>★</span>}
             </li>
           )
         })}
         {doc.pool.length === 0 && (
-          <li className="panel-info">Aucun layout — créez-en un ci-dessous.</li>
+          <li className="panel-info">{ui('Aucun layout — créez-en un ci-dessous.', 'No layout — create one below.')}</li>
         )}
       </ul>
 
@@ -100,20 +119,22 @@ export function LayoutsPanel() {
         <select value={newCase} onChange={(e) => setNewCase(e.target.value as PoolCase)}>
           {POOL_CASES.map((caseName) => (
             <option key={caseName} value={caseName}>
-              {CASE_LABELS[caseName]}
+              {caseLabel(caseName)}
             </option>
           ))}
         </select>
         <input
           type="text"
-          placeholder="id du layout"
+          placeholder={ui('id du layout', 'layout id')}
           value={newId}
           onChange={(e) => setNewId(e.target.value)}
         />
         <button
           className="icon-button"
           disabled={!trimmedNewId || idTaken}
-          title={idTaken ? `L'id « ${trimmedNewId} » est déjà pris` : 'Créer le layout'}
+          title={idTaken
+            ? ui(`L'id « ${trimmedNewId} » est déjà pris`, `The id “${trimmedNewId}” is already taken`)
+            : ui('Créer le layout', 'Create the layout')}
           onClick={() => {
             addPoolLayout(newCase, trimmedNewId)
             setNewId('')
@@ -124,30 +145,39 @@ export function LayoutsPanel() {
       </div>
       {idTaken && (
         <p className="panel-error">
-          Un layout porte déjà l'id « {trimmedNewId} » — les références du pool s'y perdraient.
+          {ui(
+            `Un layout porte déjà l'id « ${trimmedNewId} » — les références du pool s'y perdraient.`,
+            `A layout already has the id “${trimmedNewId}” — pool references would get lost.`,
+          )}
         </p>
       )}
 
       <div className="layout-add-row">
         <button
           className="save-button"
-          title="Cellules + conteneur défilant reliés, flèche de défilement posée (colonne 9), liste placée à l'écran"
+          title={ui(
+            'Cellules + conteneur défilant reliés, flèche de défilement posée (colonne 9), liste placée à l\'écran',
+            'Linked cells + scrolling container, scroll arrow in place (column 9), list placed on screen',
+          )}
           onClick={() => {
-            setWizardNotice(createScrollableList(trimmedNewId || 'liste', 12))
+            setWizardNotice(createScrollableList(trimmedNewId || ui('liste', 'list'), 12))
             setNewId('')
           }}
         >
-          ↕ Créer une liste défilante
+          {ui('↕ Créer une liste défilante', '↕ Create a scrolling list')}
         </button>
         <button
           className="save-button"
-          title="Liste paginée sur 5 rangées, boutons précédent / suivant sur la 6e, placée à l'écran"
+          title={ui(
+            'Liste paginée sur 5 rangées, boutons précédent / suivant sur la 6e, placée à l\'écran',
+            'Paginated list on 5 rows, previous / next buttons on the 6th, placed on screen',
+          )}
           onClick={() => {
             setWizardNotice(createPaginatedList(trimmedNewId || 'pages', 5))
             setNewId('')
           }}
         >
-          ⇆ Créer une liste paginée
+          {ui('⇆ Créer une liste paginée', '⇆ Create a paginated list')}
         </button>
       </div>
       {wizardNotice && <p className="panel-info">{wizardNotice}</p>}
@@ -215,14 +245,14 @@ function LayoutProperties({
   return (
     <>
       <div className="section-title">
-        {CASE_LABELS[layout.case]} — propriétés
-        <button className="icon-button danger small" title="Supprimer le layout" onClick={onDelete}>
+        {caseLabel(layout.case)} — {ui('propriétés', 'properties')}
+        <button className="icon-button danger small" title={ui('Supprimer le layout', 'Delete the layout')} onClick={onDelete}>
           🗑
         </button>
       </div>
 
       <label className="prop-field">
-        Id fonctionnel
+        {ui('Id fonctionnel', 'Functional id')}
         <input
           type="text"
           defaultValue={value.id ?? ''}
@@ -236,15 +266,17 @@ function LayoutProperties({
 
       {!isMain && (
         <button className="save-button" onClick={onSetMain} disabled={!value.id}>
-          ★ Définir comme layout principal
+          {ui('★ Définir comme layout principal', '★ Set as main layout')}
         </button>
       )}
 
       {layoutBlueprint && (
-        <SchemaGroup kind="object" className="pool-complete-fields" label="Champs Typewriter complets">
+        <SchemaGroup kind="object" className="pool-complete-fields" label={fullFieldsTitle()}>
           <p className="panel-info">
-            Toutes les propriétés de cette variante sont éditables ici. Les slots sont inspectés
-            dans leur panneau dédié lorsqu’ils sont sélectionnés.
+            {ui(
+              'Toutes les propriétés de cette variante sont éditables ici. Les slots sont inspectés dans leur panneau dédié lorsqu’ils sont sélectionnés.',
+              'Every property of this variant can be edited here. Slots are inspected in their own panel once selected.',
+            )}
           </p>
           <BlueprintField
             name="layout"
@@ -265,14 +297,14 @@ function LayoutProperties({
           so leaving them out made a paginated list impossible to fill here. */}
       {(layout.case === 'simple' || layout.case === 'flex' || layout.case === 'paginated') && (
         <button className="save-button" onClick={onAddItem}>
-          + Ajouter un slot
+          {ui('+ Ajouter un slot', '+ Add a slot')}
         </button>
       )}
 
       {layout.case === 'flex' && (
         <>
           <label className="prop-field">
-            Justification
+            {ui('Justification', 'Justification')}
             <select
               value={typeof value.justifyContent === 'string' ? value.justifyContent : 'START'}
               onChange={(e) => onPatch({ justifyContent: e.target.value })}
@@ -285,7 +317,7 @@ function LayoutProperties({
             </select>
           </label>
           <label className="prop-field">
-            Alignement
+            {ui('Alignement', 'Alignment')}
             <select
               value={typeof value.alignItems === 'string' ? value.alignItems : 'START'}
               onChange={(e) => onPatch({ alignItems: e.target.value })}
@@ -303,10 +335,10 @@ function LayoutProperties({
               checked={value.wrap !== false}
               onChange={(e) => onPatch({ wrap: e.target.checked })}
             />
-            Retour à la ligne (wrap)
+            {ui('Retour à la ligne (wrap)', 'Line wrap')}
           </label>
           <NumberProp
-            label="Hauteur virtuelle"
+            label={ui('Hauteur virtuelle', 'Virtual height')}
             value={typeof value.virtualHeight === 'number' ? value.virtualHeight : 6}
             min={1}
             onChange={(virtualHeight) => onPatch({ virtualHeight })}
@@ -317,13 +349,16 @@ function LayoutProperties({
       {layout.case === 'paginated' && (
         <>
           <NumberProp
-            label="Items par page"
+            label={ui('Items par page', 'Items per page')}
             value={typeof value.itemsPerPage === 'number' ? value.itemsPerPage : 45}
             min={1}
             onChange={(itemsPerPage) => onPatch({ itemsPerPage })}
           />
           <label className="prop-field">
-            Slots physiques (indices, séparés par des virgules — vide = tout l'inventaire)
+            {ui(
+              'Slots physiques (indices, séparés par des virgules — vide = tout l\'inventaire)',
+              'Physical slots (indices, comma-separated — empty = the whole inventory)',
+            )}
             <input
               type="text"
               value={Array.isArray(value.slots) ? (value.slots as number[]).join(',') : ''}
@@ -340,7 +375,7 @@ function LayoutProperties({
             />
           </label>
           <div className="preview-nav">
-            Aperçu page :
+            {ui('Aperçu page :', 'Page preview:')}
             <button className="icon-button small" onClick={() => onPagePreview(pagePreview - 1)}>
               ◀
             </button>
@@ -355,12 +390,12 @@ function LayoutProperties({
       {layout.case === 'scrollable' && (
         <>
           <label className="prop-field">
-            Layout interne
+            {ui('Layout interne', 'Inner layout')}
             <select
               value={typeof value.innerId === 'string' ? value.innerId : ''}
               onChange={(e) => onPatch({ innerId: e.target.value || null })}
             >
-              <option value="">(aucun)</option>
+              <option value="">{ui('(aucun)', '(none)')}</option>
               {otherLayoutIds.map((id) => (
                 <option key={id} value={id}>
                   {id}
@@ -370,26 +405,28 @@ function LayoutProperties({
           </label>
           {!value.innerId && (
             <p className="panel-error">
-              Sans layout interne, ce conteneur défilant n'affiche rien : choisissez le layout
-              qui contient les cellules de la liste.
+              {ui(
+                'Sans layout interne, ce conteneur défilant n\'affiche rien : choisissez le layout qui contient les cellules de la liste.',
+                'Without an inner layout, this scrolling container shows nothing: choose the layout that holds the cells of the list.',
+              )}
             </p>
           )}
           <div className="prop-grid">
             <NumberProp
-              label="Largeur virtuelle"
+              label={ui('Largeur virtuelle', 'Virtual width')}
               value={typeof value.virtualWidth === 'number' ? value.virtualWidth : 9}
               min={1}
               onChange={(virtualWidth) => onPatch({ virtualWidth })}
             />
             <NumberProp
-              label="Hauteur virtuelle"
+              label={ui('Hauteur virtuelle', 'Virtual height')}
               value={typeof value.virtualHeight === 'number' ? value.virtualHeight : 6}
               min={1}
               onChange={(virtualHeight) => onPatch({ virtualHeight })}
             />
           </div>
           <div className="preview-nav">
-            Aperçu scroll :
+            {ui('Aperçu scroll :', 'Scroll preview:')}
             <button
               className="icon-button small"
               onClick={() => onScrollPreview(scrollPreview.x, scrollPreview.y - 1)}
@@ -431,8 +468,10 @@ function LayoutProperties({
 
       {(layout.case === 'storage' || layout.case === 'book' || layout.case === 'merchant') && (
         <p className="panel-info">
-          Les propriétés détaillées de ce type ({CASE_LABELS[layout.case]}) sont éditables dans
-          « Champs Typewriter complets » ci-dessus ; le canvas reflète les slots configurés.
+          {ui(
+            `Les propriétés détaillées de ce type (${caseLabel(layout.case)}) sont éditables dans « Champs Typewriter complets » ci-dessus ; le canvas reflète les slots configurés.`,
+            `The detailed properties of this type (${caseLabel(layout.case)}) can be edited in “${fullFieldsTitle()}” above; the canvas shows the configured slots.`,
+          )}
         </p>
       )}
     </>
@@ -472,7 +511,7 @@ function CompositeChildren({ value, otherLayoutIds, onPatch }: CompositeChildren
   }
   return (
     <>
-      <div className="section-title">Enfants (ordre d'empilement)</div>
+      <div className="section-title">{ui('Enfants (ordre d\'empilement)', 'Children (stacking order)')}</div>
       {children.map((childId, index) => (
         <div key={`${childId}-${index}`} className="composite-child-row">
           <span>{childId}</span>
@@ -494,7 +533,7 @@ function CompositeChildren({ value, otherLayoutIds, onPatch }: CompositeChildren
           if (e.target.value) onPatch({ children: [...children, e.target.value] })
         }}
       >
-        <option value="">+ Ajouter un enfant…</option>
+        <option value="">{ui('+ Ajouter un enfant…', '+ Add a child…')}</option>
         {otherLayoutIds
           .filter((id) => !children.includes(id))
           .map((id) => (
@@ -525,7 +564,7 @@ function FrameList({ value, otherLayoutIds, onPatch }: FrameListProps) {
   return (
     <>
       <div className="section-title">
-        Cadres
+        {ui('Cadres', 'Frames')}
         <button
           className="icon-button small"
           onClick={() =>
@@ -552,7 +591,7 @@ function FrameList({ value, otherLayoutIds, onPatch }: FrameListProps) {
             value={typeof frame.layoutId === 'string' ? frame.layoutId : ''}
             onChange={(e) => updateFrame(index, { layoutId: e.target.value || null })}
           >
-            <option value="">(layout du cadre…)</option>
+            <option value="">{ui('(layout du cadre…)', '(layout of the frame…)')}</option>
             {otherLayoutIds.map((id) => (
               <option key={id} value={id}>
                 {id}

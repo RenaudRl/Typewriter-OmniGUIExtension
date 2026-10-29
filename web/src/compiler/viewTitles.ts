@@ -1,6 +1,7 @@
 import type { AssetRegistry } from '../assets/assetRegistry'
 import type { ContainerMeta } from '../model/container'
 import type { TitleScopes } from '../model/viewLayers'
+import { ui } from '../net/text'
 import { compileTitle, type CompileResult, type FontProviderOverride } from './titleCompiler'
 
 /**
@@ -52,7 +53,7 @@ function mergeCompiles(menu: CompileResult, scopes: TitleScopes, views: Record<s
   }
 
   const titles = [
-    ...(menu.elementCount > 0 ? [{ label: 'Titre du menu', title: menu.title }] : []),
+    ...(menu.elementCount > 0 ? [{ label: ui('Titre du menu', 'Menu title'), title: menu.title }] : []),
     ...scopes.views.flatMap((view) =>
       views[view.id].elementCount > 0 ? [{ label: view.label, title: views[view.id].title }] : []),
   ]
@@ -98,6 +99,10 @@ export function indistinguishableTitleWarnings(titles: readonly { label: string;
   return [...groups.values()]
     .filter((group) => new Set(group.map((entry) => entry.title)).size > 1)
     .map((group) =>
-      `${group.map((entry) => `« ${entry.label} »`).join(' et ')} ne diffèrent que par la police de leur titre : `
-      + `en jeu, le titre n'est pas renvoyé quand on passe de l'un à l'autre — l'écran garderait l'ancien (F7).`)
+      ui(
+        `${group.map((entry) => `« ${entry.label} »`).join(' et ')} ne diffèrent que par la police de leur titre : `
+          + `en jeu, le titre n'est pas renvoyé quand on passe de l'un à l'autre — l'écran garderait l'ancien (F7).`,
+        `${group.map((entry) => `"${entry.label}"`).join(' and ')} only differ by the font of their title: `
+          + `in game, the title is not sent again when switching from one to the other — the screen would keep the old one (F7).`,
+      ))
 }

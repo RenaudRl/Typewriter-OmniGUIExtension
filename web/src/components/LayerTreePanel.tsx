@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import type { GuiLayer } from '../model/layers'
 import { findParentId } from '../model/layerOps'
 import { attachedViewIds, ownerViewId } from '../model/viewLayers'
+import { ui } from '../net/text'
 import { useActiveView } from '../render/useActiveView'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
@@ -118,14 +119,14 @@ export function LayerTreePanel() {
             onRename={(name) => patchLayer(layer.id, { name })}
           />
           {hasViews && depth === 0 && (
-            <span className="tree-view-badge" title="Vue dont ce calque fait le décor">
-              {viewNames.get(ownerViewId(layer, attachableIds) ?? '') ?? 'commun'}
+            <span className="tree-view-badge" title={ui('Vue dont ce calque fait le décor', 'View this layer is the backdrop of')}>
+              {viewNames.get(ownerViewId(layer, attachableIds) ?? '') ?? ui('commun', 'shared')}
             </span>
           )}
           <span className="tree-actions">
             <button
               className="tree-action"
-              title={layer.visible ? 'Masquer' : 'Afficher'}
+              title={layer.visible ? ui('Masquer', 'Hide') : ui('Afficher', 'Show')}
               onClick={(e) => {
                 e.stopPropagation()
                 patchLayer(layer.id, { visible: !layer.visible })
@@ -135,7 +136,11 @@ export function LayerTreePanel() {
             </button>
             <button
               className="tree-action"
-              title={`${layer.locked ? 'Déverrouiller' : 'Verrouiller'} (éditeur seulement)`}
+              title={
+                layer.locked
+                  ? ui('Déverrouiller (éditeur seulement)', 'Unlock (editor only)')
+                  : ui('Verrouiller (éditeur seulement)', 'Lock (editor only)')
+              }
               onClick={(e) => {
                 e.stopPropagation()
                 patchLayer(layer.id, { locked: !layer.locked })
@@ -145,7 +150,7 @@ export function LayerTreePanel() {
             </button>
             <button
               className="tree-action danger"
-              title="Supprimer"
+              title={ui('Supprimer', 'Delete')}
               onClick={(e) => {
                 e.stopPropagation()
                 deleteLayer(layer.id)
@@ -168,18 +173,24 @@ export function LayerTreePanel() {
         </h2>
       </div>
       {layers.length === 0 && (
-        <p className="panel-info">Aucun layer. Utilisez la barre d’outils ou glissez un asset sur le canvas.</p>
+        <p className="panel-info">
+          {ui('Aucun layer. Utilisez la barre d’outils ou glissez un asset sur le canvas.', 'No layer. Use the toolbar or drag an asset onto the canvas.')}
+        </p>
       )}
       {noneAttached && (
         <p className="panel-info">
-          Aucun calque n’est rattaché à une vue : tous forment le décor commun. Un nouveau calque se rattache à la vue
-          active ; le champ « Vue » des propriétés en déplace un existant.
+          {ui(
+            'Aucun calque n’est rattaché à une vue : tous forment le décor commun. Un nouveau calque se rattache à la vue active ; le champ « Vue » des propriétés en déplace un existant.',
+            'No layer is attached to a view: they all form the shared backdrop. A new layer attaches to the active view; the “View” field in the properties moves an existing one.',
+          )}
         </p>
       )}
       {activeCannotOwn && (
         <p className="panel-info">
-          La vue active est héritée du modèle ou dérivée d’un gabarit : elle ne reçoit pas de calques, seul le décor
-          commun est listé.
+          {ui(
+            'La vue active est héritée du modèle ou dérivée d’un gabarit : elle ne reçoit pas de calques, seul le décor commun est listé.',
+            'The active view is inherited from the template or derived from a layout: it takes no layers, only the shared backdrop is listed.',
+          )}
         </p>
       )}
       <div className="tree-nodes">{shownRoots.map((layer) => renderNode(layer, 0))}</div>

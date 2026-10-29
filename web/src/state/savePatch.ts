@@ -11,6 +11,7 @@
 
 import { compilationOwnsTitle, storedTitle } from '../model/menuTitle'
 import { readViews } from '../model/menuViews'
+import { ui } from '../net/text'
 import { deepEqual, diffField, type PatchOp } from '../model/jsonPatch'
 import { serializePool, type PoolElement } from '../model/pool'
 import type { CompileResult } from '../compiler/titleCompiler'
@@ -131,7 +132,10 @@ export function unreferencedViewportWarnings(
   return (compile?.viewports ?? [])
     .filter((viewport) => !baked.has(viewport.key))
     .map((viewport) =>
-      `Viewport "${viewport.name}" : aucun titre n'affiche sa balise <gui_viewport:${viewport.key}> (le titre du menu est écrit à la main) — il n'est pas cuit, absent en jeu. Ajouter la balise au titre, ou laisser les calques écrire le titre.`)
+      ui(
+        `Viewport "${viewport.name}" : aucun titre n'affiche sa balise <gui_viewport:${viewport.key}> (le titre du menu est écrit à la main) — il n'est pas cuit, absent en jeu. Ajouter la balise au titre, ou laisser les calques écrire le titre.`,
+        `Viewport "${viewport.name}": no title shows its <gui_viewport:${viewport.key}> tag (the menu title is written by hand) — it is not baked, absent in game. Add the tag to the title, or let the layers write the title.`,
+      ))
 }
 
 /** Spécifications des viewports défilants que le serveur cuit en planches (`ViewportPack.kt`). */

@@ -5,6 +5,7 @@
  * la tranche reçoit `set`/`get` et les mêmes accès au document actif.
  */
 
+import { ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 import {
   FetchMenuStatesResponseSchema,
@@ -34,7 +35,7 @@ export function createStatesSlice({ set, get, activeDoc, setActiveDoc }: StatesS
       try {
         const raw = await wsClient.request('fetchMenuStates', { entryId })
         const parsed = FetchMenuStatesResponseSchema.parse(raw)
-        if (!parsed.success) throw new Error(parsed.message ?? 'fetchMenuStates a échoué')
+        if (!parsed.success) throw new Error(parsed.message ?? ui('fetchMenuStates a échoué', 'fetchMenuStates failed'))
         const states = parseStates(parsed.states)
         const current = get().docs[entryId]
         if (!current) return

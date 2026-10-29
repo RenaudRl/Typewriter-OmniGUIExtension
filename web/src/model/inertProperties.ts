@@ -1,5 +1,6 @@
 import { imageAsset, type AssetRegistry } from '../assets/assetRegistry'
 import { knownAssetSize } from '../assets/assetSize'
+import { ui } from '../net/text'
 import type { GuiLayer } from './layers'
 
 /**
@@ -9,13 +10,19 @@ import type { GuiLayer } from './layers'
  * aucun effet. L'inspecteur le dit plutôt que de laisser croire à un réglage.
  */
 
-export const NO_EFFECT_IN_GAME = 'sans effet en jeu'
-export const GUI_LINE_ONLY = 'n’agit qu’en ligne de police (<gui_line>)'
-const GLYPH_KEEPS_ITS_SIZE = 'sans effet en jeu : le glyphe garde la taille de sa texture'
-export const EDITOR_ONLY = 'éditeur seulement : le jeu ne lit pas ce réglage'
-export const FOLLOWS_FLEX_FLOW = 'sans effet en jeu : la position suit le conteneur flex'
-export const VIEWPORT_WHEEL_EDITOR_ONLY =
-  'La molette ne défile que dans l’éditeur (mode Navigation) : en jeu, seules les actions gui:viewport des boutons font défiler.'
+// Functions, not constants: the profile is only known after the first health call, long after this module loads.
+export const noEffectInGame = () => ui('sans effet en jeu', 'no effect in game')
+export const guiLineOnly = () => ui('n’agit qu’en ligne de police (<gui_line>)', 'only applies to a font line (<gui_line>)')
+const glyphKeepsItsSize = () =>
+  ui('sans effet en jeu : le glyphe garde la taille de sa texture', 'no effect in game: the glyph keeps the size of its texture')
+export const editorOnly = () => ui('éditeur seulement : le jeu ne lit pas ce réglage', 'editor only: the game does not read this setting')
+export const followsFlexFlow = () =>
+  ui('sans effet en jeu : la position suit le conteneur flex', 'no effect in game: the position follows the flex container')
+export const viewportWheelEditorOnly = () =>
+  ui(
+    'La molette ne défile que dans l’éditeur (mode Navigation) : en jeu, seules les actions gui:viewport des boutons font défiler.',
+    'The wheel only scrolls in the editor (Navigation mode): in game, only the gui:viewport actions of buttons scroll.',
+  )
 
 export type InertField = 'opacity' | 'width' | 'height' | 'alignment' | 'name' | 'x' | 'y'
 
@@ -38,25 +45,25 @@ export function inertHints(
   parent: GuiLayer | null = null,
 ): Partial<Record<InertField, InertHint>> {
   const hints: Partial<Record<InertField, InertHint>> = {
-    opacity: { hint: NO_EFFECT_IN_GAME, disabled: true },
-    name: { hint: EDITOR_ONLY, disabled: false },
+    opacity: { hint: noEffectInGame(), disabled: true },
+    name: { hint: editorOnly(), disabled: false },
   }
 
   if (parent?.type === 'container') {
-    hints.x = { hint: FOLLOWS_FLEX_FLOW, disabled: true }
-    hints.y = { hint: FOLLOWS_FLEX_FLOW, disabled: true }
+    hints.x = { hint: followsFlexFlow(), disabled: true }
+    hints.y = { hint: followsFlexFlow(), disabled: true }
   }
 
   if (layer.type === 'image' && knownAssetSize(imageAsset(layer, registry)) !== null) {
-    hints.width = { hint: GLYPH_KEEPS_ITS_SIZE, disabled: true }
-    hints.height = { hint: GLYPH_KEEPS_ITS_SIZE, disabled: true }
+    hints.width = { hint: glyphKeepsItsSize(), disabled: true }
+    hints.height = { hint: glyphKeepsItsSize(), disabled: true }
   }
 
   if (layer.type === 'text') {
-    hints.height = { hint: NO_EFFECT_IN_GAME, disabled: false }
+    hints.height = { hint: noEffectInGame(), disabled: false }
     if (guiLineLayerIds && !guiLineLayerIds.includes(layer.id)) {
-      hints.width = { hint: GUI_LINE_ONLY, disabled: false }
-      hints.alignment = { hint: GUI_LINE_ONLY, disabled: false }
+      hints.width = { hint: guiLineOnly(), disabled: false }
+      hints.alignment = { hint: guiLineOnly(), disabled: false }
     }
   }
 

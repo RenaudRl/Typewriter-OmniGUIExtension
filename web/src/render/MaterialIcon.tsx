@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { textureUrl } from '../assets/assetRegistry'
 import { useClientJar } from '../clientjar/clientAssets'
-import { CAPABILITY_TYPEWRITER_ICONS, hasCapability } from '../net/health'
+import { CAPABILITY_TYPEWRITER_ICONS, getProfile, hasCapability } from '../net/health'
 
 /**
  * Icône d'un slot, à la taille vanilla de 16×16.
@@ -45,7 +45,7 @@ export function MaterialIcon({ material, modelKey }: { material: string; modelKe
   if (!failed && hasCapability(CAPABILITY_TYPEWRITER_ICONS)) {
     return (
       <img
-        src={`./materials/${material.toLowerCase()}.png`}
+        src={materialIconUrl(material)}
         alt={material}
         draggable={false}
         onError={() => setFailed(true)}
@@ -73,6 +73,15 @@ export function MaterialIcon({ material, modelKey }: { material: string; modelKe
       {materialInitials(material)}
     </span>
   )
+}
+
+/**
+ * The inherited BTC host guards /materials with its token, which an <img> can only pass in the query: `textureUrl`
+ * adds it to an absolute path. A public host authenticates by cookie and may sit under a sub-path, so it keeps `./`.
+ */
+function materialIconUrl(material: string): string {
+  const file = `materials/${material.toLowerCase()}.png`
+  return getProfile().kind === 'legacy' ? textureUrl(`/${file}`) : `./${file}`
 }
 
 /** Deterministic placeholder color for a material (fallback for unknown ids). */

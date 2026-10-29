@@ -6,6 +6,8 @@
  * passe de cette interface. Ici, on prévient seulement plus tôt.
  */
 
+import { ui } from '../net/text'
+
 /** Nœud de permission : pas d'espace ni de ponctuation hors `. _ - *`. */
 const PERMISSION_NODE = /^[A-Za-z0-9_.*-]+$/
 
@@ -13,11 +15,16 @@ export function permissionIssue(value: string | undefined): string | null {
   if (!value) return null
   return PERMISSION_NODE.test(value)
     ? null
-    : 'Permission mal formée (espace ou caractère interdit) : elle ne correspondra à aucun joueur. Autorisés : lettres, chiffres, . _ - *'
+    : ui(
+        'Permission mal formée (espace ou caractère interdit) : elle ne correspondra à aucun joueur. Autorisés : lettres, chiffres, . _ - *',
+        'Malformed permission (space or forbidden character): it will match no player. Allowed: letters, digits, . _ - *',
+      )
 }
 
 export function commandIssue(value: string): string | null {
-  return value.trim() === '' ? 'Commande vide : le clic enverrait une commande sans texte.' : null
+  return value.trim() === ''
+    ? ui('Commande vide : le clic enverrait une commande sans texte.', 'Empty command: the click would send a command with no text.')
+    : null
 }
 
 const TAG = /<(\/?)(!?)([a-zA-Z0-9_#-]+)((?::[^<>]*)?)>/g
@@ -33,9 +40,19 @@ export function textIssues(text: string | undefined): string[] {
     const name = match[3].toLowerCase()
     const argument = match[4].replace(/^:/, '')
     if (name === 'shift' && !SHIFT_AMOUNT.test(argument)) {
-      issues.push(`${match[0]} : le décalage doit être un entier de pixels (ex. <shift:-8>) ; tel quel il vaut 0.`)
+      issues.push(
+        ui(
+          `${match[0]} : le décalage doit être un entier de pixels (ex. <shift:-8>) ; tel quel il vaut 0.`,
+          `${match[0]}: the shift must be a whole number of pixels (e.g. <shift:-8>); as is, it counts as 0.`,
+        ),
+      )
     } else if (name === 'font' && !FONT_KEY.test(argument)) {
-      issues.push(`${match[0]} : « ${argument} » n'est pas une clé de police (minuscules, chiffres, _ - .).`)
+      issues.push(
+        ui(
+          `${match[0]} : « ${argument} » n'est pas une clé de police (minuscules, chiffres, _ - .).`,
+          `${match[0]}: "${argument}" is not a font key (lowercase letters, digits, _ - .).`,
+        ),
+      )
     }
   }
   return issues
@@ -66,8 +83,12 @@ export function titlePlaceholderIssue(title: string | undefined): string | null 
     if (NON_PLACEHOLDER_TAGS.has(match[3].toLowerCase())) continue
     const after = title.slice((match.index ?? 0) + match[0].length)
     if (!POSITIONED.test(after)) return null
-    return `${match[0]} a une largeur variable : les éléments posés au pixel après lui (décalage, image, glyphe) ` +
-      'bougeront avec sa longueur. Placez les placeholders en fin de titre, après les éléments positionnés.'
+    return ui(
+      `${match[0]} a une largeur variable : les éléments posés au pixel après lui (décalage, image, glyphe) ` +
+        'bougeront avec sa longueur. Placez les placeholders en fin de titre, après les éléments positionnés.',
+      `${match[0]} has a variable width: the pixel-positioned elements after it (shift, image, glyph) ` +
+        'will move with its length. Put placeholders at the end of the title, after the positioned elements.',
+    )
   }
   return null
 }

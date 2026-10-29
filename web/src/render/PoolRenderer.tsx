@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
+import { buildRegistry } from '../assets/assetRegistry'
 import type { ContainerMeta } from '../model/container'
 import { addressableSlots, slotSpanBox } from '../model/container'
 import { drawnSlots, overlappedKeys } from '../model/drawnSlots'
@@ -6,7 +7,10 @@ import type { PoolElement } from '../model/pool'
 import { resolveNavigation } from '../model/navigation'
 import { scrollViewports } from '../model/scrollBounds'
 import { evaluateActiveState, mergedLayoutOverrides, mergedSlotOverrides, type LayerOverride } from '../model/states'
+import { getProfile, onProfileChange } from '../net/health'
+import { ui } from '../net/text'
 import { useEditorStore } from '../state/editorStore'
+import { BitmapText } from './BitmapText'
 import { MaterialIcon } from './MaterialIcon'
 import { projectPool, type RenderedSlot } from './poolProjection'
 import { useActiveView } from './useActiveView'
@@ -100,7 +104,10 @@ export function PoolRenderer({ pool, meta, mainLayoutId, extended }: PoolRendere
     if (!slot.ownerEntryId) return
     const store = useEditorStore.getState()
     store.pushNavigationMenu(slot.ownerEntryId, slot.itemEditorId)
-    store.setNavigationNotice(`Slot du châssis « ${slot.ownerEntryId} » — ouvert à sa source.`)
+    store.setNavigationNotice(ui(
+      `Slot du châssis « ${slot.ownerEntryId} » — ouvert à sa source.`,
+      `Slot of the base menu “${slot.ownerEntryId}” — opened at its source.`,
+    ))
   }
 
   const handleNavigate = (slot: RenderedSlot) => {
@@ -144,8 +151,14 @@ export function PoolRenderer({ pool, meta, mainLayoutId, extended }: PoolRendere
             style={{ position: 'absolute', ...box }}
             title={
               frame.filledByTemplate
-                ? `Cadre « ${frame.frameId} » : vide sur cet écran, rempli par « ${frame.filledByTemplate} » une fois un élément choisi.`
-                : `Cadre « ${frame.frameId} » : la vue « ${frame.viewId ?? '—'} » ne lui associe aucun layout — il restera vide en jeu.`
+                ? ui(
+                    `Cadre « ${frame.frameId} » : vide sur cet écran, rempli par « ${frame.filledByTemplate} » une fois un élément choisi.`,
+                    `Frame “${frame.frameId}”: empty on this screen, filled by “${frame.filledByTemplate}” once an element is chosen.`,
+                  )
+                : ui(
+                    `Cadre « ${frame.frameId} » : la vue « ${frame.viewId ?? '—'} » ne lui associe aucun layout — il restera vide en jeu.`,
+                    `Frame “${frame.frameId}”: the view “${frame.viewId ?? '—'}” gives it no layout — it stays empty in game.`,
+                  )
             }
           />
         )
@@ -169,7 +182,10 @@ export function PoolRenderer({ pool, meta, mainLayoutId, extended }: PoolRendere
             .join(' ')}
           style={{ position: 'absolute', left: slot.x, top: slot.y, width: 18, height: 18 }}
           title={overlapped.has(`${slot.x},${slot.y}`)
-            ? `${slotTitle(slot)}\nRecouvrement : plusieurs slots occupent cette case ; le jeu n’en dessine qu’un.`
+            ? `${slotTitle(slot)}\n${ui(
+              'Recouvrement : plusieurs slots occupent cette case ; le jeu n’en dessine qu’un.',
+              'Overlap: several slots share this cell; the game draws only one.',
+            )}`
             : slotTitle(slot)}
           onClick={
             mode === 'nav'
@@ -187,16 +203,37 @@ export function PoolRenderer({ pool, meta, mainLayoutId, extended }: PoolRendere
             <MaterialIcon material={slot.material ?? ''} modelKey={slot.modelKey} />
           )}
           {slot.overrideSrc && <img className="state-slot-asset" src={slot.overrideSrc} alt="" />}
-          {slot.amount > 1 && <span className="pool-slot-amount">{slot.amount}</span>}
+          {slot.amount > 1 && <SlotAmount amount={slot.amount} />}
           {slot.buttonType && <span className="pool-slot-badge">⚡</span>}
           {slot.customModelData && (
-            <span className="pool-slot-cmd" title={`Custom model data ${slot.customModelData} : appliqué en jeu, non résolu par l’aperçu`}>
+            <span
+              className="pool-slot-cmd"
+              title={ui(
+                `Custom model data ${slot.customModelData} : appliqué en jeu, non résolu par l’aperçu`,
+                `Custom model data ${slot.customModelData}: applied in game, not resolved by the preview`,
+              )}
+            >
               CMD
             </span>
           )}
         </div>
       ))}
     </>
+  )
+}
+
+/** A digit is no glyph of any pack: the registry the amount is laid out with holds nothing. */
+const NO_ASSETS = buildRegistry({ assets: [], glyphWidths: {} })
+
+/** The stack count of a slot; the public profile draws it with the font sheets, white over the client's grey shadow. */
+export function SlotAmount({ amount }: { amount: number }) {
+  const profile = useSyncExternalStore(onProfileChange, getProfile, getProfile)
+  return (
+    <span className="pool-slot-amount">
+      {profile.kind === 'public'
+        ? <BitmapText text={String(amount)} registry={NO_ASSETS} color="#FFFFFF" shadow="#3F3F3F" />
+        : amount}
+    </span>
   )
 }
 
@@ -217,15 +254,15 @@ function slotTitle(slot: RenderedSlot): string {
   const lines: string[] = []
   if (slot.displayName) lines.push(slot.displayName)
   lines.push(...slot.lore)
-  const technique = slot.buttonType ? `Bouton : ${slot.buttonType}` : (slot.material ?? 'Slot')
+  const technique = slot.buttonType ? ui(`Bouton : ${slot.buttonType}`, `Button: ${slot.buttonType}`) : (slot.material ?? 'Slot')
   if (!slot.inherited) {
     lines.push(technique)
   } else if (slot.ownerEntryId) {
-    lines.push(`${technique} — déclaré par « ${slot.ownerEntryId} »`)
-    lines.push('Cliquer pour l’ouvrir à sa source et l’éditer.')
+    lines.push(`${technique} — ${ui(`déclaré par « ${slot.ownerEntryId} »`, `declared by “${slot.ownerEntryId}”`)}`)
+    lines.push(ui('Cliquer pour l’ouvrir à sa source et l’éditer.', 'Click to open it at its source and edit it.'))
   } else {
-    lines.push(`${technique} — hérité du template`)
+    lines.push(`${technique} — ${ui('hérité du template', 'inherited from the template')}`)
   }
-  if (slot.hiddenReason) lines.push(`Caché pour le joueur de test : ${slot.hiddenReason}`)
+  if (slot.hiddenReason) lines.push(ui(`Caché pour le joueur de test : ${slot.hiddenReason}`, `Hidden for the test player: ${slot.hiddenReason}`))
   return lines.join('\n')
 }

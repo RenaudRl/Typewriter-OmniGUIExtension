@@ -18,6 +18,7 @@ import {
   updateLayout,
 } from '../model/poolOps'
 import { mountLayout, paginatedList, scrollableList } from '../model/listWizards'
+import { ui } from '../net/text'
 import { normalizeRepeatedButtonType, type PoolCase, type PoolElement, type PoolItem, type PoolValue } from '../model/pool'
 import type { EditorState, MenuDoc } from './editorStore'
 
@@ -66,9 +67,17 @@ export function createPoolSlice({ set, get, activeDoc, setActiveDoc }: PoolSlice
       past: [...doc.past.slice(-HISTORY_LIMIT), { layers: doc.layers, pool: doc.pool }],
       future: [],
     })
-    if (mounted.mounted === 'main') return `« ${id} » créé et devenu le layout principal.`
-    if (mounted.mounted === 'composite') return `« ${id} » créé et ajouté au layout principal « ${doc.mainLayoutId} ».`
-    return `« ${id} » créé mais pas encore à l'écran : le layout principal « ${doc.mainLayoutId} » n'est pas un composite — l'y placer (cadre ou composite).`
+    if (mounted.mounted === 'main') return ui(`« ${id} » créé et devenu le layout principal.`, `"${id}" created and made the main layout.`)
+    if (mounted.mounted === 'composite') {
+      return ui(
+        `« ${id} » créé et ajouté au layout principal « ${doc.mainLayoutId} ».`,
+        `"${id}" created and added to the main layout "${doc.mainLayoutId}".`,
+      )
+    }
+    return ui(
+      `« ${id} » créé mais pas encore à l'écran : le layout principal « ${doc.mainLayoutId} » n'est pas un composite — l'y placer (cadre ou composite).`,
+      `"${id}" created but not on screen yet: the main layout "${doc.mainLayoutId}" is not a composite — place it there (frame or composite).`,
+    )
   }
 
   return {
@@ -117,7 +126,9 @@ export function createPoolSlice({ set, get, activeDoc, setActiveDoc }: PoolSlice
       if (!doc || !id.trim()) return
       // Le panneau désactive déjà le bouton ; l'action ne s'en remet pas à lui.
       if (layoutIdTaken(doc.pool, id)) {
-        set({ saveError: `Impossible de créer le layout : l'identifiant « ${id} » existe déjà.` })
+        set({
+          saveError: ui(`Impossible de créer le layout : l'identifiant « ${id} » existe déjà.`, `Cannot create the layout: the id "${id}" already exists.`),
+        })
         return
       }
       const layout = newLayout(caseName, id.trim())
@@ -170,7 +181,12 @@ export function createPoolSlice({ set, get, activeDoc, setActiveDoc }: PoolSlice
       const doc = activeDoc()
       if (!doc || !newId || oldId === newId) return
       if (layoutIdTaken(doc.pool, newId, oldId)) {
-        set({ saveError: `Impossible de renommer le layout : l'identifiant « ${newId} » existe déjà.` })
+        set({
+          saveError: ui(
+            `Impossible de renommer le layout : l'identifiant « ${newId} » existe déjà.`,
+            `Cannot rename the layout: the id "${newId}" already exists.`,
+          ),
+        })
         return
       }
       get().mutatePool((pool) => renameLayoutId(pool, oldId, newId))

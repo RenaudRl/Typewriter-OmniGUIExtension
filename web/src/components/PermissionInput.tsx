@@ -1,4 +1,5 @@
 import { permissionIssue } from '../model/inputRules'
+import { ui } from '../net/text'
 import { useEditorStore } from '../state/editorStore'
 import { FieldIssues } from './FieldIssues'
 
@@ -24,7 +25,7 @@ export function PermissionInput({ label, help, depth, value, onChange }: {
       <input
         list={listId}
         value={value}
-        placeholder="aucune permission requise"
+        placeholder={ui('aucune permission requise', 'no permission required')}
         onChange={(event) => onChange(event.target.value || undefined)}
       />
       <datalist id={listId}>

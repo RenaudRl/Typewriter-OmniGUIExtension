@@ -6,8 +6,11 @@ import { UNSET_FLEX, type FlexProps, type GuiLayer } from '../model/layers'
 import { insetOf, ninePatchCenterTiles } from '../model/ninePatch'
 import { defaultTextColor } from '../model/textColor'
 import { isDynamicViewportText, overlayFits, viewportGeometry, viewportOffset } from '../model/viewport'
+import { isPublicProfile } from '../net/health'
+import { ui } from '../net/text'
 import type { EditorMode } from '../state/editorStore'
 import { AssetImage } from './AssetImage'
+import { BitmapText } from './BitmapText'
 import { MC_FONT_FAMILY } from './mcfont'
 import { parseMiniMessage } from './minimessage'
 
@@ -84,7 +87,7 @@ export function LayerRenderer({
     // de `dataProps` l'écraserait. L'attribut éteint la peinture des enfants sans toucher au nœud,
     // qui garde sa taille, sa position et ses événements — la compilation le mesure toujours.
     'data-drawn-by-title': drawnByTitle ? 'true' : undefined,
-    title: drawnByTitle ? `${layer.name} — rendu par le titre` : layer.name,
+    title: drawnByTitle ? `${layer.name} — ${ui('rendu par le titre', 'drawn by the title')}` : layer.name,
   }
 
   // Un glyphe se rend à la taille de son provider : `titleCompiler` prend `asset.width` et ignore
@@ -118,7 +121,29 @@ export function LayerRenderer({
       )
     }
 
-    case 'text':
+    case 'text': {
+      const color = layer.color ?? defaultTextColor(registry)
+      // The public profile draws the text letter by letter from the font sheets; the inherited one keeps the TTF.
+      // Read once, not through a hook: this function is called directly by its tests, and the profile is fixed
+      // by the first health call, long before any canvas exists.
+      if (isPublicProfile()) {
+        return (
+          <div style={common} {...dataProps}>
+            {/* The compiled title already shows this text: the canvas keeps the box, not the paint. */}
+            {!drawnByTitle && (
+              <BitmapText
+                text={layer.text ?? ''}
+                registry={registry}
+                color={color}
+                shadow={TEXT_SHADOW_COLOR}
+                align={layer.alignment}
+                boxWidth={layer.width}
+              />
+            )}
+            {resizeHandle}
+          </div>
+        )
+      }
       return (
         <div
           style={{
@@ -129,9 +154,9 @@ export function LayerRenderer({
             whiteSpace: 'pre',
             // Le style en ligne bat la feuille de style : sans ce cas, le texte d'un calque déjà
             // rendu par le titre restait peint et le doublon subsistait pour les seuls textes.
-            color: drawnByTitle ? 'transparent' : layer.color ?? defaultTextColor(registry),
+            color: drawnByTitle ? 'transparent' : color,
             textAlign: layer.alignment,
-            textShadow: drawnByTitle ? 'none' : '1px 1px 0 rgba(0,0,0,0.55)',
+            textShadow: drawnByTitle ? 'none' : `1px 1px 0 ${TEXT_SHADOW_COLOR}`,
           }}
           {...dataProps}
         >
@@ -139,6 +164,7 @@ export function LayerRenderer({
           {resizeHandle}
         </div>
       )
+    }
 
     case 'container':
       return (
@@ -203,6 +229,8 @@ export function LayerRenderer({
       )
   }
 }
+
+const TEXT_SHADOW_COLOR = 'rgba(0,0,0,0.55)'
 
 /**
  * Un texte à balises part en `<gui_line>` et le serveur en résout le MiniMessage : « <gold>Dore »

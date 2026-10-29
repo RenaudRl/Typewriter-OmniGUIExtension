@@ -9,6 +9,8 @@
  * serveur.
  */
 
+import { ui } from '../net/text'
+
 export interface TestPlayer {
   facts: Readonly<Record<string, number>>
   permissions: readonly string[]
@@ -42,7 +44,7 @@ export function slotVisibility(
 ): SlotVisibility {
   const permission = typeof item.viewPermission === 'string' ? item.viewPermission : ''
   if (permission && !player.permissions.includes(permission)) {
-    return { visible: false, reason: `permission « ${permission} » absente` }
+    return { visible: false, reason: ui(`permission « ${permission} » absente`, `permission "${permission}" missing`) }
   }
 
   if (!Array.isArray(item.criteria)) return { visible: true }
@@ -58,7 +60,10 @@ export function slotVisibility(
     if (!comparator(actual, expected)) {
       return {
         visible: false,
-        reason: `${fact} = ${actual}, attendu ${criterion.operator ?? '=='} ${expected}`,
+        reason: ui(
+          `${fact} = ${actual}, attendu ${criterion.operator ?? '=='} ${expected}`,
+          `${fact} = ${actual}, expected ${criterion.operator ?? '=='} ${expected}`,
+        ),
       }
     }
   }

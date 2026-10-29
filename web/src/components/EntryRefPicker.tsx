@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 import { FetchAllEntriesResponseSchema, type EntryRef } from '../protocol/messages'
 
@@ -76,7 +77,7 @@ export function EntryRefPicker({ label, value, onChange, filterContains }: Entry
         </button>
       </div>
 
-      {value.length === 0 && !open && <p className="panel-info">Aucune référence.</p>}
+      {value.length === 0 && !open && <p className="panel-info">{ui('Aucune référence.', 'No reference.')}</p>}
 
       {value.map((id) => (
         <div key={id} className="ref-row">
@@ -95,14 +96,20 @@ export function EntryRefPicker({ label, value, onChange, filterContains }: Entry
           <input
             type="text"
             autoFocus
-            placeholder="Rechercher une entry…"
+            placeholder={ui('Rechercher une entry…', 'Search for an entry…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <p className="panel-info" data-ref-count={matches.length}>
             {query.trim()
-              ? `${matches.length} résultat${matches.length > 1 ? 's' : ''} sur ${entries.length}`
-              : `${entries.length} entrée${entries.length > 1 ? 's' : ''}`}
+              ? ui(
+                  `${matches.length} résultat${matches.length > 1 ? 's' : ''} sur ${entries.length}`,
+                  `${matches.length} of ${entries.length} match${matches.length > 1 ? 'es' : ''}`,
+                )
+              : ui(
+                  `${entries.length} entrée${entries.length > 1 ? 's' : ''}`,
+                  `${entries.length} entr${entries.length > 1 ? 'ies' : 'y'}`,
+                )}
           </p>
           <ul className="ref-results">
             {matches
@@ -119,7 +126,7 @@ export function EntryRefPicker({ label, value, onChange, filterContains }: Entry
                   <span className="ref-type">{entry.type}</span>
                 </li>
               ))}
-            {matches.length === 0 && <li className="panel-info">Aucun résultat.</li>}
+            {matches.length === 0 && <li className="panel-info">{ui('Aucun résultat.', 'No match.')}</li>}
           </ul>
         </div>
       )}

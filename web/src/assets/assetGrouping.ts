@@ -7,6 +7,8 @@
  * la parcourir possible.
  */
 
+import { ui } from '../net/text'
+
 /** L'origine et le dossier d'un identifiant d'asset, tels que son namespace et son chemin les disent. */
 export interface AssetGroupKey {
   origin: string
@@ -16,11 +18,12 @@ export interface AssetGroupKey {
 }
 
 /** Origine d'un identifiant sans namespace : un asset importé par l'atelier n'en porte pas. */
-const NO_ORIGIN = 'sans origine'
+// A function, not a constant: the profile is only known after the first health call.
+const noOrigin = () => ui('sans origine', 'no origin')
 
 export function assetGroupKey(id: string): AssetGroupKey {
   const colon = id.indexOf(':')
-  const origin = colon > 0 ? id.slice(0, colon) : NO_ORIGIN
+  const origin = colon > 0 ? id.slice(0, colon) : noOrigin()
   const path = colon > 0 ? id.slice(colon + 1) : id
   const lastSlash = path.lastIndexOf('/')
   const folder = lastSlash > 0 ? path.slice(0, lastSlash) : ''

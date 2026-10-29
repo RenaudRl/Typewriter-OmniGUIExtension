@@ -206,7 +206,7 @@ const OPERATOR_SYMBOLS: Readonly<Record<string, Operator>> = {
  * `MenuStateLoader` : un opérateur absent, nul ou blanc est `EQ` ; un nom (sans casse) ou un symbole connu
  * se lit ; tout autre texte, ou une valeur qui n'est pas du texte, est illisible (`undefined`).
  */
-function readOperator(key: unknown): Operator | undefined {
+export function readOperator(key: unknown): Operator | undefined {
   if (key === undefined || key === null) return 'EQ'
   if (typeof key !== 'string') return undefined
   if (key.trim() === '') return 'EQ'
@@ -276,13 +276,16 @@ function evaluateFact(fact: FactCondition, player: TestPlayer, semantics: StateS
   // Le moteur lit la valeur en entier (`(value as? Number)?.toInt() ?: 0`) : 2.7 vaut 2, un texte
   // (`"5"`) vaut 0. Les conditions imbriquées (and/or/not) arrivent brutes, sans passer par le schéma.
   const expected = typeof fact.value === 'number' ? Math.trunc(fact.value) : 0
+  // Comme `expected`, la clé d'une condition imbriquée arrive brute : une valeur qui n'est pas du texte
+  // (`5`, `null`, un objet) vaut une clé absente.
+  const factKey = typeof fact.factKey === 'string' ? fact.factKey : ''
   if (operator === 'HAS_PERMISSION') {
     // Clé vide : l'ancien moteur n'y mettait aucune porte (`PermissionGate`), pour tout le monde ; le nouveau
     // ne sait pas quoi décider et refuse.
-    if (fact.factKey.trim() === '') return strict ? undefined : true
-    return player.permissions.includes(fact.factKey)
+    if (factKey.trim() === '') return strict ? undefined : true
+    return player.permissions.includes(factKey)
   }
-  const known = Object.hasOwn(player.facts, fact.factKey) ? player.facts[fact.factKey] : undefined
+  const known = Object.hasOwn(player.facts, factKey) ? player.facts[factKey] : undefined
   if (known === undefined && strict) return undefined
   // CONTAINS : sous-chaîne de la décimale du fact ; un fact inconnu échoue (il ne vaut pas 0 ici).
   if (operator === 'CONTAINS') return known !== undefined && String(known).includes(String(expected))

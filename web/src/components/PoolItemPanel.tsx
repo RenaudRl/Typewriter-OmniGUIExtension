@@ -11,6 +11,7 @@ import {
 import type { PoolItem } from '../model/pool'
 import { commandIssue, textIssues } from '../model/inputRules'
 import { findItemByEditorId } from '../model/poolOps'
+import { ui } from '../net/text'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 import { EntryRefPicker } from './EntryRefPicker'
 import { SchemaGroup } from './SchemaGroup'
@@ -87,7 +88,7 @@ export function PoolItemPanel() {
   )
 
   if (!doc || !selectedPoolItemId || !located) {
-    return <p className="panel-info">Sélectionnez un slot réel sur le canvas.</p>
+    return <p className="panel-info">{ui('Sélectionnez un slot réel sur le canvas.', 'Select a real slot on the canvas.')}</p>
   }
 
   const item = located.item
@@ -121,10 +122,10 @@ export function PoolItemPanel() {
   return (
     <div className="properties-panel">
       <div className="panel-header-row">
-        <h3>Slot réel</h3>
+        <h3>{ui('Slot réel', 'Real slot')}</h3>
         <button
           className="icon-button danger"
-          title="Supprimer ce slot"
+          title={ui('Supprimer ce slot', 'Delete this slot')}
           onClick={() => deletePoolItem(selectedPoolItemId)}
         >
           🗑
@@ -132,8 +133,13 @@ export function PoolItemPanel() {
       </div>
 
       {itemBlueprint && (
-        <SchemaGroup kind="object" className="pool-complete-fields" label="Champs Typewriter complets">
-          <p className="panel-info">Tous les champs de GuiItemData et de l'extension sont conservés et éditables ici.</p>
+        <SchemaGroup kind="object" className="pool-complete-fields" label={ui('Champs Typewriter complets', 'All Typewriter fields')}>
+          <p className="panel-info">
+            {ui(
+              'Tous les champs de GuiItemData et de l\'extension sont conservés et éditables ici.',
+              'Every field of GuiItemData and of the extension is kept and can be edited here.',
+            )}
+          </p>
           <BlueprintField
             name="item"
             blueprint={itemBlueprint}
@@ -153,7 +159,7 @@ export function PoolItemPanel() {
         <NumberField label="X" value={item.x ?? 0} min={0} max={8} onChange={(x) => patch({ x })} />
         <NumberField label="Y" value={item.y ?? 0} min={0} onChange={(y) => patch({ y })} />
       </div>
-      <div className="section-title">Répétition</div>
+      <div className="section-title">{ui('Répétition', 'Repetition')}</div>
       <div className="prop-grid">
         <label className="prop-field">
           Direction
@@ -165,40 +171,42 @@ export function PoolItemPanel() {
               })
             }
           >
-            <option value="">Aucune</option>
-            <option value="right">Droite</option>
-            <option value="left">Gauche</option>
-            <option value="down">Bas</option>
-            <option value="up">Haut</option>
+            <option value="">{ui('Aucune', 'None')}</option>
+            <option value="right">{ui('Droite', 'Right')}</option>
+            <option value="left">{ui('Gauche', 'Left')}</option>
+            <option value="down">{ui('Bas', 'Down')}</option>
+            <option value="up">{ui('Haut', 'Up')}</option>
           </select>
         </label>
         {item.direction && (
           <>
-            <NumberField label="Nombre" value={item.count ?? 1} min={1} onChange={(count) => patch({ count })} />
-            <NumberField label="Écart" value={item.gap ?? 1} min={1} onChange={(gap) => patch({ gap })} />
-            <NumberField label="Rangées" value={item.repeatY ?? 1} min={1} onChange={(repeatY) => patch({ repeatY })} />
+            <NumberField label={ui('Nombre', 'Count')} value={item.count ?? 1} min={1} onChange={(count) => patch({ count })} />
+            <NumberField label={ui('Écart', 'Gap')} value={item.gap ?? 1} min={1} onChange={(gap) => patch({ gap })} />
+            <NumberField label={ui('Rangées', 'Rows')} value={item.repeatY ?? 1} min={1} onChange={(repeatY) => patch({ repeatY })} />
           </>
         )}
       </div>
 
       {/* ── Apparence ─────────────────────────────────────────────────── */}
-      <div className="section-title">Apparence</div>
+      <div className="section-title">{ui('Apparence', 'Appearance')}</div>
       <label className="prop-field">
-        Nom affiché (MiniMessage)
+        {ui('Nom affiché (MiniMessage)', 'Display name (MiniMessage)')}
         <input
           type="text"
           value={typeof item.displayName === 'string' ? item.displayName : ''}
-          placeholder={typeof item.displayName === 'object' && item.displayName ? '(valeur dynamique)' : ''}
+          placeholder={typeof item.displayName === 'object' && item.displayName ? ui('(valeur dynamique)', '(dynamic value)') : ''}
           onChange={(e) => patch({ displayName: e.target.value || undefined } as Partial<PoolItem>)}
         />
         <FieldIssues issues={textIssues(typeof item.displayName === 'string' ? item.displayName : undefined)} />
       </label>
       <label className="prop-field">
-        Lore (une ligne par entrée, MiniMessage)
+        {ui('Lore (une ligne par entrée, MiniMessage)', 'Lore (one line per entry, MiniMessage)')}
         <textarea
           rows={3}
           value={lore.every((line) => typeof line === 'string') ? (lore as string[]).join('\n') : ''}
-          placeholder={lore.some((line) => typeof line !== 'string') ? '(lignes dynamiques — édition via Typewriter)' : ''}
+          placeholder={lore.some((line) => typeof line !== 'string')
+            ? ui('(lignes dynamiques — édition via Typewriter)', '(dynamic lines — edit them in Typewriter)')
+            : ''}
           onChange={(e) =>
             patch({
               lore: e.target.value ? e.target.value.split('\n') : [],
@@ -209,15 +217,15 @@ export function PoolItemPanel() {
       </label>
 
       {/* ── Bouton d'extension ────────────────────────────────────────── */}
-      <div className="section-title">Bouton d'extension</div>
+      <div className="section-title">{ui('Bouton d\'extension', 'Extension button')}</div>
       {buttonTypes.length === 0 ? (
         <p className="panel-info">
-          Aucune extension à boutons ne s'applique à ce type de menu.
+          {ui('Aucune extension à boutons ne s\'applique à ce type de menu.', 'No button extension applies to this menu type.')}
         </p>
       ) : (
         <>
           <label className="prop-field">
-            Type de bouton
+            {ui('Type de bouton', 'Button type')}
             <select
               value={selectionOptionValue(selection)}
               onChange={(e) => {
@@ -228,7 +236,7 @@ export function PoolItemPanel() {
                 if (next) patch(next)
               }}
             >
-              <option value="">Aucun (slot statique)</option>
+              <option value="">{ui('Aucun (slot statique)', 'None (static slot)')}</option>
               {buttonTypes.map((contribution) => (
                 <optgroup
                   key={contribution.extensionId}
@@ -243,12 +251,12 @@ export function PoolItemPanel() {
                     </option>
                   ))}
                   {contribution.freeForm && (
-                    <option value={optionValue(contribution.prefix, FREE_ID)}>Id libre…</option>
+                    <option value={optionValue(contribution.prefix, FREE_ID)}>{ui('Id libre…', 'Free id…')}</option>
                   )}
                 </optgroup>
               ))}
               {selection.mode === 'unregistered' && (
-                <option value={UNREGISTERED_OPTION}>{item.buttonType} (hors registre)</option>
+                <option value={UNREGISTERED_OPTION}>{item.buttonType} {ui('(hors registre)', '(not in the registry)')}</option>
               )}
             </select>
           </label>
@@ -257,7 +265,7 @@ export function PoolItemPanel() {
           )}
           {selectedTypeInfo?.type.parameterized && (
             <label className="prop-field">
-              Paramètre ({buttonBase}:…)
+              {ui('Paramètre', 'Parameter')} ({buttonBase}:…)
               <input
                 type="text"
                 value={buttonParam}
@@ -272,7 +280,7 @@ export function PoolItemPanel() {
                 type="number"
                 min={0}
                 value={buttonIndex ?? ''}
-                placeholder="aucun"
+                placeholder={ui('aucun', 'none')}
                 onChange={(e) => {
                   const raw = e.target.value
                   if (raw === '') return setButtonParts({ index: null })
@@ -283,31 +291,33 @@ export function PoolItemPanel() {
               <button
                 type="button"
                 className="icon-button"
-                title="Premier index que la série n'utilise pas encore dans ce menu"
+                title={ui('Premier index que la série n\'utilise pas encore dans ce menu', 'First index the series does not use yet in this menu')}
                 onClick={() =>
                   setButtonParts({
                     index: nextFreeSeriesIndex(doc.pool, item.buttonPrefix ?? undefined, parsed, item.editorId),
                   })
                 }
               >
-                # suivant libre
+                {ui('# suivant libre', '# next free')}
               </button>
               <span className="field-hint">
-                Position de ce slot dans la série (0 = premier). Chaque slot de la liste
-                doit porter un index différent.
+                {ui(
+                  'Position de ce slot dans la série (0 = premier). Chaque slot de la liste doit porter un index différent.',
+                  'Position of this slot in the series (0 = first). Every slot of the list must have a different index.',
+                )}
               </span>
             </label>
           )}
           {selection.mode === 'free' && (
             <label className="prop-field">
-              Id libre ({selection.contribution.prefix})
+              {ui('Id libre', 'Free id')} ({selection.contribution.prefix})
               <input
                 type="text"
                 value={item.buttonType ?? ''}
                 onChange={(e) => patch({ buttonType: e.target.value || undefined })}
               />
               <span className="field-hint">
-                {selection.contribution.displayName} accepte tout id défini par sa configuration.
+                {selection.contribution.displayName} {ui('accepte tout id défini par sa configuration.', 'accepts any id defined by its configuration.')}
               </span>
             </label>
           )}
@@ -315,7 +325,7 @@ export function PoolItemPanel() {
       )}
 
       {/* ── Comportement ──────────────────────────────────────────────── */}
-      <div className="section-title">Comportement</div>
+      <div className="section-title">{ui('Comportement', 'Behavior')}</div>
       <div className="prop-grid">
         <label className="prop-check">
           <input
@@ -323,7 +333,7 @@ export function PoolItemPanel() {
             checked={Boolean(item.allowPickup)}
             onChange={(e) => patch({ allowPickup: e.target.checked } as Partial<PoolItem>)}
           />
-          Ramassable
+          {ui('Ramassable', 'Can be picked up')}
         </label>
         <label className="prop-check">
           <input
@@ -331,7 +341,7 @@ export function PoolItemPanel() {
             checked={Boolean(item.isGhost)}
             onChange={(e) => patch({ isGhost: e.target.checked } as Partial<PoolItem>)}
           />
-          Ghost (copie curseur)
+          {ui('Ghost (copie curseur)', 'Ghost (cursor copy)')}
         </label>
       </div>
       <NumberField
@@ -341,19 +351,19 @@ export function PoolItemPanel() {
         onChange={(cooldownTicks) => patch({ cooldownTicks } as Partial<PoolItem>)}
       />
       <PermissionInput
-        label="Permission pour voir"
+        label={ui('Permission pour voir', 'Permission to see')}
         value={item.viewPermission ?? ''}
         onChange={(viewPermission) => patch({ viewPermission })}
       />
       <PermissionInput
-        label="Permission pour cliquer"
+        label={ui('Permission pour cliquer', 'Permission to click')}
         value={item.clickPermission ?? ''}
         onChange={(clickPermission) => patch({ clickPermission })}
       />
 
       {/* ── Triggers ──────────────────────────────────────────────────── */}
       <EntryRefPicker
-        label="Triggers au clic"
+        label={ui('Triggers au clic', 'Click triggers')}
         value={triggers}
         onChange={(ids) => patch({ triggers: ids } as Partial<PoolItem>)}
       />
@@ -363,7 +373,7 @@ export function PoolItemPanel() {
         Interactions
         <button
           className="icon-button small"
-          title="Ajouter une interaction"
+          title={ui('Ajouter une interaction', 'Add an interaction')}
           onClick={() =>
             setInteractions([...interactions, { type: 'LEFT_CLICK', commands: [] }])
           }
@@ -373,8 +383,10 @@ export function PoolItemPanel() {
       </div>
       {interactions.length === 0 && (
         <p className="panel-info">
-          Aucune interaction — les triggers/criteria de l'entry restent éditables dans le panel
-          Typewriter.
+          {ui(
+            'Aucune interaction — les triggers/criteria de l\'entry restent éditables dans le panel Typewriter.',
+            'No interaction — the triggers/criteria of the entry can still be edited in the Typewriter panel.',
+          )}
         </p>
       )}
       {interactions.map((interaction, index) => {
@@ -402,7 +414,7 @@ export function PoolItemPanel() {
               </select>
               <button
                 className="icon-button danger small"
-                title="Supprimer l'interaction"
+                title={ui('Supprimer l\'interaction', 'Delete the interaction')}
                 onClick={() => setInteractions(interactions.filter((_, i) => i !== index))}
               >
                 ✕
@@ -410,7 +422,10 @@ export function PoolItemPanel() {
             </div>
             <textarea
               rows={2}
-              placeholder="Commandes (une par ligne — gui:close, gui:back, gui:state <id>…)"
+              placeholder={ui(
+                'Commandes (une par ligne — gui:close, gui:back, gui:state <id>…)',
+                'Commands (one per line — gui:close, gui:back, gui:state <id>…)',
+              )}
               value={commandsText}
               onChange={(e) =>
                 updateRow({ commands: e.target.value ? e.target.value.split('\n') : [] })
@@ -423,7 +438,7 @@ export function PoolItemPanel() {
               }}
             />
             <label className="prop-field">
-              Transition d’état après clic
+              {ui('Transition d’état après clic', 'State transition after click')}
               <select
                 value={stateTransition(commands)}
                 onChange={(e) => {
@@ -434,12 +449,17 @@ export function PoolItemPanel() {
                   updateRow({ commands: nextCommands })
                 }}
               >
-                <option value="">Aucune (état par conditions)</option>
+                <option value="">{ui('Aucune (état par conditions)', 'None (state by conditions)')}</option>
                 {Object.values(doc.states).map((state) => (
                   <option key={state.id} value={state.id}>{state.name}</option>
                 ))}
               </select>
-              <span className="field-hint">La commande runtime `gui:state` force l’état et déclenche immédiatement le repaint.</span>
+              <span className="field-hint">
+                {ui(
+                  'La commande runtime `gui:state` force l’état et déclenche immédiatement le repaint.',
+                  'The runtime command `gui:state` forces the state and repaints right away.',
+                )}
+              </span>
             </label>
             <div className="prop-grid">
               <label className="prop-check">
@@ -448,7 +468,7 @@ export function PoolItemPanel() {
                   checked={Boolean(interaction.closeMenu)}
                   onChange={(e) => updateRow({ closeMenu: e.target.checked })}
                 />
-                Fermer le menu
+                {ui('Fermer le menu', 'Close the menu')}
               </label>
               <label className="prop-check">
                 <input
@@ -456,7 +476,7 @@ export function PoolItemPanel() {
                   checked={Boolean(interaction.executeReturn)}
                   onChange={(e) => updateRow({ executeReturn: e.target.checked })}
                 />
-                Retour (gui:back)
+                {ui('Retour (gui:back)', 'Go back (gui:back)')}
               </label>
             </div>
           </div>

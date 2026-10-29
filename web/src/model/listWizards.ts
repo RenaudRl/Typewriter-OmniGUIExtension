@@ -6,6 +6,7 @@
  * rattachée à l'écran quand c'est sans ambiguïté ([mountLayout]). Tout est pur ; le store applique.
  */
 
+import { ui } from '../net/text'
 import { newLayout, uniqueLayoutId } from './poolOps'
 import type { PoolElement } from './pool'
 
@@ -46,8 +47,8 @@ export function scrollableList(
     virtualWidth: COLUMNS - 1,
     virtualHeight: Math.max(1, rows),
     buttons: [
-      { editorId: crypto.randomUUID(), direction: 'UP', item: arrow(COLUMNS - 1, 0, 'Défiler') },
-      { editorId: crypto.randomUUID(), direction: 'DOWN', item: arrow(COLUMNS - 1, 0, 'Défiler') },
+      { editorId: crypto.randomUUID(), direction: 'UP', item: arrow(COLUMNS - 1, 0, ui('Défiler', 'Scroll')) },
+      { editorId: crypto.randomUUID(), direction: 'DOWN', item: arrow(COLUMNS - 1, 0, ui('Défiler', 'Scroll')) },
     ],
   }
   return { inner, wrapper }
@@ -62,8 +63,8 @@ export function paginatedList(taken: ReadonlySet<string>, baseId: string, rows: 
     itemsPerPage: height * COLUMNS,
     slots: Array.from({ length: height * COLUMNS }, (_, index) => index),
     navigationButtons: [
-      { editorId: crypto.randomUUID(), role: 'PREVIOUS', item: arrow(0, height, 'Précédent') },
-      { editorId: crypto.randomUUID(), role: 'NEXT', item: arrow(COLUMNS - 1, height, 'Suivant') },
+      { editorId: crypto.randomUUID(), role: 'PREVIOUS', item: arrow(0, height, ui('Précédent', 'Previous')) },
+      { editorId: crypto.randomUUID(), role: 'NEXT', item: arrow(COLUMNS - 1, height, ui('Suivant', 'Next')) },
     ],
   }
   return list

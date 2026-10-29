@@ -11,6 +11,7 @@
  * Sans borne haute, l'aperçu fait défiler indéfiniment une grille que le jeu tient en butée.
  */
 
+import { ui } from '../net/text'
 import { expandItemPositions, type PoolElement } from './pool'
 import { resolveViewFrameLayout, VIEW_FRAME_PLACEHOLDER, type MenuView } from './menuViews'
 
@@ -304,8 +305,8 @@ export function drawnScrollArrows(
 export function mergedArrowLore(lore: string[], arrow: DrawnArrow): string[] {
   if (!arrow.merged) return lore
   const hints: string[] = []
-  if (arrow.hasNext) hints.push('Clic gauche : suivant')
-  if (arrow.hasPrevious) hints.push('Clic droit : précédent')
+  if (arrow.hasNext) hints.push(ui('Clic gauche : suivant', 'Left click: next'))
+  if (arrow.hasPrevious) hints.push(ui('Clic droit : précédent', 'Right click: previous'))
   return [...lore, ...hints]
 }
 

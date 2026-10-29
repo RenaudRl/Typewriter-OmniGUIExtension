@@ -4,6 +4,7 @@ import type { ContainerMeta } from '../model/container'
 import type { GuiLayer } from '../model/layers'
 import { ninePatchChar, ninePatchTextureFile, ninePatchKey } from '../model/ninePatch'
 import { defaultTextColor } from '../model/textColor'
+import { ui } from '../net/text'
 import { charAdvance } from '../render/mcfont'
 import { ascentFont, glyphMarkup, isValidTextureId } from './titleFonts'
 import { compileViewport, type CompiledViewport } from './titleViewport'
@@ -107,7 +108,12 @@ export function compileTitle(
 
       // Seul le titre compilé est dessiné en jeu : l'opacité n'y existe pas.
       if (layer.opacity !== 1) {
-        warnings.push(`Layer "${layer.name}" : opacité ${Math.round(layer.opacity * 100)} % sans effet en jeu — le calque s'affiche plein.`)
+        warnings.push(
+          ui(
+            `Layer "${layer.name}" : opacité ${Math.round(layer.opacity * 100)} % sans effet en jeu — le calque s'affiche plein.`,
+            `Layer "${layer.name}": opacity ${Math.round(layer.opacity * 100)}% has no effect in game — the layer is drawn fully opaque.`,
+          ),
+        )
       }
 
       if (layer.type === 'viewport') {
@@ -131,9 +137,16 @@ export function compileTitle(
         const pos = resolvedRect(layer.id)
         if (!pos) continue
         if (assetId && !asset) {
-          warnings.push(`Layer "${layer.name}" : asset « ${assetId} » introuvable (supprimé, renommé ou identifiant invalide) — invisible en jeu.`)
+          warnings.push(
+            ui(
+              `Layer "${layer.name}" : asset « ${assetId} » introuvable (supprimé, renommé ou identifiant invalide) — invisible en jeu.`,
+              `Layer "${layer.name}": asset "${assetId}" not found (deleted, renamed or invalid id) — invisible in game.`,
+            ),
+          )
         } else if (!asset || !asset.unicode) {
-          warnings.push(`Layer "${layer.name}" : aucun glyphe unicode associé — ignoré.`)
+          warnings.push(
+            ui(`Layer "${layer.name}" : aucun glyphe unicode associé — ignoré.`, `Layer "${layer.name}": no unicode glyph assigned — skipped.`),
+          )
         } else {
           elements.push({
             kind: 'glyph',
@@ -153,10 +166,20 @@ export function compileTitle(
         } else if (pos) {
           // Sans alphabet, le texte part dans la police par défaut : en jeu, il reste sur la ligne du titre.
           if (pos.y !== meta.titleOrigin.y) {
-            warnings.push(`Layer "${layer.name}" : un texte s'affiche en jeu sur la ligne du titre (y = ${meta.titleOrigin.y}), pas à y = ${pos.y}.`)
+            warnings.push(
+              ui(
+                `Layer "${layer.name}" : un texte s'affiche en jeu sur la ligne du titre (y = ${meta.titleOrigin.y}), pas à y = ${pos.y}.`,
+                `Layer "${layer.name}": in game, text is drawn on the title line (y = ${meta.titleOrigin.y}), not at y = ${pos.y}.`,
+              ),
+            )
           }
           if (TAG_PATTERN.test(layer.text ?? '')) {
-            warnings.push(`Layer "${layer.name}" : balises et placeholders d'un calque texte s'affichent tels quels en jeu — les mettre dans le nom ou la lore d'un slot.`)
+            warnings.push(
+              ui(
+                `Layer "${layer.name}" : balises et placeholders d'un calque texte s'affichent tels quels en jeu — les mettre dans le nom ou la lore d'un slot.`,
+                `Layer "${layer.name}": tags and placeholders of a text layer are shown as is in game — put them in the name or lore of a slot instead.`,
+              ),
+            )
           }
           elements.push({ kind: 'text', x: pos.x, y: pos.y, layer, width: layer.width, height: 8 })
         }
@@ -196,10 +219,20 @@ export function compileTitle(
           })
           if (missingCount > 0) {
             const shown = missingIds.slice(0, 3).join(', ') + (missingIds.length > 3 ? ', …' : '')
-            warnings.push(`Tilemap "${layer.name}" : ${missingCount} case(s) avec un asset introuvable (${shown}) — invisibles en jeu.`)
+            warnings.push(
+              ui(
+                `Tilemap "${layer.name}" : ${missingCount} case(s) avec un asset introuvable (${shown}) — invisibles en jeu.`,
+                `Tilemap "${layer.name}": ${missingCount} cell(s) with a missing asset (${shown}) — invisible in game.`,
+              ),
+            )
           }
           if (noGlyphCount > 0) {
-            warnings.push(`Tilemap "${layer.name}" : ${noGlyphCount} case(s) dont l'asset n'a pas de glyphe unicode — invisibles en jeu.`)
+            warnings.push(
+              ui(
+                `Tilemap "${layer.name}" : ${noGlyphCount} case(s) dont l'asset n'a pas de glyphe unicode — invisibles en jeu.`,
+                `Tilemap "${layer.name}": ${noGlyphCount} cell(s) whose asset has no unicode glyph — invisible in game.`,
+              ),
+            )
           }
         }
       } else if (layer.type === 'ninepatch') {
@@ -207,11 +240,16 @@ export function compileTitle(
         if (pos) {
           const sourceId = layer.src ?? (layer.unicode ? registry.byUnicode.get(layer.unicode)?.id : undefined)
           if (!sourceId || !registry.byId.has(sourceId)) {
-            warnings.push(`Layer "${layer.name}" : aucun asset source pour le ninepatch — ignoré.`)
+            warnings.push(
+              ui(`Layer "${layer.name}" : aucun asset source pour le ninepatch — ignoré.`, `Layer "${layer.name}": no source asset for the ninepatch — skipped.`),
+            )
           } else if (baselineY - pos.y > layer.height) {
             // Le bitmap d'un ninepatch n'existe que dans `gui:ascent_<n>` : sans repli à sa hauteur d'origine, il disparaît.
             warnings.push(
-              `Layer "${layer.name}" : ninepatch trop haut (ascent ${baselineY - pos.y} > hauteur ${layer.height}), le client refuserait la police — invisible en jeu. Descendre son bord bas à y = ${baselineY} au moins.`,
+              ui(
+                `Layer "${layer.name}" : ninepatch trop haut (ascent ${baselineY - pos.y} > hauteur ${layer.height}), le client refuserait la police — invisible en jeu. Descendre son bord bas à y = ${baselineY} au moins.`,
+                `Layer "${layer.name}": ninepatch too tall (ascent ${baselineY - pos.y} > height ${layer.height}), the client would reject the font — invisible in game. Lower its bottom edge to y = ${baselineY} at least.`,
+              ),
             )
           } else {
             elements.push({
@@ -274,11 +312,17 @@ export function compileTitle(
     const file = asset?.path ?? ''
     if (!isValidTextureId(file)) {
       warnings.push(
-        `Layer "${element.layer.name}" : la texture "${file || element.assetId}" n'a pas d'identifiant de pack valide — glyphe laissé à sa hauteur d'origine.`,
+        ui(
+          `Layer "${element.layer.name}" : la texture "${file || element.assetId}" n'a pas d'identifiant de pack valide — glyphe laissé à sa hauteur d'origine.`,
+          `Layer "${element.layer.name}": texture "${file || element.assetId}" has no valid pack id — glyph left at its original height.`,
+        ),
       )
     } else if (requiredAscent > element.height) {
       warnings.push(
-        `Layer "${element.layer.name}" : trop haut (ascent ${requiredAscent} > hauteur ${element.height}), le client refuserait la police — glyphe laissé à sa hauteur d'origine.`,
+        ui(
+          `Layer "${element.layer.name}" : trop haut (ascent ${requiredAscent} > hauteur ${element.height}), le client refuserait la police — glyphe laissé à sa hauteur d'origine.`,
+          `Layer "${element.layer.name}": too tall (ascent ${requiredAscent} > height ${element.height}), the client would reject the font — glyph left at its original height.`,
+        ),
       )
     } else {
       addOverride(element, file, requiredAscent, defaultAscent)
@@ -340,7 +384,12 @@ export function compileTitle(
   // Un menu sans aucun calque décoratif n'a rien à compiler : c'est son état normal, pas un
   // avertissement. Ne le signaler que si l'auteur a posé des calques qui n'ont rien produit.
   if (elements.length === 0 && layers.length > 0) {
-    warnings.push('Aucun élément visuel compilable (image avec glyphe, texte, tilemap, ninepatch).')
+    warnings.push(
+      ui(
+        'Aucun élément visuel compilable (image avec glyphe, texte, tilemap, ninepatch).',
+        'No compilable visual element (image with a glyph, text, tilemap, ninepatch).',
+      ),
+    )
   }
 
   return {
@@ -399,7 +448,10 @@ function warnIfLineTooHigh(element: VisualElement, baselineY: number, registry: 
   const ascent = baselineY - element.y
   if (alphabet && limit !== undefined && ascent > limit) {
     warnings.push(
-      `Layer "${element.layer.name}" : trop haut pour l'alphabet « ${alphabet} » (ascent ${ascent} > maximum ${limit}) — le serveur écarte la police, le texte reste sur la ligne du titre.`,
+      ui(
+        `Layer "${element.layer.name}" : trop haut pour l'alphabet « ${alphabet} » (ascent ${ascent} > maximum ${limit}) — le serveur écarte la police, le texte reste sur la ligne du titre.`,
+        `Layer "${element.layer.name}": too tall for the "${alphabet}" alphabet (ascent ${ascent} > maximum ${limit}) — the server drops the font, the text stays on the title line.`,
+      ),
     )
   }
 }

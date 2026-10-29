@@ -2,6 +2,7 @@ import type { AssetRegistry } from '../assets/assetRegistry'
 import type { GuiLayer } from '../model/layers'
 import { fnv1a, ninePatchKey } from '../model/ninePatch'
 import { defaultTextColor, resolveTextColor } from '../model/textColor'
+import { ui } from '../net/text'
 import { VIEWPORT_LIMITS, isDynamicViewportText, overlayFits, viewportGeometry, viewportName, viewportOffset } from '../model/viewport'
 
 /**
@@ -112,12 +113,22 @@ export function compileViewport(
         const alphabet = child.textFont || registry.textAlphabets?.[0]
         const pos = rectOf(child.id)
         if (!alphabet || !pos || value.length > MAX_TEXT_LENGTH) {
-          warnings.push(`${label} : le texte "${child.name}" ne défile pas en jeu — il reste à sa place, hors découpe${alphabet ? ` (plus de ${MAX_TEXT_LENGTH} caractères)` : ' (aucun alphabet de texte)'}.`)
+          warnings.push(
+            ui(
+              `${label} : le texte "${child.name}" ne défile pas en jeu — il reste à sa place, hors découpe${alphabet ? ` (plus de ${MAX_TEXT_LENGTH} caractères)` : ' (aucun alphabet de texte)'}.`,
+              `${label}: the text "${child.name}" does not scroll in game — it stays in place, outside the clipping${alphabet ? ` (more than ${MAX_TEXT_LENGTH} characters)` : ' (no text alphabet)'}.`,
+            ),
+          )
           texts.push(child)
           continue
         }
         const color = textColor(child.color, defaultTextColor(registry), (raw) => {
-          warnings.push(`${label} : couleur « ${raw} » du texte "${child.name}" illisible (nom MiniMessage, #rgb ou #rrggbb) — couleur par défaut (${defaultTextColor(registry)}) en jeu.`)
+          warnings.push(
+            ui(
+              `${label} : couleur « ${raw} » du texte "${child.name}" illisible (nom MiniMessage, #rgb ou #rrggbb) — couleur par défaut (${defaultTextColor(registry)}) en jeu.`,
+              `${label}: color "${raw}" of the text "${child.name}" is unreadable (MiniMessage name, #rgb or #rrggbb) — default color (${defaultTextColor(registry)}) in game.`,
+            ),
+          )
         })
         const compiled: CompiledViewportText = {
           text: value,
@@ -138,7 +149,12 @@ export function compileViewport(
         continue
       }
       if (child.type === 'viewport') {
-        warnings.push(`${label} : viewport imbriqué "${child.name}" aplati dans le parent (il ne défile pas seul en jeu).`)
+        warnings.push(
+          ui(
+            `${label} : viewport imbriqué "${child.name}" aplati dans le parent (il ne défile pas seul en jeu).`,
+            `${label}: nested viewport "${child.name}" is flattened into its parent (it does not scroll on its own in game).`,
+          ),
+        )
       }
       const pos = rectOf(child.id)
       if (pos) items.push(...itemsOf(child, { x: pos.x - origin.x, y: pos.y - origin.y }, registry, warnings))
@@ -155,7 +171,7 @@ export function compileViewport(
   const ascent = baselineY - origin.y
   const refusal = refusalOf(layer, geometry, ascent, items, baselineY, baked.length + overlays.length)
   // Refusé, le viewport n'a pas de trames : tous ses textes retombent au titre, à leur place.
-  if (refusal) return { texts: textLayers, lineLayerIds: [], warnings: [...warnings, `${label} : ${refusal} — absent en jeu.`] }
+  if (refusal) return { texts: textLayers, lineLayerIds: [], warnings: [...warnings, ui(`${label} : ${refusal} — absent en jeu.`, `${label}: ${refusal} — absent in game.`)] }
 
   const spec = {
     name: viewportName(layer),
@@ -187,12 +203,29 @@ function overlayWarnings(
   const offsetsY = Array.from({ length: geometry.rows }, (_, i) => viewportOffset(i, spec.stepY, spec.contentHeight, spec.height))
   return overlays.flatMap((text) => {
     const shown = offsetsY.flatMap((y) => offsetsX.filter((x) => overlayFits(text, { x, y }, spec)).map(() => y))
-    if (shown.length === 0) return [`${label} : le texte dynamique « ${text.text} » a une boîte qui ne tient entière dans la fenêtre à aucune position — en jeu il n'est montré que si le texte résolu tient (le serveur mesure sa largeur), sans doute jamais ici.`]
-    const notes = [`${label} : le texte dynamique « ${text.text} » (balises ou placeholders) s'affiche en jeu seulement quand il tient entier dans la fenêtre, d'après sa largeur une fois résolu.`]
+    if (shown.length === 0) {
+      return [
+        ui(
+          `${label} : le texte dynamique « ${text.text} » a une boîte qui ne tient entière dans la fenêtre à aucune position — en jeu il n'est montré que si le texte résolu tient (le serveur mesure sa largeur), sans doute jamais ici.`,
+          `${label}: the dynamic text "${text.text}" has a box that fits entirely in the window at no position — in game it is only shown if the resolved text fits (the server measures its width), probably never here.`,
+        ),
+      ]
+    }
+    const notes = [
+      ui(
+        `${label} : le texte dynamique « ${text.text} » (balises ou placeholders) s'affiche en jeu seulement quand il tient entier dans la fenêtre, d'après sa largeur une fois résolu.`,
+        `${label}: the dynamic text "${text.text}" (tags or placeholders) is only shown in game when it fits entirely in the window, based on its width once resolved.`,
+      ),
+    ]
     const limit = registry.textAlphabetMaxAscent?.[text.alphabet]
     const highest = Math.max(...shown.map((offsetY) => spec.ascent - (text.y - offsetY)))
     if (limit !== undefined && highest > limit) {
-      notes.push(`${label} : le texte dynamique « ${text.text} » est trop haut pour l'alphabet « ${text.alphabet} » (ascent ${highest} > maximum ${limit}) — le serveur écarte la police, le texte reste sur la ligne du titre.`)
+      notes.push(
+        ui(
+          `${label} : le texte dynamique « ${text.text} » est trop haut pour l'alphabet « ${text.alphabet} » (ascent ${highest} > maximum ${limit}) — le serveur écarte la police, le texte reste sur la ligne du titre.`,
+          `${label}: the dynamic text "${text.text}" is too tall for the "${text.alphabet}" alphabet (ascent ${highest} > maximum ${limit}) — the server drops the font, the text stays on the title line.`,
+        ),
+      )
     }
     return notes
   })
@@ -208,7 +241,9 @@ function itemsOf(layer: GuiLayer, at: Point, registry: AssetRegistry, warnings: 
     const assetId = layer.src ?? (layer.unicode ? registry.byUnicode.get(layer.unicode)?.id : undefined)
     const asset = assetId ? registry.byId.get(assetId) : undefined
     if (!assetId || !asset) {
-      warnings.push(`Layer "${layer.name}" : aucun asset — absent du viewport en jeu.`)
+      warnings.push(
+        ui(`Layer "${layer.name}" : aucun asset — absent du viewport en jeu.`, `Layer "${layer.name}": no asset — absent from the viewport in game.`),
+      )
       return []
     }
     return [{ asset: assetId, x: Math.round(at.x), y: Math.round(at.y), width: Math.round(asset.width ?? layer.width), height: Math.round(asset.height ?? layer.height) }]
@@ -217,7 +252,14 @@ function itemsOf(layer: GuiLayer, at: Point, registry: AssetRegistry, warnings: 
     const size = layer.tileSize ?? 18
     const cols = layer.tileCols ?? 1
     const missing = (layer.tiles ?? []).filter((assetId) => assetId && !registry.byId.has(assetId)).length
-    if (missing > 0) warnings.push(`Tilemap "${layer.name}" : ${missing} case(s) avec un asset introuvable — absentes du viewport en jeu.`)
+    if (missing > 0) {
+      warnings.push(
+        ui(
+          `Tilemap "${layer.name}" : ${missing} case(s) avec un asset introuvable — absentes du viewport en jeu.`,
+          `Tilemap "${layer.name}": ${missing} cell(s) with a missing asset — absent from the viewport in game.`,
+        ),
+      )
+    }
     return (layer.tiles ?? []).flatMap((assetId, index) =>
       assetId && registry.byId.has(assetId)
         ? [{ asset: assetId, x: Math.round(at.x + (index % cols) * size), y: Math.round(at.y + Math.floor(index / cols) * size), width: size, height: size }]
@@ -243,34 +285,62 @@ function refusalOf(
   const height = Math.round(layer.height)
   const itemCount = items.length
   const oversized = items.find((item) => item.width > limits.maxSourceSide || item.height > limits.maxSourceSide)
-  if (oversized) return `image ${oversized.asset ?? oversized.ninepatch} plus grande que ${limits.maxSourceSide} px`
+  if (oversized) {
+    return ui(
+      `image ${oversized.asset ?? oversized.ninepatch} plus grande que ${limits.maxSourceSide} px`,
+      `image ${oversized.asset ?? oversized.ninepatch} larger than ${limits.maxSourceSide} px`,
+    )
+  }
   // Le serveur refuse tout le viewport pour un seul élément hors du monde (ViewportSpec.item).
   const outside = items.find((item) => Math.abs(item.x) > limits.maxContentSide || Math.abs(item.y) > limits.maxContentSide)
   if (outside) {
-    return `image ${outside.asset ?? outside.ninepatch} en (${outside.x}, ${outside.y}), hors de ±${limits.maxContentSide} px du viewport`
+    return ui(
+      `image ${outside.asset ?? outside.ninepatch} en (${outside.x}, ${outside.y}), hors de ±${limits.maxContentSide} px du viewport`,
+      `image ${outside.asset ?? outside.ninepatch} at (${outside.x}, ${outside.y}), outside ±${limits.maxContentSide} px of the viewport`,
+    )
   }
   if (width < 1 || height < 1 || width > limits.maxSide || height > limits.maxSide) {
-    return `fenêtre ${width}×${height} hors de 1..${limits.maxSide} px (taille maximale d'un glyphe)`
+    return ui(
+      `fenêtre ${width}×${height} hors de 1..${limits.maxSide} px (taille maximale d'un glyphe)`,
+      `window ${width}×${height} outside 1..${limits.maxSide} px (maximum size of a glyph)`,
+    )
   }
   if (ascent > height) {
-    return `trop haut (ascent ${ascent} > hauteur ${height}), le client refuserait la police ; descendre son bord bas à y = ${baselineY} au moins`
+    return ui(
+      `trop haut (ascent ${ascent} > hauteur ${height}), le client refuserait la police ; descendre son bord bas à y = ${baselineY} au moins`,
+      `too tall (ascent ${ascent} > height ${height}), the client would reject the font; lower its bottom edge to y = ${baselineY} at least`,
+    )
   }
   if (geometry.contentWidth > limits.maxContentSide || geometry.contentHeight > limits.maxContentSide) {
-    return `monde ${geometry.contentWidth}×${geometry.contentHeight} au-delà de ${limits.maxContentSide} px`
+    return ui(
+      `monde ${geometry.contentWidth}×${geometry.contentHeight} au-delà de ${limits.maxContentSide} px`,
+      `world ${geometry.contentWidth}×${geometry.contentHeight} beyond ${limits.maxContentSide} px`,
+    )
   }
   if (geometry.contentWidth < width || geometry.contentHeight < height) {
-    return `monde ${geometry.contentWidth}×${geometry.contentHeight} plus petit que la fenêtre`
+    return ui(
+      `monde ${geometry.contentWidth}×${geometry.contentHeight} plus petit que la fenêtre`,
+      `world ${geometry.contentWidth}×${geometry.contentHeight} smaller than the window`,
+    )
   }
-  if (geometry.stepX > limits.maxSide || geometry.stepY > limits.maxSide) return `pas au-delà de ${limits.maxSide} px`
-  if (itemCount > limits.maxItems) return `${itemCount} images, maximum ${limits.maxItems}`
-  if (textCount > limits.maxItems) return `${textCount} textes, maximum ${limits.maxItems}`
-  if (itemCount === 0 && textCount === 0) return 'aucune image ni aucun texte à faire défiler'
+  if (geometry.stepX > limits.maxSide || geometry.stepY > limits.maxSide) {
+    return ui(`pas au-delà de ${limits.maxSide} px`, `step beyond ${limits.maxSide} px`)
+  }
+  if (itemCount > limits.maxItems) return ui(`${itemCount} images, maximum ${limits.maxItems}`, `${itemCount} images, maximum ${limits.maxItems}`)
+  if (textCount > limits.maxItems) return ui(`${textCount} textes, maximum ${limits.maxItems}`, `${textCount} texts, maximum ${limits.maxItems}`)
+  if (itemCount === 0 && textCount === 0) return ui('aucune image ni aucun texte à faire défiler', 'no image or text to scroll')
   const frames = geometry.columns * geometry.rows
   if (frames > limits.maxFrames) {
-    return `${frames} positions de défilement, maximum ${limits.maxFrames} — agrandir le pas ou réduire le monde`
+    return ui(
+      `${frames} positions de défilement, maximum ${limits.maxFrames} — agrandir le pas ou réduire le monde`,
+      `${frames} scroll positions, maximum ${limits.maxFrames} — increase the step or shrink the world`,
+    )
   }
   if (frames * width * height > limits.maxPixels) {
-    return `${frames * width * height} pixels de trames, maximum ${limits.maxPixels} — agrandir le pas ou réduire la fenêtre`
+    return ui(
+      `${frames * width * height} pixels de trames, maximum ${limits.maxPixels} — agrandir le pas ou réduire la fenêtre`,
+      `${frames * width * height} frame pixels, maximum ${limits.maxPixels} — increase the step or shrink the window`,
+    )
   }
   return null
 }

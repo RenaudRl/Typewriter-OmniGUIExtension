@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetInfo, AssetRegistry } from '../assets/assetRegistry'
-import { EDITOR_ONLY, FOLLOWS_FLEX_FLOW, GUI_LINE_ONLY, inertHints, NO_EFFECT_IN_GAME } from './inertProperties'
+import { editorOnly, followsFlexFlow, guiLineOnly, inertHints, noEffectInGame } from './inertProperties'
 import type { GuiLayer } from './layers'
 
 const measured: AssetInfo = { id: 'btc:panel', name: 'panel', path: '', unicode: '', previewUrl: '', width: 10, height: 18 }
@@ -21,7 +21,7 @@ const layer = (type: GuiLayer['type'], extra: Partial<GuiLayer> = {}): GuiLayer 
 describe('inertHints', () => {
   it('désactive l’opacité de tous les types : le jeu ne l’applique jamais', () => {
     for (const type of ['image', 'text', 'container', 'viewport', 'tilemap', 'ninepatch'] as const) {
-      expect(inertHints(layer(type), registry, null).opacity).toEqual({ hint: NO_EFFECT_IN_GAME, disabled: true })
+      expect(inertHints(layer(type), registry, null).opacity).toEqual({ hint: noEffectInGame(), disabled: true })
     }
   })
 
@@ -43,9 +43,9 @@ describe('inertHints', () => {
 
   it('texte en chemin historique : alignement et largeur signalés, champs gardés actifs', () => {
     const hints = inertHints(layer('text'), registry, [])
-    expect(hints.alignment).toEqual({ hint: GUI_LINE_ONLY, disabled: false })
-    expect(hints.width).toEqual({ hint: GUI_LINE_ONLY, disabled: false })
-    expect(hints.height).toEqual({ hint: NO_EFFECT_IN_GAME, disabled: false })
+    expect(hints.alignment).toEqual({ hint: guiLineOnly(), disabled: false })
+    expect(hints.width).toEqual({ hint: guiLineOnly(), disabled: false })
+    expect(hints.height).toEqual({ hint: noEffectInGame(), disabled: false })
   })
 
   it('texte en <gui_line> : seule la hauteur est sans effet', () => {
@@ -59,8 +59,8 @@ describe('inertHints', () => {
     const box = layer('container')
     for (const type of ['image', 'text', 'container', 'viewport', 'tilemap', 'ninepatch'] as const) {
       const hints = inertHints(layer(type), registry, null, box)
-      expect(hints.x).toEqual({ hint: FOLLOWS_FLEX_FLOW, disabled: true })
-      expect(hints.y).toEqual({ hint: FOLLOWS_FLEX_FLOW, disabled: true })
+      expect(hints.x).toEqual({ hint: followsFlexFlow(), disabled: true })
+      expect(hints.y).toEqual({ hint: followsFlexFlow(), disabled: true })
     }
   })
 
@@ -70,7 +70,7 @@ describe('inertHints', () => {
   })
 
   it('le nom est dit éditeur seulement, sans être désactivé', () => {
-    expect(inertHints(layer('image'), registry, null).name).toEqual({ hint: EDITOR_ONLY, disabled: false })
+    expect(inertHints(layer('image'), registry, null).name).toEqual({ hint: editorOnly(), disabled: false })
   })
 
   it('sans compilation, le chemin du texte n’est pas deviné', () => {

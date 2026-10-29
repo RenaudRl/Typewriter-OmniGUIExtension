@@ -33,6 +33,7 @@ import {
   layersForAttachedView,
   layersForViewTitle,
 } from '../model/viewLayers'
+import { ui } from '../net/text'
 import type { GuiMenuInfo } from '../protocol/messages'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 import { LayerRenderer } from './LayerRenderer'
@@ -570,7 +571,7 @@ export function MenuCanvas({ menu }: MenuCanvasProps) {
             key={cell.index}
             className={cell.player ? 'slot-grid-cell player' : 'slot-grid-cell'}
             style={{ left: cell.x, top: cell.y }}
-            title={cell.player ? `Slot ${cell.index} — inventaire du joueur` : `Slot ${cell.index}`}
+            title={cell.player ? ui(`Slot ${cell.index} — inventaire du joueur`, `Slot ${cell.index} — player inventory`) : `Slot ${cell.index}`}
           />
         ))}
       </div>

@@ -1,4 +1,5 @@
 import { CONTAINERS } from '../model/container'
+import { ui } from '../net/text'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
 /**
@@ -28,7 +29,7 @@ export function MenuSettingsPanel() {
   const pages = useEditorStore((s) => s.pages)
   const selectedMenu = useEditorStore((s) => s.selectedMenu)
 
-  if (!doc) return <p className="panel-info">Sélectionnez un menu.</p>
+  if (!doc) return <p className="panel-info">{ui('Sélectionnez un menu.', 'Select a menu.')}</p>
 
   const settings = doc.settings
   const containerKeys = Object.keys(CONTAINERS)
@@ -55,10 +56,12 @@ export function MenuSettingsPanel() {
   if (!showGuiType && !showContainer && !showSize && !showRefresh && !showTemplate && !showExtend) {
     return (
       <div className="properties-panel">
-        <div className="section-title">Réglages communs</div>
+        <div className="section-title">{ui('Réglages communs', 'Common settings')}</div>
         <p className="panel-info">
-          Cette entrée d’extension n’expose pas de réglage de conteneur commun. Ses champs
-          propriétaires sont disponibles dans l’onglet « Champs Typewriter ».
+          {ui(
+            'Cette entrée d’extension n’expose pas de réglage de conteneur commun. Ses champs propriétaires sont disponibles dans l’onglet « Champs Typewriter ».',
+            'This extension entry does not expose a common container setting. Its own fields are available in the “All Typewriter fields” tab.',
+          )}
         </p>
       </div>
     )
@@ -66,10 +69,10 @@ export function MenuSettingsPanel() {
 
   return (
     <div className="properties-panel">
-      <div className="section-title">Réglages du menu</div>
+      <div className="section-title">{ui('Réglages du menu', 'Menu settings')}</div>
 
       {showGuiType && <label className="prop-field">
-        Type d'inventaire (GUI)
+        {ui('Type d\'inventaire (GUI)', 'Inventory type (GUI)')}
         <select
           value={settings.guiType ?? 'CUSTOM'}
           onChange={(e) => patchSettings({ guiType: e.target.value })}
@@ -83,7 +86,7 @@ export function MenuSettingsPanel() {
       </label>}
 
       {showContainer && <label className="prop-field">
-        Conteneur (rendu du canvas)
+        {ui('Conteneur (rendu du canvas)', 'Container (canvas rendering)')}
         <select
           value={settings.containerType ?? doc.settings.containerType ?? 'CHEST_6_ROW'}
           onChange={(e) => patchSettings({ containerType: e.target.value })}
@@ -98,14 +101,14 @@ export function MenuSettingsPanel() {
 
       {showSize && (settings.guiType === 'CUSTOM' || settings.guiType == null) && (
         <label className="prop-field">
-          Taille (slots)
+          {ui('Taille (slots)', 'Size (slots)')}
           <select
             value={settings.size ?? '54'}
             onChange={(e) => patchSettings({ size: e.target.value })}
           >
             {SIZE_OPTIONS.map((size) => (
               <option key={size} value={size}>
-                {size} ({Number(size) / 9} rangée{Number(size) / 9 > 1 ? 's' : ''})
+                {size} ({Number(size) / 9} {ui(Number(size) / 9 > 1 ? 'rangées' : 'rangée', Number(size) / 9 > 1 ? 'rows' : 'row')})
               </option>
             ))}
           </select>
@@ -118,11 +121,11 @@ export function MenuSettingsPanel() {
           checked={doc.rawEntry.extendToPlayerInventory === true}
           onChange={(e) => patchRawEntryField('extendToPlayerInventory', e.target.checked)}
         />
-        Menu élargi (occupe aussi l'inventaire du joueur)
+        {ui('Menu élargi (occupe aussi l\'inventaire du joueur)', 'Extended menu (also uses the player inventory)')}
       </label>}
 
       {showRefresh && <label className="prop-field">
-        Rafraîchissement auto (ticks, 0 = désactivé)
+        {ui('Rafraîchissement auto (ticks, 0 = désactivé)', 'Auto refresh (ticks, 0 = off)')}
         <input
           type="number"
           min={0}
@@ -134,14 +137,14 @@ export function MenuSettingsPanel() {
         />
       </label>}
 
-      {showTemplate && <><div className="section-title">Template (héritage)</div>
+      {showTemplate && <><div className="section-title">{ui('Template (héritage)', 'Template (inheritance)')}</div>
       <label className="prop-field">
-        Menu de base (baseMenuId)
+        {ui('Menu de base (baseMenuId)', 'Base menu (baseMenuId)')}
         <select
           value={settings.baseMenuId ?? ''}
           onChange={(e) => patchSettings({ baseMenuId: e.target.value || null })}
         >
-          <option value="">(aucun)</option>
+          <option value="">{ui('(aucun)', '(none)')}</option>
           {templateChoices.map((choice) => (
             <option key={choice.id} value={choice.id}>
               {choice.name} ({choice.id})
@@ -150,8 +153,10 @@ export function MenuSettingsPanel() {
         </select>
       </label>
       <p className="panel-info">
-        Le layoutPool du template fusionne SOUS celui-ci (même id = surcharge). Les slots hérités
-        s'affichent grisés sur le canvas.
+        {ui(
+          'Le layoutPool du template fusionne SOUS celui-ci (même id = surcharge). Les slots hérités s\'affichent grisés sur le canvas.',
+          'The template’s layoutPool merges UNDER this one (same id = override). Inherited slots appear greyed out on the canvas.',
+        )}
       </p></>}
     </div>
   )
