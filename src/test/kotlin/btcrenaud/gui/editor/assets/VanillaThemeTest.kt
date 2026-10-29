@@ -1,0 +1,98 @@
+package btcrenaud.gui.editor.assets
+
+import btcrenaud.gui.EngineLoggerStub
+import java.io.ByteArrayInputStream
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class VanillaThemeTest {
+
+    private val images = VanillaTheme.images()
+
+    private fun pixel(name: String, x: Int, y: Int): Int = images.getValue(name).getRGB(x, y)
+
+    @Test
+    fun `the theme draws the nine base textures at the sizes the pack expects`() {
+        val sizes = images.mapValues { (_, image) -> image.width to image.height }
+        assertEquals(
+            mapOf(
+                "button_default" to (176 to 18), "button_hover" to (176 to 18), "panel_background" to (176 to 96),
+                "slot_highlight" to (18 to 18), "scroll_up" to (18 to 18), "scroll_down" to (18 to 18),
+                "tilemap_grid" to (176 to 90), "padding_1" to (1 to 8), "padding_8" to (8 to 8),
+            ),
+            sizes,
+        )
+        assertEquals(VanillaTheme.NAMES, images.keys.toList())
+    }
+
+    @Test
+    fun `a button is grey with a black outline and turns bluish with a white outline on hover`() {
+        assertEquals(0xFF000000.toInt(), pixel("button_default", 0, 0))
+        assertEquals(0xFF707070.toInt(), pixel("button_default", 80, 8))
+        assertEquals(0xFFFFFFFF.toInt(), pixel("button_hover", 0, 0))
+        assertEquals(0xFF7B80AE.toInt(), pixel("button_hover", 80, 8))
+    }
+
+    @Test
+    fun `the panel keeps its four corner pixels transparent`() {
+        listOf(0 to 0, 175 to 0, 0 to 95, 175 to 95).forEach { (x, y) -> assertEquals(0, pixel("panel_background", x, y) ushr 24) }
+        assertEquals(0xFFC6C6C6.toInt(), pixel("panel_background", 88, 48))
+    }
+
+    @Test
+    fun `the arrows point opposite ways`() {
+        // Up: a single pixel at the tip (row 5), five wide at the base (row 13). Down: the other way round.
+        assertEquals(0xFF404040.toInt(), pixel("scroll_up", 9, 5))
+        assertEquals(0, pixel("scroll_up", 8, 5) ushr 24)
+        assertEquals(0xFF404040.toInt(), pixel("scroll_up", 4, 13))
+        assertEquals(0xFF404040.toInt(), pixel("scroll_down", 9, 13))
+        assertEquals(0, pixel("scroll_down", 8, 13) ushr 24)
+    }
+
+    @Test
+    fun `the tilemap draws a well from its very first pixel and one per slot after it`() {
+        // The picture lies over the slots of a chest: the first well starts at (0, 0), the next at (18, 0).
+        assertEquals(0xFF373737.toInt(), pixel("tilemap_grid", 0, 1))
+        assertEquals(0xFF373737.toInt(), pixel("tilemap_grid", 18, 1))
+        assertEquals(0xFF8B8B8B.toInt(), pixel("tilemap_grid", 9, 9))
+        // 9 columns of 18 leave 14 pixels of background on the right.
+        assertEquals(0xFFC6C6C6.toInt(), pixel("tilemap_grid", 170, 40))
+    }
+
+    @Test
+    fun `the highlight is a half transparent white veil and the paddings draw nothing`() {
+        assertEquals(128, pixel("slot_highlight", 9, 9) ushr 24)
+        assertEquals(0, pixel("slot_highlight", 0, 0) ushr 24)
+        for (name in listOf("padding_1", "padding_8")) {
+            val image = images.getValue(name)
+            for (y in 0 until image.height) for (x in 0 until image.width) assertEquals(0, image.getRGB(x, y) ushr 24)
+        }
+    }
+
+    @Test
+    fun `the encoded textures read back as the drawn pictures`() {
+        for ((name, bytes) in VanillaTheme.textures()) {
+            val decoded = ImageIO.read(ByteArrayInputStream(bytes))
+            val drawn = images.getValue(name)
+            assertEquals(drawn.width to drawn.height, decoded.width to decoded.height, name)
+            for (y in 0 until drawn.height) for (x in 0 until drawn.width) assertEquals(drawn.getRGB(x, y), decoded.getRGB(x, y), "$name ($x, $y)")
+        }
+    }
+
+    @Test
+    fun `the default assets are written once and an existing texture is left alone`() {
+        EngineLoggerStub.install()
+        val assets = Files.createTempDirectory("omnigui-theme")
+        StandalonePackGenerator.ensureDefaultAssets(assets)
+        for (name in VanillaTheme.NAMES) assertTrue(Files.isRegularFile(assets.resolve("generated/$name.png")), name)
+
+        val replaced = assets.resolve("generated/button_default.png")
+        Files.write(replaced, byteArrayOf(1, 2, 3))
+        StandalonePackGenerator.ensureDefaultAssets(assets)
+        assertContentEquals(byteArrayOf(1, 2, 3), Files.readAllBytes(replaced))
+    }
+}
