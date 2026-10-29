@@ -151,6 +151,36 @@ class GuiPackServiceTest {
     }
 
     @Test
+    fun `open menus are told once the frames are published, not before`() {
+        publishPage()
+        var framesWhenTold: FrameSet? = null
+        var told = 0
+
+        runBlocking {
+            withTimeout(60_000) {
+                GuiPackService.start(plugin(), onFramesPublished = {
+                    told++
+                    framesWhenTold = ViewportFrames[viewportKey]
+                }).join()
+            }
+        }
+
+        assertEquals(1, told)
+        assertNotNull(framesWhenTold, "a menu repainted by this call must already read the new frames")
+    }
+
+    @Test
+    fun `a failing notification does not fail the build`() {
+        publishPage()
+
+        runBlocking {
+            withTimeout(60_000) { GuiPackService.start(plugin(), onFramesPublished = { error("menu gone") }).join() }
+        }
+
+        assertTrue(Files.exists(packFile))
+    }
+
+    @Test
     fun `the pack carries no Mojang asset, and the line font only points at the client's own texture`() {
         publishPage()
 

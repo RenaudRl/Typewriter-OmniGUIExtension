@@ -2,6 +2,7 @@ package btcrenaud.gui
 
 import com.typewritermc.core.entries.Ref
 import com.typewritermc.core.extension.annotations.Colored
+import com.typewritermc.core.extension.annotations.Default
 import com.typewritermc.core.extension.annotations.Entry
 import com.typewritermc.core.extension.annotations.MultiLine
 import com.typewritermc.core.extension.annotations.Placeholder
@@ -90,6 +91,9 @@ class OpenGuiActionEntry(
     val pushHistoryOnViewSwitch: Boolean = false,
     @Help("When true, the player's own inventory (27 slots + 9 hotbar) is merged into the menu display. Purely visual — items stay in the real inventory. Only applicable to CUSTOM guiType with 6 rows.")
     val extendToPlayerInventory: Boolean = false,
+    @Help("With autoRefreshTicks above 0: also recompute the window title at each refresh (placeholders, timers) and resend it to the player when it changed. Turn off to keep the title read at opening only.")
+    @Default("true")
+    val autoRefreshTitle: Boolean = true,
 ) : ActionEntry {
     override fun ActionTrigger.execute() {
         openFor(player, context, targetViewId = null, pushHistory = true)
@@ -176,79 +180,89 @@ class OpenGuiActionEntry(
             return
         }
 
-        // Final layout resolution. Declared views resolve the shared frame shell;
-        // menus without views keep the original pool behavior unchanged.
-        val resolvedView = if (effectiveViews.isEmpty()) null else
-            btcrenaud.gui.api.MenuViewSupport.resolve(
-                player = player,
-                context = context,
-                guiType = guiType,
-                totalSize = totalSize,
-                pool = pool,
-                mainLayoutId = effectiveMainLayoutId,
-                views = effectiveViews,
-                defaultViewId = inherited.defaultViewId,
-                targetViewId = targetViewId,
-                baseTitle = title.get(player, context),
-                breadcrumbSeparator = breadcrumbSeparator,
-                storagePool = effectiveStoragePool,
-            )
-
-        val parsedLayout: btcrenaud.gui.api.MenuLayout = resolvedView?.layout
-            ?: mainLayout?.let {
-                btcrenaud.gui.api.LayoutParser.parse(
-                    player, context, guiType, totalSize, pool, it,
-                    storagePool = effectiveStoragePool
+        // Re-run on every auto-refresh (MenuDefinition.rebuild): the parse is what resolves names,
+        // lore and placeholders for the player.
+        fun build(): btcrenaud.gui.api.MenuDefinition {
+            // Final layout resolution. Declared views resolve the shared frame shell;
+            // menus without views keep the original pool behavior unchanged.
+            val resolvedView = if (effectiveViews.isEmpty()) null else
+                btcrenaud.gui.api.MenuViewSupport.resolve(
+                    player = player,
+                    context = context,
+                    guiType = guiType,
+                    totalSize = totalSize,
+                    pool = pool,
+                    mainLayoutId = effectiveMainLayoutId,
+                    views = effectiveViews,
+                    defaultViewId = inherited.defaultViewId,
+                    targetViewId = targetViewId,
+                    baseTitle = title.get(player, context),
+                    breadcrumbSeparator = breadcrumbSeparator,
+                    storagePool = effectiveStoragePool,
                 )
+
+            val parsedLayout: btcrenaud.gui.api.MenuLayout = resolvedView?.layout
+                ?: mainLayout?.let {
+                    btcrenaud.gui.api.LayoutParser.parse(
+                        player, context, guiType, totalSize, pool, it,
+                        storagePool = effectiveStoragePool
+                    )
+                }
+                ?: btcrenaud.gui.api.EmptyLayout
+
+            // Globally registered resolvers apply to EVERY `open_gui` menu. This is what lets a page
+            // place another extension's marker (e.g. a language toggle in a shared Settings tab) and
+            // get a live button instead of a dead item. With no resolver registered, the layout is
+            // returned unchanged.
+            val finalLayout: btcrenaud.gui.api.MenuLayout =
+                btcrenaud.gui.api.GlobalButtonResolvers.decorate(parsedLayout)
+
+            // Menu states (_gui_states): when present, wrap the layout so per-player
+            // conditions and LayerOverrides apply at render time.
+            val states = btcrenaud.gui.services.MenuStateService.getStates(id)
+            val statefulLayout = if (states.isEmpty()) {
+                finalLayout
+            } else {
+                btcrenaud.gui.editor.states.StateAwareLayout(id, id, states, finalLayout)
             }
-            ?: btcrenaud.gui.api.EmptyLayout
 
-        // Globally registered resolvers apply to EVERY `open_gui` menu. This is what lets a page
-        // place another extension's marker (e.g. a language toggle in a shared Settings tab) and
-        // get a live button instead of a dead item. With no resolver registered, the layout is
-        // returned unchanged.
-        val finalLayout: btcrenaud.gui.api.MenuLayout =
-            btcrenaud.gui.api.GlobalButtonResolvers.decorate(parsedLayout)
-
-        // Menu states (_gui_states): when present, wrap the layout so per-player
-        // conditions and LayerOverrides apply at render time.
-        val states = btcrenaud.gui.services.MenuStateService.getStates(id)
-        val statefulLayout = if (states.isEmpty()) {
-            finalLayout
-        } else {
-            btcrenaud.gui.editor.states.StateAwareLayout(id, id, states, finalLayout)
+            val viewTitleString = (resolvedView?.rawTitle ?: title.get(player, context))
+                .takeIf { it.isNotEmpty() }
+                ?.parsePlaceholders(player)
+            val definition = btcrenaud.gui.api.MenuDefinition(
+                id = id,
+                type = guiType,
+                title = viewTitleString?.asMiniCE(),
+                rawTitle = viewTitleString,
+                size = resolvedSize,
+                layout = statefulLayout,
+                audio = btcrenaud.gui.api.MenuAudioConfig(
+                    onOpen = audio.onOpen,
+                    onClose = audio.onClose,
+                    onScroll = audio.onScroll,
+                    onClick = audio.onClick
+                ).orElse(globalAudioDefaults()),
+                activeViewId = resolvedView?.activeViewId,
+                breadcrumb = resolvedView?.breadcrumb ?: emptyList(),
+                viewSwitcher = if (effectiveViews.isEmpty()) null else { switchedPlayer, viewId ->
+                    openFor(switchedPlayer, context, viewId, pushHistoryOnViewSwitch)
+                },
+            ).also {
+                // A menu whose resolved root is an `_extended` variant asks for the projection by its
+                // shape alone: the shell already reserves the four bottom rows, so requiring the flag
+                // as well would render those rows out of reach with no visible cause.
+                it.extendToPlayerInventory = guiType == GuiType.CUSTOM && (
+                    extendToPlayerInventory ||
+                        btcrenaud.gui.api.MenuViewSupport.isExtendedRoot(effectiveMainLayoutId)
+                )
+                if (autoRefreshTicks > 0) {
+                    it.rebuild = ::build
+                    it.followsTitle = autoRefreshTitle
+                }
+            }
+            return definition
         }
-
-        val viewTitleString = (resolvedView?.rawTitle ?: title.get(player, context))
-            .takeIf { it.isNotEmpty() }
-            ?.parsePlaceholders(player)
-        val definition = btcrenaud.gui.api.MenuDefinition(
-            id = id,
-            type = guiType,
-            title = viewTitleString?.asMiniCE(),
-            rawTitle = viewTitleString,
-            size = resolvedSize,
-            layout = statefulLayout,
-            audio = btcrenaud.gui.api.MenuAudioConfig(
-                onOpen = audio.onOpen,
-                onClose = audio.onClose,
-                onScroll = audio.onScroll,
-                onClick = audio.onClick
-            ).orElse(globalAudioDefaults()),
-            activeViewId = resolvedView?.activeViewId,
-            breadcrumb = resolvedView?.breadcrumb ?: emptyList(),
-            viewSwitcher = if (effectiveViews.isEmpty()) null else { switchedPlayer, viewId ->
-                openFor(switchedPlayer, context, viewId, pushHistoryOnViewSwitch)
-            },
-        ).also {
-            // A menu whose resolved root is an `_extended` variant asks for the projection by its
-            // shape alone: the shell already reserves the four bottom rows, so requiring the flag
-            // as well would render those rows out of reach with no visible cause.
-            it.extendToPlayerInventory = guiType == GuiType.CUSTOM && (
-                extendToPlayerInventory ||
-                    btcrenaud.gui.api.MenuViewSupport.isExtendedRoot(effectiveMainLayoutId)
-            )
-        }
+        val definition = build()
 
         btcrenaud.gui.services.MenuSessionService.register(
             player,

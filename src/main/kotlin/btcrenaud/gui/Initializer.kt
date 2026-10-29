@@ -9,6 +9,7 @@ import btcrenaud.gui.editor.pack.GuiPackService
 import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.validation.StartupMenuValidation
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
+import btcrenaud.gui.inventory.LiveTitlePacketService
 import com.typewritermc.core.extension.Initializable
 import com.typewritermc.core.extension.annotations.Singleton
 import com.typewritermc.engine.paper.logger
@@ -61,6 +62,7 @@ object Initializer : Initializable {
 
         MenuSessionService.initialize(plugin)
         ExtendedInventoryPacketService.initialize()
+        LiveTitlePacketService.initialize()
         DragAndDropService.initialize(plugin)
         ScrollInputService.initialize(plugin)
 
@@ -73,7 +75,8 @@ object Initializer : Initializable {
         // The GUI resource pack: title fonts, nine-patch bitmaps and viewport sheets are built from the
         // published pages in the background, and the viewport frames the titles read are published
         // once the pack is written.
-        GuiPackService.start(plugin)
+        // A menu whose title shows a viewport follows its frames: once they are published, its title is resent.
+        GuiPackService.start(plugin, onFramesPublished = MenuSessionService::refreshTitleFollowers)
 
         // Register GUI state providers (discovered via Koin)
         try {
@@ -119,6 +122,7 @@ object Initializer : Initializable {
         LeaderboardPopulationStore.shutdown()
         MenuSessionService.shutdown()
         ExtendedInventoryPacketService.shutdown()
+        LiveTitlePacketService.shutdown()
         // Unregister too, or every extension reload leaves a stale listener from the old,
         // closed classloader — which then NoClassDefFoundErrors on every inventory event.
         DragAndDropService.shutdown()

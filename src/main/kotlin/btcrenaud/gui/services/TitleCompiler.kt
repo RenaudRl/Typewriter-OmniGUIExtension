@@ -74,6 +74,22 @@ object TitleCompiler {
     internal fun needsResend(followsTitle: Boolean, last: Component?, current: Component): Boolean =
         followsTitle && differs(last, current)
 
+    /**
+     * One resend decision of an open menu: runs [send] (which puts [current] on the open window and
+     * says whether it left) only when [needsResend], and returns the title the client shows after it.
+     * A resend that did not leave keeps [last], so the next render retries instead of trusting a screen
+     * that is out of date.
+     */
+    internal fun resendIfChanged(
+        followsTitle: Boolean,
+        last: Component?,
+        current: Component,
+        send: (Component) -> Boolean,
+    ): Component? {
+        if (!needsResend(followsTitle, last, current)) return last
+        return if (send(current)) current else last
+    }
+
     /** Re-parsing at render time ensures the tag resolvers are active. */
     private fun parseTitle(miniMessage: String): Component =
         miniMessage.asMiniWithResolvers(*GuiTitleTags.resolvers().toTypedArray())

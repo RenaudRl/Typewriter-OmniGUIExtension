@@ -52,6 +52,13 @@ data class MenuDefinition(
      * whatever this says ([btcrenaud.gui.services.TitleCompiler.followsTitle]).
      */
     internal var followsTitle: Boolean = false
+
+    /**
+     * Builds this definition again for the same player, so the auto-refresh re-resolves names, lore and
+     * placeholders (a timer in the title) instead of repainting what was built at opening. Null = nothing
+     * to rebuild. Set after construction like [followsTitle].
+     */
+    internal var rebuild: (() -> MenuDefinition)? = null
 }
 
 data class MenuAudioConfig(

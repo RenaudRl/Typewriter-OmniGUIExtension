@@ -23,6 +23,13 @@ class GuiInventoryHolder(
     /** Assigned right after creation — Bukkit requires the holder before the inventory exists. */
     internal var backing: Inventory? = null
 
+    /**
+     * The full Component the client shows for this window: the one it was opened with, then the one
+     * of each successful resend ([GuiFactory.retitle]). The legacy text of a title loses its fonts;
+     * this Component is what says whether a new title must be resent.
+     */
+    internal var shownTitle: net.kyori.adventure.text.Component? = null
+
     override fun getInventory(): Inventory =
         backing ?: error("GuiInventoryHolder used before its inventory was assigned")
 

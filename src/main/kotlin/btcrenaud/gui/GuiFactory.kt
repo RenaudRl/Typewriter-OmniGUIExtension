@@ -111,15 +111,49 @@ object GuiFactory {
      */
     private fun applyTitle(player: Player, definition: GuiDefinition) {
         val title = definition.title ?: return
+        // Views without a mutable title (e.g. player inventory) throw: retitle reports it.
+        val view = runCatching { player.openInventory }.getOrNull() ?: return
+        @Suppress("DEPRECATION") // legacy text: the only thing a window that is not ours can tell
+        if (titleNeedsSending(shownTitle(view.topInventory), view.title, title)) retitle(player, title)
+    }
+
+    /**
+     * True when [title] is not what the client already shows. The Component we sent ([shown]) is
+     * authoritative: two titles that differ only by font share the same legacy text, which the
+     * legacy comparison ([shownLegacy], the only resource of a window that is not ours) cannot tell apart.
+     */
+    internal fun titleNeedsSending(
+        shown: net.kyori.adventure.text.Component?,
+        shownLegacy: String,
+        title: net.kyori.adventure.text.Component,
+    ): Boolean =
+        if (shown != null) btcrenaud.gui.services.TitleCompiler.differs(shown, title) else shownLegacy != legacyTitle(title)
+
+    /** The title [inventory] carries for the client; `null` if it is not one of our windows or it is unknown. */
+    internal fun shownTitle(inventory: Inventory): net.kyori.adventure.text.Component? =
+        (inventory.holder as? GuiInventoryHolder)?.shownTitle
+
+    /**
+     * Sends [title] to the already-open window of [player], unconditionally: the caller decided that the
+     * title changed (see `TitleCompiler.differs`). Call it from the player's thread.
+     *
+     * @return true when the title went out; false when it could not (no packet listener, or a window
+     *   type whose title is immutable), in which case the caller must not remember it as shown.
+     */
+    internal fun retitle(player: Player, title: net.kyori.adventure.text.Component): Boolean =
         runCatching {
             val view = player.openInventory
-            val serialized = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(title)
-            if (view.title != serialized) {
-                view.setTitle(serialized)
+            // The legacy text only serves Paper: the packet carries the Component.
+            @Suppress("DEPRECATION")
+            val sent = btcrenaud.gui.inventory.LiveTitlePacketService.retitle(player.uniqueId, title) {
+                view.setTitle(legacyTitle(title))
             }
-        }
-        // Views without a mutable title (e.g. player inventory) throw — ignore.
-    }
+            if (sent) (view.topInventory.holder as? GuiInventoryHolder)?.let { it.shownTitle = title }
+            sent
+        }.getOrDefault(false)
+
+    private fun legacyTitle(title: net.kyori.adventure.text.Component): String =
+        net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(title)
 
     /**
      * Applies only the slots whose content actually changed. A full clear() + rewrite
@@ -173,7 +207,7 @@ object GuiFactory {
         }
 
         val inventory: Inventory = view?.topInventory
-            ?: createOwned { holder -> Bukkit.createInventory(holder, type, title) }
+            ?: createOwned(title) { holder -> Bukkit.createInventory(holder, type, title) }
                 .also { player.openInventory(it) }
 
         // Compat-opened views can't carry our holder — register them so isOwned() knows them.
@@ -185,9 +219,8 @@ object GuiFactory {
 
     private fun openSized(player: Player, definition: GuiDefinition) {
         val size = definition.size?.slots ?: error("${definition.type} GUI requires a size")
-        val inventory = createOwned { holder ->
-            Bukkit.createInventory(holder, size, definition.title ?: ComponentHolder.none())
-        }
+        val title = definition.title ?: ComponentHolder.none()
+        val inventory = createOwned(title) { holder -> Bukkit.createInventory(holder, size, title) }
         player.openInventory(inventory)
         applySlots(inventory, definition)
         player.updateInventory()
@@ -195,10 +228,14 @@ object GuiFactory {
 
     /**
      * Creates an inventory tagged with a [GuiInventoryHolder] so menu protection can identify it
-     * without depending on an active session. See [GuiInventoryHolder].
+     * without depending on an active session. See [GuiInventoryHolder]. [title] is what the client is
+     * shown on opening, remembered as [GuiInventoryHolder.shownTitle].
      */
-    private inline fun createOwned(create: (GuiInventoryHolder) -> Inventory): Inventory {
-        val holder = GuiInventoryHolder()
+    private inline fun createOwned(
+        title: net.kyori.adventure.text.Component,
+        create: (GuiInventoryHolder) -> Inventory,
+    ): Inventory {
+        val holder = GuiInventoryHolder().also { it.shownTitle = title }
         return create(holder).also { holder.backing = it }
     }
 

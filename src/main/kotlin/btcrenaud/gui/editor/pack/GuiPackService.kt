@@ -48,6 +48,7 @@ object GuiPackService : Listener {
         val settings: PackSettings,
         val host: PackHostServer?,
         val scope: CoroutineScope,
+        val onFramesPublished: () -> Unit,
     ) {
         /** SHA-1 of the pack being hosted; null until the first build succeeds. */
         @Volatile
@@ -69,12 +70,17 @@ object GuiPackService : Listener {
     /**
      * Builds the pack in the background, starts hosting if configured. Safe to call again: it restarts.
      * The returned job is the first build, which the caller may ignore.
+     *
+     * [onFramesPublished] runs on the build thread after each successful build, once the viewport frames
+     * are replaced ([btcrenaud.gui.viewport.ViewportFrames.replace]): open menus whose title shows a
+     * viewport need a repaint then. A failure in it is logged and does not fail the build.
      */
-    fun start(plugin: Plugin): Job {
+    @JvmOverloads
+    fun start(plugin: Plugin, onFramesPublished: () -> Unit = {}): Job {
         stop()
         val settings = PackSettings.from(configured(), plugin.dataFolder.toPath()) { logger.warning(it) }
         val host = if (settings.hostingEnabled) startHost(settings) else null
-        val current = Running(plugin, settings, host, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        val current = Running(plugin, settings, host, CoroutineScope(SupervisorJob() + Dispatchers.IO), onFramesPublished)
         running = current
         if (current.delivers) Bukkit.getPluginManager().registerEvents(this, plugin)
         return current.scope.launch { rebuild(current) }
@@ -110,6 +116,11 @@ object GuiPackService : Listener {
             val generated = generate(current.settings, current.host) ?: return
             // A reload that came in during the build owns the next one.
             if (running !== current) return
+            try {
+                current.onFramesPublished()
+            } catch (failure: Exception) {
+                logger.warning("[GUI] Open menus could not be told about the new viewport frames: $failure")
+            }
             current.sha1 = PackHostServer.sha1Hex(generated.zip)
             if (!current.delivers) return
             val recipients = if (generated.changed) Bukkit.getOnlinePlayers().toList() else emptyList()
