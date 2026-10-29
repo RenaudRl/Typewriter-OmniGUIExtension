@@ -28,7 +28,7 @@ object PackCarriers {
             "net.momirealms.craftengine.bukkit.api.event.AsyncResourcePackGenerateEvent",
         ),
         PackProviderChoice.NEXO to listOf(NexoCarrier.PRE_PACK_EVENT),
-        PackProviderChoice.ITEMSADDER to listOf("dev.lone.itemsadder.api.Events.ItemsAdderPackCompressedEvent"),
+        PackProviderChoice.ITEMSADDER to listOf(ItemsAdderCarrier.PACK_COMPRESSED_EVENT),
     )
 
     /** The carrier [choice] resolves to, [PackProviderChoice.STANDALONE] when none: never [PackProviderChoice.AUTO]. */

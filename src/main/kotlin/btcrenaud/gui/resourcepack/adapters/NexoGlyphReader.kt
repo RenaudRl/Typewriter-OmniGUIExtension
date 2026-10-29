@@ -1,6 +1,7 @@
 package btcrenaud.gui.resourcepack.adapters
 
 import net.kyori.adventure.key.Key
+import org.bukkit.Bukkit
 
 /**
  * The only place that touches Nexo's classes for glyphs, by reflection (see [btcrenaud.gui.editor.pack.carrier.NexoCarrier]
@@ -11,8 +12,12 @@ import net.kyori.adventure.key.Key
  */
 internal object NexoGlyphReader {
 
-    fun read(): List<BitmapGlyphScan.Declaration> {
-        val nexo = Class.forName("com.nexomc.nexo.NexoPlugin")
+    /**
+     * @param loader the class loader of the Nexo plugin (the default is the one the server holds for it): the
+     * extension's own loader does not see Nexo's classes. `null` means Nexo is not enabled.
+     */
+    fun read(loader: ClassLoader? = Bukkit.getPluginManager().getPlugin("Nexo")?.javaClass?.classLoader): List<BitmapGlyphScan.Declaration> {
+        val nexo = Class.forName("com.nexomc.nexo.NexoPlugin", false, loader ?: error("Nexo is not enabled"))
         val plugin = nexo.getMethod("instance").invoke(null)
         val fonts = plugin.javaClass.getMethod("fontManager").invoke(plugin)
         val glyphs = fonts.javaClass.getMethod("glyphs").invoke(fonts) as Collection<*>

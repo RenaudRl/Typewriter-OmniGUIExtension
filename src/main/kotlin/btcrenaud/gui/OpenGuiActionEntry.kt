@@ -971,12 +971,11 @@ data class FrameData(
 )
 
 /**
- * Parses a MiniMessage string with the GUI tags (`<shift>`, `<image>`, `<gui_line>`).
+ * Parses a MiniMessage string with the GUI tags (`<shift>`, `<gui_line>`, `<gui_viewport>`).
  *
- * The resolvers come from [btcrenaud.gui.resourcepack.font.GuiTitleTags]: `<shift:N>` is always
- * resolved, by CraftEngine when it is installed (existing packs render exactly as before) and by
- * the extension's own Magic Digit font otherwise, so a compiled title keeps its alignment on a
- * server without CraftEngine.
+ * The resolvers come from [btcrenaud.gui.resourcepack.font.GuiTitleTags]: `<shift:N>` is resolved by
+ * the extension's own Magic Digit font, so a compiled title keeps its alignment whatever pack
+ * plugin the server runs.
  */
 private fun String.asMiniCE(): net.kyori.adventure.text.Component =
     asMiniWithResolvers(*btcrenaud.gui.resourcepack.font.GuiTitleTags.resolvers().toTypedArray())

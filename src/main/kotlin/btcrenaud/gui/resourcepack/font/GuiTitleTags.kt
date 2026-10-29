@@ -3,39 +3,23 @@ package btcrenaud.gui.resourcepack.font
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.viewport.ViewportTitle
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
-import org.bukkit.Bukkit
-import java.util.logging.Logger
 
 /**
  * The MiniMessage resolvers every GUI text (title, item name and lore, book page) is parsed with.
  *
- * - `<shift:N>` and `<image:id>`: CraftEngine's own tags when CraftEngine is installed, which keeps
- *   existing packs rendering exactly as before; otherwise `<shift:N>` comes from the internal
- *   `gui:space` font ([GuiTagResolvers.shift]).
- * - `<gui_line>`: always ours, CraftEngine has no counterpart. Without an alphabet in memory it
- *   leaves its content on the title line.
+ * - `<shift:N>`: the internal `gui:space` font ([GuiTagResolvers.shift]), whatever pack plugin is installed.
+ * - `<gui_line>`: measures its content, glyphs of the pack plugins included (see [registry]). Without an
+ *   alphabet in memory it leaves its content on the title line.
  * - `<gui_viewport:KEY>`: the frame of a scrolling viewport ([ViewportTitle]).
+ *
+ * CraftEngine's own `<shift>` and `<image>` tags are not used: its tag classes extend a TagResolver that
+ * CraftEngine relocated (`net.momirealms.craftengine.libraries.message.tag.resolver`, read with javap in
+ * craft-engine-paper-plugin-26.9), which is not Adventure's, so they cannot be handed to MiniMessage here.
+ * The glyphs of CraftEngine reach a title through [registry] instead, filled by its adapter.
  *
  * One list, so the compiler of a title and [btcrenaud.gui.api.GuiText] can never disagree on a tag.
  */
 object GuiTitleTags {
-
-    private val craftEngineResolvers: List<TagResolver> by lazy {
-        try {
-            val plugin = Bukkit.getPluginManager().getPlugin("CraftEngine") ?: return@lazy emptyList()
-            val loader = plugin.javaClass.classLoader
-            listOf("ImageTag", "ShiftTag").map { name ->
-                loader.loadClass("net.momirealms.craftengine.core.plugin.text.minimessage.$name")
-                    .getField("INSTANCE").get(null) as TagResolver
-            }
-        } catch (_: Exception) {
-            Logger.getLogger("Typewriter-OmniGUIExtension").warning(
-                "Failed to resolve CraftEngine tags for MiniMessage. Image/Shift tags will be unavailable. " +
-                    "Ensure CraftEngine is installed and up to date."
-            )
-            emptyList()
-        }
-    }
 
     /**
      * The pack providers whose glyphs `<gui_line>` measures: an image or a shift of the pack placed
@@ -44,10 +28,10 @@ object GuiTitleTags {
      */
     val registry = ResourcePackRegistry()
 
-    /** Whether CraftEngine's `<shift>`/`<image>` are in charge. */
-    fun usesCraftEngine(): Boolean = craftEngineResolvers.isNotEmpty()
+    /** Always false: CraftEngine's tags were never reachable from here, see the class documentation. */
+    @Deprecated("CraftEngine's tags cannot be used as MiniMessage resolvers; this is always false.", ReplaceWith("false"))
+    fun usesCraftEngine(): Boolean = false
 
     fun resolvers(): List<TagResolver> =
-        craftEngineResolvers.ifEmpty { listOf(GuiTagResolvers.shift()) } +
-            GuiTagResolvers.line(registry) + ViewportTitle.resolver()
+        listOf(GuiTagResolvers.shift()) + GuiTagResolvers.line(registry) + ViewportTitle.resolver()
 }

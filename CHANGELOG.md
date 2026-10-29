@@ -123,6 +123,15 @@
   the minimum is the WCAG contrast ratio set in `buttonText` (default 4.5).
 - Binary compatibility: the public API is now recorded in `api/` and checked at every `check`/`build`. The
   constructor of `GuiConfigEntry` that extensions compiled against 0.20 call is kept, hidden from source.
+- Pack plugins, checked against the real jars (Nexo 1.29.1, ItemsAdder 5.0.0-beta-2, CraftEngine 26.9):
+  - The CraftEngine path for `<shift>` and `<image>` in titles never worked: its tag classes extend a relocated
+    TagResolver, so loading them failed and was swallowed. It is removed; `<shift>` is always OmniGUI's own tag and
+    CraftEngine's glyphs still reach `<gui_line>` through its adapter. `GuiTitleTags.usesCraftEngine()` stays,
+    deprecated, and is always false. `<image:...>` was never resolved either.
+  - The Nexo and CraftEngine glyph readers now load the plugin's classes with the plugin's class loader.
+  - ItemsAdder 5.x: the GUI pack goes into ItemsAdder's pack through its `ItemsAdderPackCompressedEvent`
+    (`getEntry`/`setEntry`), no more files in `contents/omnigui`; the files an earlier version dropped there are taken
+    out. ItemsAdder 4.x keeps the folder. Not yet run against a real ItemsAdder 5 server.
 
 ## 0.20 — 2026-10-15
 

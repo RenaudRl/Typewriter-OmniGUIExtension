@@ -19,7 +19,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** ItemsAdder has no event for an external pack: the content is dropped as files in its contents folder. */
+/**
+ * ItemsAdder 4.x has no way to add to the pack it builds: the content is dropped as files in its contents folder.
+ * On 5.x (an event that carries `setEntry`) the zip goes in through the event and the dropped files are taken out.
+ */
 class ItemsAdderCarrierTest {
 
     private val data: Path = createTempDirectory("omnigui-ia-test")
@@ -40,7 +43,14 @@ class ItemsAdderCarrierTest {
         return GuiPackContent(files, emptyMap())
     }
 
-    private fun carrier() = ItemsAdderCarrier(dataFolder = { data })
+    /** ItemsAdder 4.x: the probe finds no `setEntry`. */
+    private fun carrier(warn: (String) -> Unit = {}) = ItemsAdderCarrier({ data }, warn, { null })
+
+    /** ItemsAdder 5.x: the probe finds the entry methods (of [FakePackCompressedEvent]). */
+    private fun carrier5x() = ItemsAdderCarrier(
+        { data }, {},
+        { ItemsAdderEntryApi.probe(javaClass.classLoader, FakePackCompressedEvent::class.java.name) },
+    )
 
     @Test
     fun `the assets land in the resource pack folder of the omnigui namespace, the stamp with them`() {
@@ -296,7 +306,7 @@ class ItemsAdderCarrierTest {
     @Test
     fun `the carrier says a refused path once, however many builds publish it`() {
         val said = mutableListOf<String>()
-        val carrier = ItemsAdderCarrier({ data }, { said += it })
+        val carrier = carrier { said += it }
         val content = content("assets/gui/font/a:b.json" to "x")
 
         carrier.publish(content)
@@ -320,9 +330,43 @@ class ItemsAdderCarrierTest {
 
     @Test
     fun `without the ItemsAdder folder nothing is written and nothing is read`() {
-        val missing = ItemsAdderCarrier(dataFolder = { null })
+        val missing = ItemsAdderCarrier({ null }, {}, { null })
         missing.publish(content("assets/a.json" to "{}"))
         assertNull(missing.builtFingerprint())
         assertContentEquals(emptyList<Path>(), Files.list(data).use { it.toList() })
+    }
+
+    // ─── ItemsAdder 5.x: the pack event takes the zip ───────────────────
+
+    @Test
+    fun `on 5x nothing is dropped in the folder of ItemsAdder`() {
+        carrier5x().publish(content("assets/gui/font/a.json" to "a"))
+
+        assertFalse(Files.exists(root), "the zip goes in through the event")
+    }
+
+    @Test
+    fun `on 5x the files an earlier load dropped are taken out, the others stay`() {
+        sync("assets/gui/font/a.json" to "a")
+        val theirs = root.resolve("assets/gui/font/theirs.json").also { Files.writeString(it, "theirs") }
+
+        carrier5x().publish(content("assets/gui/font/a.json" to "a"))
+
+        assertFalse(Files.exists(root.resolve("assets/gui/font/a.json")))
+        assertFalse(Files.exists(root.resolve(ItemsAdderCarrier.MANIFEST)))
+        assertEquals("theirs", Files.readString(theirs))
+    }
+
+    @Test
+    fun `on 5x the receipt is what was injected, not what an output zip says`() {
+        val output = data.resolve("output/generated.zip").also { Files.createDirectories(it.parent) }
+        ZipOutputStream(Files.newOutputStream(output)).use { zip ->
+            zip.putNextEntry(ZipEntry(PackFingerprint.PATH))
+            zip.write("cd".repeat(32).toByteArray())
+            zip.closeEntry()
+        }
+
+        assertNull(carrier5x().builtFingerprint(), "nothing was injected by this carrier yet")
+        assertEquals("cd".repeat(32), carrier().builtFingerprint(), "4.x reads the pack it built")
     }
 }

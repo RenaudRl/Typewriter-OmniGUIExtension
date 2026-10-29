@@ -8,6 +8,7 @@ import btcrenaud.gui.resourcepack.SheetGrid
 import btcrenaud.gui.resourcepack.font.CraftEnginePackRoots
 import btcrenaud.gui.resourcepack.font.GuiTextFontCache
 import com.typewritermc.engine.paper.logger
+import org.bukkit.Bukkit
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
 
@@ -156,9 +157,16 @@ class CraftEngineRPAdapter(
 
 private const val CRAFT_ENGINE_CLASS = "net.momirealms.craftengine.core.plugin.CraftEngine"
 
-/** `CraftEngine.instance().fontManager()`, by reflection (compile-only dependency, absent when the plugin is). */
-private fun craftEngineFontManager(): Any {
-    val craftEngine = Class.forName(CRAFT_ENGINE_CLASS)
+/**
+ * `CraftEngine.instance().fontManager()`, by reflection (compile-only dependency, absent when the plugin is).
+ *
+ * @param loader the class loader of the CraftEngine plugin (by default the one the server holds for it): the
+ * extension's own loader does not see CraftEngine's classes. `null` means CraftEngine is not enabled.
+ */
+internal fun craftEngineFontManager(
+    loader: ClassLoader? = Bukkit.getPluginManager().getPlugin("CraftEngine")?.javaClass?.classLoader,
+): Any {
+    val craftEngine = Class.forName(CRAFT_ENGINE_CLASS, false, loader ?: error("CraftEngine is not enabled"))
     return craftEngine.getMethod("fontManager").invoke(craftEngine.getMethod("instance").invoke(null))
 }
 

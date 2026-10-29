@@ -19,7 +19,7 @@ import org.bukkit.entity.Player
  * The one path by which a menu text (title, name, lore, book page) becomes a component.
  *
  * It parses the author's TEMPLATE in one pass, for the player looking at it: MiniMessage tags,
- * PlaceholderAPI placeholders, `<shift:N>`, `<image:...>` and `<gui_line>` together.
+ * PlaceholderAPI placeholders, `<shift:N>` and `<gui_line>` together.
  *
  * A PlaceholderAPI value is inserted as a COMPONENT, never read again as MiniMessage: a guild or
  * profile name such as `<shift:-500>` cannot shift a whole title. Legacy `§` codes in a value are
@@ -50,7 +50,7 @@ object GuiText {
      * as plain text (typo in a placeholder, missing extension).
      *
      * Same set as the engine's parser: standard tags EXCEPT `newline`/`br`, which it disables;
-     * its two own tags; `<shift>`/`<image>`/`<gui_line>`.
+     * its two own tags; `<shift>`/`<gui_line>`/`<gui_viewport>`.
      */
     fun isKnownTag(name: String): Boolean {
         val key = name.lowercase()
@@ -73,9 +73,8 @@ object GuiText {
     private val ENGINE_TAGS = setOf("confirmation_key", "line", GuiLineSpec.TAG)
 
     /**
-     * `<shift:N>` always (internal space font, or CraftEngine's own tag when installed);
-     * `<image:...>` by CraftEngine when present; `<gui_line>` always: without an alphabet in
-     * memory it leaves its content on the title line.
+     * `<shift:N>` (internal space font), `<gui_line>` (without an alphabet in memory it leaves its
+     * content on the title line) and `<gui_viewport:KEY>`; see [GuiTitleTags].
      */
     fun resolvers(): List<TagResolver> = GuiTitleTags.resolvers()
 

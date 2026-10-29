@@ -18,9 +18,8 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
  * (negative = backwards), in the `gui:space` font of the standalone pack
  * ([MagicDigitFontGenerator]) — the tag is therefore self-contained and never needed CraftEngine.
  *
- * Used by the title/item MiniMessage parsing in OpenGuiActionEntry. When CraftEngine IS present
- * its own `shift` and `image` tags take precedence, keeping existing packs unchanged; `gui_line`
- * has no CraftEngine counterpart and is always resolved here.
+ * Used by the title/item MiniMessage parsing in OpenGuiActionEntry, through [GuiTitleTags]. These
+ * tags are always the ones in charge, CraftEngine installed or not.
  */
 object GuiTagResolvers {
 

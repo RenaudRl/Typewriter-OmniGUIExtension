@@ -18,48 +18,110 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
 /**
- * Ships the GUI pack inside the pack of ItemsAdder. ItemsAdder has no event that takes an external pack, so the
- * content is dropped as files in the folder it reads its resource pack content from, then `iazip` rebuilds.
+ * Ships the GUI pack inside the pack of ItemsAdder, by one of two ways according to the version.
  *
- * API: ItemsAdder API 4.0.17 (Maven Central `beer.devs:itemsadder-api`, https://github.com/LoneDev6/API-ItemsAdder),
- * `ItemsAdderPackCompressedEvent` (read from the jar: the wiki does not list it; fired once its pack is zipped).
+ * ItemsAdder 5.x: the handler of `ItemsAdderPackCompressedEvent` sets the `assets/` files of the GUI zip as entries of
+ * the pack being built ([ItemsAdderEntryApi], found by reflection with the loader of the plugin; javap source there).
+ * The event is fired while the pack is collected, before it is zipped, so the build that fires it already holds the
+ * content. Nothing is dropped in ItemsAdder's folders, and the files an earlier load of this carrier dropped there are
+ * taken out by [release]. The receipt is what the handler injected (as [NexoCarrier] does), kept across reloads of
+ * Typewriter since ItemsAdder does not build again for them. `iazip` is still the [rebuildCommand]: the event only
+ * fires during a build, so content published after the last build needs one to enter the pack (that `iazip` reaches
+ * the code that fires the event is read from the bytecode, not run).
+ *
+ * ItemsAdder 4.x (the event has no `setEntry`): the content is dropped as files in the folder ItemsAdder reads its
+ * resource pack content from, then `iazip` rebuilds, and the receipt is read from the pack it built.
+ *
+ * API of 4.x: ItemsAdder API 4.0.17 (Maven Central `beer.devs:itemsadder-api`, https://github.com/LoneDev6/API-ItemsAdder),
+ * `ItemsAdderPackCompressedEvent` (read from the jar: the wiki does not list it).
  * Folder `plugins/ItemsAdder/contents/<namespace>/resourcepack/assets/...` and `/iazip`:
  * https://wiki.itemsadder.com/adding-content/merge-resourcepacks. Built pack `plugins/ItemsAdder/output/generated.zip`:
- * only a third-party doc says so (https://docs-a7j.pages.dev/en/iaup/overview/), to confirm on the bench.
+ * only a third-party doc says so (https://docs-a7j.pages.dev/en/iaup/overview/), and a constant `/output/generated.zip`
+ * was seen in the obfuscated class `itemsadder/m/d` of 5.0.0-beta-2; NOT confirmed, to confirm on the bench.
  * `pack.mcmeta` and `pack.png` stay out: ItemsAdder owns them.
  *
  * Only the folder [CONTENT_FOLDER] is ever written, and only the files a manifest says OmniGUI wrote are replaced
  * or deleted (see [sync]).
  */
-class ItemsAdderCarrier(
-    private val dataFolder: () -> Path? = { PluginProbe.dataFolder(PLUGIN_NAME) },
-    private val warn: (String) -> Unit = { logger.warning(it) },
+class ItemsAdderCarrier internal constructor(
+    private val dataFolder: () -> Path?,
+    private val warn: (String) -> Unit,
+    private val entryApi: () -> ItemsAdderEntryApi?,
 ) : PackCarrier {
+
+    @JvmOverloads // keeps the no-argument constructor of the previous API
+    constructor(
+        dataFolder: () -> Path? = { PluginProbe.dataFolder(PLUGIN_NAME) },
+        warn: (String) -> Unit = { logger.warning(it) },
+    ) : this(
+        dataFolder, warn,
+        { ItemsAdderEntryApi.probe(Bukkit.getPluginManager().getPlugin(PLUGIN_NAME)?.javaClass?.classLoader) },
+    )
 
     override val name = PLUGIN_NAME
     override val rebuildCommand = "iazip"
 
     private var listener: Listener? = null
 
+    /** Null on ItemsAdder 4.x: the files are dropped in its folder instead. Probed once, at first use. */
+    private val api: ItemsAdderEntryApi? by lazy(entryApi)
+
     /** A load publishes at each build: a problem with one path is said once, not at every reload of the page. */
     private val warned = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun warnOnce(message: String) {
+        if (warned.add(message)) warn(message)
+    }
 
     override fun open(plugin: Plugin, zip: Path, onBuilt: () -> Unit) {
         val registered = object : Listener {
             @EventHandler
-            fun onCompressed(@Suppress("UNUSED_PARAMETER") event: ItemsAdderPackCompressedEvent) = onBuilt()
+            fun onCompressed(event: ItemsAdderPackCompressedEvent) {
+                api?.let { inject(it, event, zip) }
+                onBuilt()
+            }
         }
         listener = registered
         Bukkit.getPluginManager().registerEvents(registered, plugin)
     }
 
+    /** Runs on the asynchronous build thread of ItemsAdder. [injected] is null when nothing (or not all) went in. */
+    private fun inject(entries: ItemsAdderEntryApi, event: Any, zip: Path) {
+        injected = when {
+            !Files.isRegularFile(zip) -> null // no GUI pack written yet: this build goes without it
+            else -> try {
+                entries.inject(event, zip, ::warnOnce)
+            } catch (failure: Exception) { // a handler that throws would keep onBuilt from being called; the cause is in the message
+                warnOnce("[GUI] ItemsAdder's pack event did not take the GUI pack ($failure): the pack is built without it.")
+                null
+            }
+        }
+    }
+
     override fun publish(content: GuiPackContent) {
-        val data = dataFolder() ?: return warn("[GUI] ItemsAdder data folder not found: the GUI pack was not handed over.")
-        val changed = sync(contentRoot(data), content.files) { if (warned.add(it)) warn(it) }
+        val data = dataFolder()
+        if (api != null) {
+            // The zip goes in through the event; what an earlier load dropped as files must not ship twice.
+            if (data != null) releaseDroppedFiles(data)
+            return
+        }
+        data ?: return warn("[GUI] ItemsAdder data folder not found: the GUI pack was not handed over.")
+        val changed = sync(contentRoot(data), content.files) { warnOnce(it) }
         if (changed) logger.info("[GUI] GUI pack files updated in ItemsAdder's contents/$CONTENT_FOLDER.")
     }
 
-    override fun builtFingerprint(): String? = dataFolder()?.let { PackFingerprint.readFrom(it.resolve("output").resolve("generated.zip")) }
+    private fun releaseDroppedFiles(data: Path) {
+        try {
+            if (release(contentRoot(data), warn)) {
+                logger.info("[GUI] The GUI files an earlier load dropped in ItemsAdder's contents/$CONTENT_FOLDER were taken out: its pack event carries the GUI pack now.")
+            }
+        } catch (failure: java.io.IOException) {
+            warn("[GUI] The GUI files could not be taken out of ItemsAdder's folder: $failure")
+        }
+    }
+
+    override fun builtFingerprint(): String? =
+        if (api != null) injected else dataFolder()?.let { PackFingerprint.readFrom(it.resolve("output").resolve("generated.zip")) }
 
     override fun close() {
         listener?.let(HandlerList::unregisterAll)
@@ -68,6 +130,13 @@ class ItemsAdderCarrier(
 
     companion object {
         const val PLUGIN_NAME = "ItemsAdder"
+
+        /** The event ItemsAdder fires while it builds its pack: its handlers may set entries on 5.x. */
+        const val PACK_COMPRESSED_EVENT = "dev.lone.itemsadder.api.Events.ItemsAdderPackCompressedEvent"
+
+        /** The stamp of what the handler last injected into a pack of ItemsAdder 5.x; kept across the reloads of Typewriter, see [NexoCarrier]. */
+        @Volatile
+        private var injected: String? = null
 
         /** The namespace folder OmniGUI owns under `contents/`. */
         const val CONTENT_FOLDER = "omnigui"

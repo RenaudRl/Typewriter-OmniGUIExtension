@@ -2271,8 +2271,10 @@ public final class btcrenaud/gui/editor/pack/carrier/ItemsAdderCarrier : btcrena
 	public static final field CONTENT_FOLDER Ljava/lang/String;
 	public static final field Companion Lbtcrenaud/gui/editor/pack/carrier/ItemsAdderCarrier$Companion;
 	public static final field MANIFEST Ljava/lang/String;
+	public static final field PACK_COMPRESSED_EVENT Ljava/lang/String;
 	public static final field PLUGIN_NAME Ljava/lang/String;
 	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun builtFingerprint ()Ljava/lang/String;
