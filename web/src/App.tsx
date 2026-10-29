@@ -24,6 +24,7 @@ import { findLayer } from './model/layerOps'
 import { newLayer, type LayerType } from './model/layers'
 import { attachToView, titleScopes } from './model/viewLayers'
 import { MenuCanvas } from './render/MenuCanvas'
+import { CanvasErrorBoundary } from './components/CanvasErrorBoundary'
 import { useActiveView } from './render/useActiveView'
 import { findSelectedMenu, useActiveDoc, useEditorStore } from './state/editorStore'
 import { unreferencedViewportWarnings, viewTitleEdits } from './state/savePatch'
@@ -492,7 +493,9 @@ export default function App() {
               )}
 
               <div className="canvas-scroll">
-                <MenuCanvas menu={selectedMenu} />
+                <CanvasErrorBoundary>
+                  <MenuCanvas menu={selectedMenu} />
+                </CanvasErrorBoundary>
               </div>
             </div>
           ) : (

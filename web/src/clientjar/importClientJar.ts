@@ -19,7 +19,10 @@ export interface ImportDeps {
   decodePng?: PngDecoder
 }
 
-const VersionFile = z.object({ name: z.string().optional(), id: z.string().optional() })
+/** Σ width x height of the imported images; the vanilla jar holds about 5 Mpx, so this is three times that. */
+export const MAX_TOTAL_PIXELS = 16 * 1024 * 1024
+
+const VersionFile =z.object({ name: z.string().optional(), id: z.string().optional() })
 const VERSION_LABEL = /^[\w .+-]{1,64}$/
 
 /**
@@ -32,12 +35,18 @@ const VERSION_LABEL = /^[\w .+-]{1,64}$/
  * @throws ClientJarError for any refusal; the previous import, if any, is then left untouched.
  */
 export async function importClientJar(file: Blob, { store, decodePng = browserPngDecoder }: ImportDeps): Promise<StoredClientJar> {
-  const extracted = await extractWhitelisted(blobZipSource(file))
+  // Each image is measured the moment it is extracted: an oversized one, or one past the pixel budget, stops the sweep.
+  let pixels = 0
+  const extracted = await extractWhitelisted(blobZipSource(file), (name, bytes) => {
+    if (!name.endsWith('.png')) return
+    const { width, height } = readPngSize(bytes, name)
+    pixels += width * height
+    if (pixels > MAX_TOTAL_PIXELS) throw new ClientJarError('png-pixels-too-large', name)
+  })
   const version = readVersion(extracted.get(VERSION_PATH))
   extracted.delete(VERSION_PATH)
 
   const images = [...extracted].filter(([name]) => name.endsWith('.png'))
-  images.forEach(([name, bytes]) => readPngSize(bytes, name))
   for (const [name, bytes] of images) {
     await decodePng(bytes).catch((cause) => {
       throw new ClientJarError('png-undecodable', name, { cause })

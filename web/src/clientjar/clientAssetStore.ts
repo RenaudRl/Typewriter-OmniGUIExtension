@@ -1,4 +1,6 @@
 import { ClientJarError } from './clientJarError'
+import { MAX_TOTAL_BYTES, MAX_WHITELISTED_ENTRIES, isWhitelisted } from './extractWhitelisted'
+import { readPngSize } from './pngHeader'
 
 /** What an import leaves in the browser: the jar's version and the whitelisted entries, by entry name. */
 export interface StoredClientJar {
@@ -22,10 +24,29 @@ const DATABASE = 'omnigui-client-assets'
 const OBJECT_STORE = 'jar'
 const CURRENT_KEY = 'current'
 
+/**
+ * What comes back from IndexedDB is not trusted any more than the jar it came from: the bounds of an import hold again
+ * (whitelisted names, entry count, total bytes, PNG headers). A record that breaks one is as good as no record.
+ */
 function isStoredClientJar(value: unknown): value is StoredClientJar {
   if (typeof value !== 'object' || value === null) return false
   const { version, assets } = value as Partial<StoredClientJar>
-  return typeof version === 'string' && assets instanceof Map && [...assets.values()].every((bytes) => bytes instanceof Uint8Array)
+  if (typeof version !== 'string' || !(assets instanceof Map) || assets.size > MAX_WHITELISTED_ENTRIES) return false
+
+  let total = 0
+  for (const [name, bytes] of assets) {
+    if (typeof name !== 'string' || !isWhitelisted(name) || !(bytes instanceof Uint8Array)) return false
+    total += bytes.length
+    if (total > MAX_TOTAL_BYTES) return false
+    if (name.endsWith('.png')) {
+      try {
+        readPngSize(bytes, name)
+      } catch {
+        return false
+      }
+    }
+  }
+  return true
 }
 
 /** The store backed by IndexedDB database `omnigui-client-assets`. [factory] is injected so tests need no browser. */
@@ -62,7 +83,10 @@ export function indexedDbClientAssetStore(factory: () => IDBFactory = () => inde
     async load() {
       try {
         const stored: unknown = await run('readonly', (store) => store.get(CURRENT_KEY))
-        return isStoredClientJar(stored) ? stored : null
+        if (isStoredClientJar(stored)) return stored
+        // A record that cannot be trusted is forgotten, so the next visit does not read it again.
+        if (stored !== undefined) await run('readwrite', (store) => store.delete(CURRENT_KEY))
+        return null
       } catch {
         return null
       }

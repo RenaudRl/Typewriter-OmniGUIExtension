@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getClientJar, setClientJar } from './clientAssets'
 import { indexedDbClientAssetStore, type ClientAssetStore, type StoredClientJar } from './clientAssetStore'
 import { ClientJarError } from './clientJarError'
-import { forgetClientJar, importClientJar, restoreClientJar } from './importClientJar'
+import { MAX_WHITELISTED_ENTRIES } from './extractWhitelisted'
+import { MAX_TOTAL_PIXELS, forgetClientJar, importClientJar, restoreClientJar } from './importClientJar'
 import { buildZip, pngHeader, type ZipEntrySpec } from './syntheticZip'
 
 const CONTAINER = 'assets/minecraft/textures/gui/container/furnace.png'
@@ -98,6 +99,27 @@ describe('importClientJar', () => {
     expect(getClientJar()).toBeNull()
   })
 
+  it('measures each image as it is extracted: a too-tall one is refused before the entries after it are read', async () => {
+    const tall = { name: 'assets/minecraft/textures/item/tall.png', data: pngHeader(1, 100_000) }
+    const broken = { name: 'assets/minecraft/textures/item/broken.png', data: pngHeader(1, 1), declaredSize: 1 } // corrupt-entry if it were read
+
+    await expect(importClientJar(await jarFile([ownJar()[0], tall, broken]), { store: memoryStore(), decodePng: decodeAll() })).rejects.toMatchObject({
+      code: 'png-too-large',
+    })
+  })
+
+  it('refuses images past the total pixel budget, each one being within bounds', async () => {
+    const side = Math.floor(Math.sqrt(MAX_TOTAL_PIXELS / 16)) // 16 of them fill the budget exactly
+    const square = (count: number) => Array.from({ length: count }, (_, i) => ({ name: `assets/minecraft/textures/item/p${i}.png`, data: pngHeader(side, side) }))
+    const store = memoryStore()
+
+    await expect(importClientJar(await jarFile([ownJar()[0], ...square(17)]), { store, decodePng: decodeAll() })).rejects.toMatchObject({
+      code: 'png-pixels-too-large',
+    })
+    expect(store.saved).toBeNull()
+    await expect(importClientJar(await jarFile([ownJar()[0], ...square(16)]), { store, decodePng: decodeAll() })).resolves.toBeDefined()
+  })
+
   it('refuses an image the decoder cannot read, and keeps the previous import', async () => {
     const store = memoryStore()
     await importClientJar(await jarFile(ownJar()), { store, decodePng: decodeAll() })
@@ -189,6 +211,51 @@ describe('indexedDbClientAssetStore', () => {
     database.close()
 
     expect(await indexedDbClientAssetStore(() => factory).load()).toBeNull()
+  })
+
+  describe('a stored record is checked again on load, and forgotten when it breaks a bound', () => {
+    async function rawRecord(factory: IDBFactory, put?: unknown): Promise<unknown> {
+      const open = factory.open('omnigui-client-assets', 1)
+      open.onupgradeneeded = () => open.result.createObjectStore('jar')
+      const database = await new Promise<IDBDatabase>((resolve) => {
+        open.onsuccess = () => resolve(open.result)
+      })
+      const request = await new Promise<IDBRequest>((resolve) => {
+        const transaction = database.transaction('jar', put === undefined ? 'readonly' : 'readwrite')
+        const request = put === undefined ? transaction.objectStore('jar').get('current') : transaction.objectStore('jar').put(put, 'current')
+        transaction.oncomplete = () => resolve(request)
+      })
+      database.close()
+      return request.result
+    }
+
+    const png = (width: number, height: number) => pngHeader(width, height)
+    const tooMany = new Map(Array.from({ length: MAX_WHITELISTED_ENTRIES + 1 }, (_, i) => [`assets/minecraft/textures/item/i${i}.png`, png(1, 1)]))
+    const bigPng = () => Object.assign(new Uint8Array(900 * 1024), png(1, 1)) // a valid header, then padding
+    const tooBig = new Map(Array.from({ length: 5 }, (_, i) => [`assets/minecraft/textures/item/b${i}.png`, bigPng()]))
+
+    it.each([
+      ['a name outside the whitelist', new Map([['assets/minecraft/textures/block/stone.png', png(16, 16)]])],
+      ['a name that is not a png of the whitelist', new Map([['net/minecraft/client/Main.class', new Uint8Array(4)]])],
+      ['an image whose header is not a png', new Map([[ITEM, new Uint8Array(40)]])],
+      ['an image too tall', new Map([[ITEM, png(1, 100_000)]])],
+      ['more entries than the cap', tooMany],
+      ['more than 4 MiB of bytes', tooBig],
+    ])('ignores and forgets a record with %s', async (_label, assets) => {
+      const factory = new IDBFactory()
+      await rawRecord(factory, { version: '1', assets })
+      const store = indexedDbClientAssetStore(() => factory)
+
+      expect(await store.load()).toBeNull()
+      expect(await rawRecord(factory)).toBeUndefined()
+    })
+
+    it('still loads a record that keeps every bound', async () => {
+      const factory = new IDBFactory()
+      await rawRecord(factory, { version: '1', assets: new Map([[ITEM, png(16, 16)], [PROVIDERS, text('{"providers":[]}')]]) })
+
+      expect((await indexedDbClientAssetStore(() => factory).load())?.version).toBe('1')
+    })
   })
 
   it('reports storage-unavailable when the browser has no IndexedDB', async () => {

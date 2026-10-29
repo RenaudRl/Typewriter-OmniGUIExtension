@@ -94,6 +94,9 @@ const SHEET_FILE = /^(?:minecraft:)?(font\/[a-z0-9_./-]+\.png)$/
 const TEXTURES_ROOT = 'assets/minecraft/textures/'
 /** A provider cannot name more cells than the code point space of a plane. */
 const MAX_CELLS = 65_536
+/** Rows of a provider and code points per row: a sheet is a grid of at most 256 x 256, checked BEFORE any row is spread. */
+const MAX_ROWS = 256
+const MAX_ROW_CODEPOINTS = 256
 
 function addProvider(glyphs: Map<number, BitmapGlyph>, provider: BitmapProvider, jar: LoadedClientJar): void {
   const match = SHEET_FILE.exec(provider.file)
@@ -110,9 +113,12 @@ function addProvider(glyphs: Map<number, BitmapGlyph>, provider: BitmapProvider,
     return // a damaged sheet costs its own glyphs, not the whole title
   }
 
+  // A code point is one or two UTF-16 units, so a row longer than twice the bound cannot be within it: no need to spread it.
+  if (provider.chars.length > MAX_ROWS || provider.chars.some((row) => row.length > 2 * MAX_ROW_CODEPOINTS)) return
   const rows = provider.chars.map((row) => [...row])
-  const columns = Math.max(0, ...rows.map((row) => row.length))
-  if (rows.length === 0 || columns === 0 || rows.length * columns > MAX_CELLS) return
+  let columns = 0
+  for (const row of rows) columns = Math.max(columns, row.length) // not Math.max(...rows): spread arguments are capped
+  if (rows.length === 0 || columns === 0 || columns > MAX_ROW_CODEPOINTS || rows.length * columns > MAX_CELLS) return
   const cellWidth = Math.floor(sheet.width / columns)
   const cellHeight = Math.floor(sheet.height / rows.length)
   if (cellWidth < 1 || cellHeight < 1) return
@@ -163,7 +169,12 @@ const clientFonts = new WeakMap<LoadedClientJar, TitleFont | null>()
 /** The font drawn from the jar's sheets, or `null` when the jar holds none (an old import, an unreadable `default.json`). */
 function clientTitleFont(jar: LoadedClientJar): TitleFont | null {
   if (clientFonts.has(jar)) return clientFonts.get(jar) ?? null
-  const glyphs = clientGlyphs(jar)
+  let glyphs: ReadonlyMap<number, BitmapGlyph>
+  try {
+    glyphs = clientGlyphs(jar)
+  } catch {
+    glyphs = new Map() // whatever a hostile default.json does, the title keeps a font: the jar just contributes none
+  }
   // A character the jar's sheets lack is drawn from the bundled sheet rather than left blank.
   const font: TitleFont | null =
     glyphs.size === 0 ? null : { source: 'client', glyph: (codepoint) => glyphs.get(codepoint) ?? FALLBACK_TITLE_FONT.glyph(codepoint) }

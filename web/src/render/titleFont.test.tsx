@@ -109,6 +109,47 @@ describe('selectTitleFont: B first, then the bundled sheet, then the TTF of the 
   })
 })
 
+describe('selectTitleFont: a hostile default.json never reaches the render', () => {
+  const ascii = (chars: string[]) => ({ type: 'bitmap', file: 'minecraft:font/ascii.png', ascent: 7, chars })
+
+  it('survives 349 000 empty rows (a 1 MiB file), which used to overflow Math.max(...rows)', () => {
+    const jar = jarOf([ascii(Array.from({ length: 349_000 }, () => ''))])
+    expect(() => selectTitleFont(jar, PUBLIC)).not.toThrow()
+    expect(selectTitleFont(jar, PUBLIC).source).toBe('fallback')
+    expect(selectTitleFont(jar, LEGACY_PROFILE).source).toBe('ttf')
+  })
+
+  it('refuses more than 256 rows or a row of more than 256 code points, and takes a row of exactly 256', () => {
+    const row = (columns: number) => Array.from({ length: columns }, (_, c) => String.fromCodePoint(0x4e00 + c)).join('')
+    /** A jar whose single sheet is big enough for cells to exist even past the bounds: only the bounds can refuse. */
+    const wideJar = (chars: string[]) => {
+      const jar = new LoadedClientJar({
+        version: '0',
+        assets: new Map([
+          [FONT_PROVIDERS_PATH, encode({ providers: [ascii(chars)] })],
+          [`${SHEETS}ascii.png`, pngHeader(512, 512)],
+        ]),
+      })
+      jars.push(jar)
+      return jar
+    }
+    expect(selectTitleFont(wideJar(Array.from({ length: 257 }, () => 'A')), PUBLIC).source).toBe('fallback')
+    expect(selectTitleFont(wideJar([row(257)]), PUBLIC).source).toBe('fallback')
+    expect(selectTitleFont(wideJar([row(256)]), PUBLIC).source).toBe('client')
+    // 200 astral code points are 400 UTF-16 units: counted in code points, not units.
+    expect(selectTitleFont(wideJar(['\u{1F600}'.repeat(200)]), PUBLIC).source).toBe('client')
+  })
+
+  it('falls back to the profile font when reading the jar throws', () => {
+    const jar = jarOf()
+    vi.spyOn(jar, 'bytes').mockImplementation(() => {
+      throw new RangeError('boom')
+    })
+    expect(selectTitleFont(jar, PUBLIC).source).toBe('fallback')
+    vi.restoreAllMocks()
+  })
+})
+
 describe('layoutTitle: the same x for B, the bundled sheet and the TTF', () => {
   const fonts = (): Record<string, TitleFont> => ({
     client: selectTitleFont(jarOf(), PUBLIC),

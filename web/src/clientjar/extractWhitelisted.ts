@@ -3,6 +3,10 @@ import { METHOD_DEFLATE, readCentralDirectory, type CentralEntry, type ZipSource
 
 export const MAX_ENTRY_BYTES = 1024 * 1024
 export const MAX_TOTAL_BYTES = 4 * 1024 * 1024
+/** A vanilla jar holds about a thousand whitelisted entries; this leaves room for a few versions' growth. */
+export const MAX_WHITELISTED_ENTRIES = 4096
+/** The decompressor is fed this much at a time: one slice can inflate to ~1000x its size, so the slice bounds the peak. */
+export const INFLATE_SLICE_BYTES = 16 * 1024
 
 export const CONTAINER_PREFIX = 'assets/minecraft/textures/gui/container/'
 export const FONT_PREFIX = 'assets/minecraft/textures/font/'
@@ -29,16 +33,22 @@ export function isWhitelisted(name: string): boolean {
  * The bytes of every whitelisted entry of [source], by entry name.
  *
  * The central directory is trusted for WHERE an entry is, never for how big it is: a deflated entry is counted while
- * it is inflated and the stream is cancelled the moment it passes [MAX_ENTRY_BYTES] or the running total passes
- * [MAX_TOTAL_BYTES]. The local header must agree with the directory (same method, same name), which closes the
+ * it is inflated (fed in [INFLATE_SLICE_BYTES] slices) and the stream is cancelled the moment it passes
+ * [MAX_ENTRY_BYTES] or the running total passes [MAX_TOTAL_BYTES]. More than [MAX_WHITELISTED_ENTRIES] whitelisted
+ * entries is refused before any is read. The local header must agree with the directory (same method, same name), which closes the
  * "two readers see two archives" trick.
  *
  * @throws ClientJarError for the first bound that breaks; nothing partial is returned.
  */
-export async function extractWhitelisted(source: ZipSource): Promise<Map<string, Uint8Array>> {
+export async function extractWhitelisted(
+  source: ZipSource,
+  /** Called with each entry the moment it is extracted; throwing refuses the jar before the next entry is read. */
+  onEntry?: (name: string, data: Uint8Array) => void,
+): Promise<Map<string, Uint8Array>> {
   const wanted = (await readCentralDirectory(source))
     .filter((entry) => isWhitelisted(entry.name))
     .sort((a, b) => a.localHeaderOffset - b.localHeaderOffset)
+  if (wanted.length > MAX_WHITELISTED_ENTRIES) throw new ClientJarError('too-many-entries', String(wanted.length))
   const nearby = windowed(source)
   const assets = new Map<string, Uint8Array>()
   let total = 0
@@ -48,6 +58,7 @@ export async function extractWhitelisted(source: ZipSource): Promise<Map<string,
     if (data.length !== entry.declaredSize) throw new ClientJarError('corrupt-entry', entry.name)
     total += data.length
     assets.set(entry.name, data)
+    onEntry?.(entry.name, data)
   }
   return assets
 }
@@ -95,25 +106,37 @@ async function readEntry(source: ZipSource, entry: CentralEntry, totalBudget: nu
 
 async function inflateBounded(compressed: Uint8Array, name: string, totalBudget: number): Promise<Uint8Array> {
   const limit = Math.min(MAX_ENTRY_BYTES, totalBudget)
-  const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const stream = new DecompressionStream('deflate-raw')
+  const writer = stream.writable.getWriter()
+  const reader = stream.readable.getReader()
   const chunks: Uint8Array[] = []
   let length = 0
+
+  // Fed by hand, slice by slice: a piped Blob hands over up to 1 MiB at once and the decompressor queues all of its
+  // output before the loop below gets to look at it. A failure here also fails the read, which is where it is reported.
+  const feeding = (async () => {
+    for (let at = 0; at < compressed.length; at += INFLATE_SLICE_BYTES) {
+      await writer.ready
+      await writer.write(compressed.subarray(at, at + INFLATE_SLICE_BYTES))
+    }
+    await writer.close()
+  })().catch(() => {})
 
   try {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
       length += value.length
-      if (length > limit) {
-        await reader.cancel()
-        throw new ClientJarError(length > MAX_ENTRY_BYTES ? 'entry-too-large' : 'total-too-large', name)
-      }
+      if (length > limit) throw new ClientJarError(length > MAX_ENTRY_BYTES ? 'entry-too-large' : 'total-too-large', name)
       chunks.push(value)
     }
   } catch (error) {
+    await Promise.allSettled([writer.abort(), reader.cancel()])
+    await feeding
     if (error instanceof ClientJarError) throw error
     throw new ClientJarError('corrupt-entry', name, { cause: error })
   }
+  await feeding
 
   const data = new Uint8Array(length)
   let at = 0

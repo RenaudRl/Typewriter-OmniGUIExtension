@@ -20,7 +20,8 @@ export const CLIENT_JAR_ERROR_TEXT = {
   'total-too-large': 'The textures to import are larger than the allowed total size.',
   'bad-png': 'A texture is not a valid PNG image.',
   'png-too-large': 'A texture image is larger than the allowed dimensions.',
-  'png-undecodable': 'A texture image could not be decoded.',
+  'png-pixels-too-large': 'The textures to import hold more pixels than the allowed total.',
+  'png-undecodable':'A texture image could not be decoded.',
   'not-a-client-jar': 'This archive is not a Minecraft client jar (no readable version.json).',
   'storage-unavailable': 'This browser could not store the textures (is private browsing on?).',
 } as const

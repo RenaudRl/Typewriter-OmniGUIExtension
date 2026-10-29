@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClientJarError, type ClientJarErrorCode } from './clientJarError'
-import { MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, extractWhitelisted, isWhitelisted } from './extractWhitelisted'
+import { INFLATE_SLICE_BYTES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES, MAX_WHITELISTED_ENTRIES, extractWhitelisted, isWhitelisted } from './extractWhitelisted'
 import { buildZip, deflateRaw, type ZipEntrySpec } from './syntheticZip'
 import { blobZipSource } from './zipCentralDirectory'
 
@@ -71,6 +71,78 @@ describe('extractWhitelisted', () => {
     const code = await refusalOf(extract([{ name: ITEM, data: bomb, declaredSize: 100 }]))
 
     expect(code).toBe('entry-too-large')
+  })
+
+  describe('feeding the decompressor', () => {
+    /** The real DecompressionStream, with every write to it recorded. Node's zlib cannot measure a browser's peak memory: this only watches the slicing. */
+    function recordWrites(): number[] {
+      const sizes: number[] = []
+      const Real = DecompressionStream
+      vi.stubGlobal(
+        'DecompressionStream',
+        class {
+          readonly readable: ReadableStream<Uint8Array>
+          readonly writable: WritableStream<Uint8Array>
+          constructor(format: CompressionFormat) {
+            const real = new Real(format)
+            const inner = real.writable.getWriter()
+            this.readable = real.readable as ReadableStream<Uint8Array>
+            this.writable = new WritableStream<Uint8Array>({
+              write: (chunk) => {
+                sizes.push(chunk.length)
+                return inner.write(chunk)
+              },
+              close: () => inner.close(),
+              abort: (reason) => inner.abort(reason),
+            })
+          }
+        },
+      )
+      return sizes
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    /** xorshift32 bytes: they do not deflate away. */
+    const noise = (length: number) => {
+      let state = 0x9e3779b9
+      return Uint8Array.from({ length }, () => {
+        state ^= state << 13
+        state ^= state >>> 17
+        state ^= state << 5
+        return state & 0xff
+      })
+    }
+
+    it('writes the compressed bytes in slices of at most 16 KiB, all of them', async () => {
+      const data = noise(100 * 1024)
+      const compressed = await deflateRaw(data)
+      expect(compressed.length).toBeGreaterThan(3 * INFLATE_SLICE_BYTES)
+      const writes = recordWrites()
+
+      expect((await extract([{ name: ITEM, data }])).get(ITEM)).toEqual(data)
+
+      expect(writes.length).toBeGreaterThan(3)
+      expect(Math.max(...writes)).toBeLessThanOrEqual(INFLATE_SLICE_BYTES)
+      expect(writes.reduce((sum, size) => sum + size, 0)).toBe(compressed.length)
+    })
+
+    it('stops feeding a bomb once it is refused', async () => {
+      const bomb = new Uint8Array(160 * 1024 * 1024)
+      const compressed = await deflateRaw(bomb)
+      const slices = Math.ceil(compressed.length / INFLATE_SLICE_BYTES)
+      expect(slices).toBeGreaterThan(8) // enough slices that "all of them" and "the first ones" differ
+      const writes = recordWrites()
+
+      expect(await refusalOf(extract([{ name: ITEM, data: bomb, declaredSize: 100 }]))).toBe('entry-too-large')
+
+      expect(writes.length).toBeLessThan(slices)
+    })
+  })
+
+  it('refuses more whitelisted entries than the cap, before reading any', async () => {
+    const entries = Array.from({ length: MAX_WHITELISTED_ENTRIES + 1 }, (_, i) => ({ name: `assets/minecraft/textures/item/i${i}.png`, method: 0, data: bytesOf(1) }))
+    expect(await refusalOf(extract(entries))).toBe('too-many-entries')
+    expect(await extract(entries.slice(0, MAX_WHITELISTED_ENTRIES))).toHaveProperty('size', MAX_WHITELISTED_ENTRIES)
   })
 
   it('accepts an entry of exactly 1 MiB and refuses one byte more', async () => {
