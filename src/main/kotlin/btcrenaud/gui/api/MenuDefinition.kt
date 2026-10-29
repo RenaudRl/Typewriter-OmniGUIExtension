@@ -20,7 +20,7 @@ data class MenuDefinition(
     val type: GuiType,
     @Help("Title displayed to the player. Supports MiniMessage formatting.")
     val title: net.kyori.adventure.text.Component? = null,
-    @Help("Raw MiniMessage title string, for re-parsing at render time with CraftEngine resolvers.")
+    @Help("Raw MiniMessage title string, re-parsed at render time so pack glyph tags resolve.")
     val rawTitle: String? = null,
     @Help("Size of the inventory (if type is CUSTOM). Must be a multiple of 9.")
     val size: InventorySize? = null,
