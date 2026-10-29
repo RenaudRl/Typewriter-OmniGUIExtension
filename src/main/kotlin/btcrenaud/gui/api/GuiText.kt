@@ -32,10 +32,23 @@ object GuiText {
     fun parse(template: String, viewer: Pointered?): Component {
         val player = viewer as? Player
         val audience = viewer as? Audience
+        return parse(template, player?.let { p -> { token: String -> token.parsePlaceholders(p) } }) { body, resolvers ->
+            if (audience != null) body.asMiniWithResolvers(audience, *resolvers) else body.asMiniWithResolvers(*resolvers)
+        }
+    }
+
+    /**
+     * [parse] with the placeholder value ([valueOf], `null` = no player, template untouched) and the
+     * MiniMessage render ([render], the engine in game) given, so the rule runs without a server.
+     */
+    internal fun parse(
+        template: String,
+        valueOf: ((String) -> String)?,
+        render: (String, Array<TagResolver>) -> Component,
+    ): Component {
         val extra = mutableListOf<TagResolver>()
-        val body = if (player == null) template else substitutePlaceholders(template, player, extra)
-        val resolvers = (resolvers() + extra).toTypedArray()
-        return if (audience != null) body.asMiniWithResolvers(audience, *resolvers) else body.asMiniWithResolvers(*resolvers)
+        val body = if (valueOf == null) template else substitutePlaceholders(template, extra, valueOf)
+        return render(body, (resolvers() + extra).toTypedArray())
     }
 
     /**
@@ -82,14 +95,8 @@ object GuiText {
 
     /**
      * [template] with every PlaceholderAPI token outside a tag replaced by `<gui_papi_N>`, whose
-     * component is added to [into]. A token PlaceholderAPI leaves unchanged stays as is.
-     */
-    private fun substitutePlaceholders(template: String, player: Player, into: MutableList<TagResolver>): String =
-        substitutePlaceholders(template, into) { it.parsePlaceholders(player) }
-
-    /**
-     * [substitutePlaceholders] with the value of a token given by [valueOf] (PlaceholderAPI in the
-     * game), so the rule runs without a server.
+     * component is added to [into]. A token PlaceholderAPI leaves unchanged stays as is. The value of a
+     * token is given by [valueOf] (PlaceholderAPI in the game), so the rule runs without a server.
      *
      * The "inside a tag" test is a heuristic: a literal `<` earlier in the text (`a < b %x%`) passes
      * for an open tag. The value then lands in the template as text and MiniMessage would read the

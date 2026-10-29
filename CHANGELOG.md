@@ -17,6 +17,13 @@
 - The editor and the command share one staging lock: a command run during an editor save answers "busy" instead of
   waiting.
 
+### New (title injection)
+
+- `TitleCompiler.compile(definition, viewport, viewer)`: parses the raw title template for the player, so a
+  PlaceholderAPI value (guild name, nickname) is inserted as text and can no longer inject `<shift>`, `<font>`,
+  `<gui_line>` or `<gui_viewport>`. Extensions must pass the raw template in `rawTitle` and stop pre-substituting
+  PlaceholderAPI. Open sessions already render this way; the two-argument `compile` is unchanged.
+
 ### New (editor: pack item icons)
 
 - New route `GET /item-textures?id=<namespace:path>` of the web editor: the 2D icon (PNG) of a custom item of
