@@ -85,7 +85,7 @@ class EditorHostItemTexturesTest {
 
         val health = http.send("GET", "/api/health").body
 
-        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game","icons.pack-items"]""" in health, health)
+        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game","states.three-valued","icons.pack-items"]""" in health, health)
     }
 
     @Test
