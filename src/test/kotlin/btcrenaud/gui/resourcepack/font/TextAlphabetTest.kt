@@ -1,8 +1,11 @@
 package btcrenaud.gui.resourcepack.font
 
+import btcrenaud.gui.EngineLoggerStub
 import net.kyori.adventure.key.Key
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,6 +13,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Alphabet advances follow the client: first provider wins, `chars` grid, `height` scale. */
 class TextAlphabetTest {
@@ -203,5 +207,30 @@ class TextAlphabetTest {
         assertSame(alphabet, TextAlphabets.load(flaky, source(null), warn = warnings::add))
         assertSame(alphabet, TextAlphabets.cached(flaky))
         assertEquals(1, warnings.size, "only the first failure, with no known alphabet, is reported")
+    }
+
+    @Test
+    fun `shutdown forgets the alphabets read`() {
+        val gone = Key.key("test", "cache_shutdown")
+        assertNotNull(TextAlphabets.load(gone, source(alphabetFont), warn = {}))
+        TextAlphabets.shutdown()
+        assertNull(TextAlphabets.cached(gone))
+    }
+
+    @Test
+    fun `a key whose first read failed is read again after a shutdown`() {
+        EngineLoggerStub.install()
+        val retried = Key.key("test", "cache_retry")
+        val reads = Semaphore(0)
+        val failing = object : AlphabetSource {
+            override fun font(key: Key): String? = null.also { reads.release() }
+            override fun texture(file: String): ByteArray? = null
+        }
+        TextAlphabets.warmUp(listOf(retried), failing)
+        assertTrue(reads.tryAcquire(10, TimeUnit.SECONDS), "first read")
+
+        TextAlphabets.shutdown()
+        TextAlphabets.warmUp(listOf(retried), failing)
+        assertTrue(reads.tryAcquire(10, TimeUnit.SECONDS), "a failed key is attempted again once the attempts are forgotten")
     }
 }

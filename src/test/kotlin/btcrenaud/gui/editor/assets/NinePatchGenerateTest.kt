@@ -5,6 +5,7 @@ import btcrenaud.gui.resourcepack.GlyphInfo
 import btcrenaud.gui.resourcepack.ResourcePackProvider
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import com.google.gson.JsonArray
+import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -91,6 +92,62 @@ class NinePatchGenerateTest {
         val written = NinePatchAssetGenerator.generate(root.resolve("assets"), registry(png(1025)), pagesWith(layer(20, 12)), warnings::add)
         assertEquals(0, written)
         assertTrue(warnings.single().contains("larger than"), warnings.toString())
+    }
+
+    private fun writePage(pages: Path, name: String, vararg layers: JsonObject) {
+        val page = JsonObject().apply {
+            add("entries", JsonArray().apply {
+                add(JsonObject().apply {
+                    addProperty("id", "menu_$name")
+                    add("_visual_layers", JsonArray().apply { layers.forEach { add(it) } })
+                })
+            })
+        }
+        Files.writeString(pages.resolve("$name.json"), page.toString())
+    }
+
+    private fun generate(pages: Path) =
+        NinePatchAssetGenerator.generate(root.resolve("assets"), registry(png(16)), pages, warnings::add)
+
+    @Test
+    fun `an unreadable page is reported and skipped, the other pages are generated`() {
+        val pages = root.resolve("pages").also(Files::createDirectories)
+        Files.writeString(pages.resolve("a_broken.json"), "{ not json")
+        writePage(pages, "b_good", layer(20, 12))
+
+        assertEquals(1, generate(pages))
+        assertTrue(warnings.any { it.contains("a_broken.json") }, warnings.toString())
+    }
+
+    @Test
+    fun `margins that are not an object do not stop the other layers`() {
+        val pages = root.resolve("pages").also(Files::createDirectories)
+        val arrayInsets = layer(20, 12).apply { add("ninePatchInsets", JsonArray()) }
+        val nullInsets = layer(24, 12).apply { add("ninePatchInsets", JsonNull.INSTANCE) }
+        writePage(pages, "page", arrayInsets, nullInsets, layer(28, 12))
+
+        assertEquals(3, generate(pages))
+    }
+
+    @Test
+    fun `a null mode does not stop the other layers`() {
+        val pages = root.resolve("pages").also(Files::createDirectories)
+        val nullMode = layer(20, 12).apply {
+            add("ninePatchEdgeMode", JsonNull.INSTANCE)
+            add("ninePatchCenterMode", JsonNull.INSTANCE)
+        }
+        writePage(pages, "page", nullMode, layer(28, 12))
+
+        assertEquals(2, generate(pages))
+    }
+
+    @Test
+    fun `a zero size is refused without stopping the other layers`() {
+        val pages = root.resolve("pages").also(Files::createDirectories)
+        writePage(pages, "page", layer(0, 12), layer(20, 0), layer(28, 12))
+
+        assertEquals(1, generate(pages))
+        assertEquals(2, warnings.count { it.contains("positive size") }, warnings.toString())
     }
 
     @Test

@@ -60,7 +60,18 @@ internal object VisualLayerValidator {
         if (source.isNullOrBlank()) {
             issues += Issue(Severity.ERROR, "visual.ninepatch.source.missing", "A nine-patch needs a source texture.", path = "$path/src")
         }
-        val insets = layer.get("ninePatchInsets")?.takeIf { it.isJsonObject }?.asJsonObject
+        // Present but mistyped (a JsonNull, an array, a number) is refused, not read as absent.
+        val rawInsets = layer.get("ninePatchInsets")
+        if (rawInsets != null && !rawInsets.isJsonObject) {
+            issues += Issue(Severity.ERROR, "visual.ninepatch.insets.invalid", "The margins of a nine-patch must be an object.", path = "$path/ninePatchInsets")
+        }
+        for (modeKey in listOf("ninePatchEdgeMode", "ninePatchCenterMode")) {
+            val mode = layer.get(modeKey)
+            if (mode != null && !(mode.isJsonPrimitive && mode.asJsonPrimitive.isString)) {
+                issues += Issue(Severity.ERROR, "visual.ninepatch.mode.invalid", "$modeKey must be a text.", path = "$path/$modeKey")
+            }
+        }
+        val insets = rawInsets?.takeIf { it.isJsonObject }?.asJsonObject
         val top = insets?.number("top") ?: DEFAULT_INSET
         val right = insets?.number("right") ?: DEFAULT_INSET
         val bottom = insets?.number("bottom") ?: DEFAULT_INSET

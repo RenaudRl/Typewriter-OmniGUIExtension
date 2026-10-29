@@ -15,6 +15,11 @@ sealed interface StateCondition {
         CONTAINS("contains"), HAS_PERMISSION("has_permission");
 
         companion object {
+            /** The operator named by [key] (its name, any case, or its symbol); null when it names none. */
+            fun fromKeyOrNull(key: String): Operator? =
+                entries.find { it.name.equals(key, ignoreCase = true) || it.symbol == key }
+
+            @Deprecated("Falls back to EQ on an unknown key, which opens a state; use fromKeyOrNull.")
             fun fromKey(key: String): Operator {
                 val found = entries.find { it.name.equals(key, ignoreCase = true) || it.symbol == key }
                 if (found == null && key.isNotBlank()) {

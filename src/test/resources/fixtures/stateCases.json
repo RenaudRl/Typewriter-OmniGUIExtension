@@ -1,5 +1,5 @@
 {
-  "_comment": "Table PARTAGEE de la semantique des conditions d'etat (tache 4.2). Le moteur fait foi (StateEvaluator.kt) : cette table est jouee par states.test.ts (vitest) ET StateCasesTest.kt (Kotlin, lit ce fichier par chemin relatif). Un cas ne change qu'avec le moteur. facts absents = fact inconnu. Tout ce qui est illisible (type inconnu ou absent, fact sans factKey, not sans condition) est FAUX : fail-closed.",
+  "_comment": "Table PARTAGEE de la semantique des conditions d'etat (tache 4.2). Le moteur fait foi (StateEvaluator.kt) : cette table est jouee par states.test.ts (vitest) ET StateCasesTest.kt (Kotlin, lit ce fichier par chemin relatif). Un cas ne change qu'avec le moteur. facts absents = fact inconnu. Tout ce qui est illisible ou indecidable est FAUX : fail-closed (type inconnu ou absent, fact sans factKey, operateur inconnu ou non textuel, not sans condition, not dont le sous-arbre contient une condition illisible, fact introuvable, HAS_PERMISSION sans cle). Un operateur absent ou blanc vaut EQ.",
   "conditionCases": [
     { "name": "EQ vrai", "condition": { "type": "fact", "factKey": "level", "operator": "EQ", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
     { "name": "EQ faux", "condition": { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
@@ -14,21 +14,31 @@
     { "name": "LTE vrai a egalite", "condition": { "type": "fact", "factKey": "level", "operator": "LTE", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
     { "name": "LTE faux", "condition": { "type": "fact", "factKey": "level", "operator": "LTE", "value": 4 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
 
-    { "name": "fact absent lu 0 : EQ 0 vrai", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 0 }, "facts": {}, "permissions": [], "expected": true },
-    { "name": "fact absent lu 0 : GT 0 faux", "condition": { "type": "fact", "factKey": "ghost", "operator": "GT", "value": 0 }, "facts": {}, "permissions": [], "expected": false },
-    { "name": "fact absent lu 0 : LT 1 vrai", "condition": { "type": "fact", "factKey": "ghost", "operator": "LT", "value": 1 }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "fact introuvable : EQ 0 faux (fail-closed)", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 0 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "fact introuvable : GT 0 faux", "condition": { "type": "fact", "factKey": "ghost", "operator": "GT", "value": 0 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "fact introuvable : LT 1 faux (fail-closed)", "condition": { "type": "fact", "factKey": "ghost", "operator": "LT", "value": 1 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "fact introuvable : NEQ faux (fail-closed)", "condition": { "type": "fact", "factKey": "ghost", "operator": "NEQ", "value": 1 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "fact introuvable dans un not : faux (indecidable, pas d'inversion)", "condition": { "type": "not", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 } }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "fact introuvable dans un or avec un enfant vrai : vrai", "condition": { "type": "or", "conditions": [ { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 }, { "type": "always" } ] }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "fact introuvable dans un or avec un enfant faux : faux", "condition": { "type": "or", "conditions": [ { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 }, { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 } ] }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "not(or(fact introuvable, faux)) : faux (indecidable)", "condition": { "type": "not", "condition": { "type": "or", "conditions": [ { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 }, { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 } ] } }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "fact introuvable dans un and avec un enfant faux : faux", "condition": { "type": "and", "conditions": [ { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 }, { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 } ] }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "not(and(fact introuvable, faux)) : vrai (le and est faux)", "condition": { "type": "not", "condition": { "type": "and", "conditions": [ { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": 1 }, { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 } ] } }, "facts": { "level": 5 }, "permissions": [], "expected": true },
 
     { "name": "operateur en minuscules", "condition": { "type": "fact", "factKey": "level", "operator": "gte", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
     { "name": "operateur par symbole >=", "condition": { "type": "fact", "factKey": "level", "operator": ">=", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
     { "name": "operateur par symbole !=", "condition": { "type": "fact", "factKey": "level", "operator": "!=", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
-    { "name": "operateur inconnu retombe sur EQ : egal", "condition": { "type": "fact", "factKey": "level", "operator": "BETWEEN", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
-    { "name": "operateur inconnu retombe sur EQ : different", "condition": { "type": "fact", "factKey": "level", "operator": "BETWEEN", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "operateur inconnu : faux meme a egalite (plus de repli EQ)", "condition": { "type": "fact", "factKey": "level", "operator": "BETWEEN", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "operateur inconnu : faux", "condition": { "type": "fact", "factKey": "level", "operator": "BETWEEN", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "operateur inconnu dans un not : faux (pas d'inversion)", "condition": { "type": "not", "condition": { "type": "fact", "factKey": "level", "operator": "BETWEEN", "value": 6 } }, "facts": { "level": 5 }, "permissions": [], "expected": false },
     { "name": "operateur absent retombe sur EQ", "condition": { "type": "fact", "factKey": "level", "value": 6 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
-    { "name": "operateur non textuel retombe sur EQ", "condition": { "type": "fact", "factKey": "level", "operator": 7, "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
-    { "name": "valeur absente lue 0 : fact absent", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ" }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "operateur absent retombe sur EQ : egal", "condition": { "type": "fact", "factKey": "level", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
+    { "name": "operateur blanc retombe sur EQ : egal", "condition": { "type": "fact", "factKey": "level", "operator": "", "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": true },
+    { "name": "operateur non textuel : faux (plus de repli EQ)", "condition": { "type": "fact", "factKey": "level", "operator": 7, "value": 5 }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "valeur absente lue 0 : fact introuvable est faux", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ" }, "facts": {}, "permissions": [], "expected": false },
     { "name": "valeur absente lue 0 : fact a 5", "condition": { "type": "fact", "factKey": "level", "operator": "EQ" }, "facts": { "level": 5 }, "permissions": [], "expected": false },
     { "name": "valeur textuelle lue 0 : fact a 5", "condition": { "type": "fact", "factKey": "level", "operator": "EQ", "value": "5" }, "facts": { "level": 5 }, "permissions": [], "expected": false },
-    { "name": "valeur textuelle lue 0 : fact absent", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": "5" }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "valeur textuelle lue 0 : fact introuvable est faux", "condition": { "type": "fact", "factKey": "ghost", "operator": "EQ", "value": "5" }, "facts": {}, "permissions": [], "expected": false },
     { "name": "valeur textuelle lue 0 dans un and : fact a 5", "condition": { "type": "and", "conditions": [ { "type": "fact", "factKey": "level", "operator": "EQ", "value": "5" } ] }, "facts": { "level": 5 }, "permissions": [], "expected": false },
     { "name": "valeur textuelle lue 0 dans un not : fact a 5", "condition": { "type": "not", "condition": { "type": "fact", "factKey": "level", "operator": "EQ", "value": "5" } }, "facts": { "level": 5 }, "permissions": [], "expected": true },
     { "name": "valeur fractionnaire tronquee", "condition": { "type": "fact", "factKey": "level", "operator": "EQ", "value": 2.7 }, "facts": { "level": 2 }, "permissions": [], "expected": true },
@@ -43,8 +53,9 @@
 
     { "name": "HAS_PERMISSION detenue", "condition": { "type": "fact", "factKey": "btc.vip", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": ["btc.vip"], "expected": true },
     { "name": "HAS_PERMISSION absente", "condition": { "type": "fact", "factKey": "btc.vip", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": ["btc.other"], "expected": false },
-    { "name": "HAS_PERMISSION a cle vide : aucune porte", "condition": { "type": "fact", "factKey": "", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": [], "expected": true },
-    { "name": "HAS_PERMISSION a cle blanche : aucune porte", "condition": { "type": "fact", "factKey": "  ", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "HAS_PERMISSION a cle vide : faux (fail-closed)", "condition": { "type": "fact", "factKey": "", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "HAS_PERMISSION a cle blanche : faux (fail-closed)", "condition": { "type": "fact", "factKey": "  ", "operator": "HAS_PERMISSION", "value": 0 }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "HAS_PERMISSION a cle vide dans un not : faux (pas d'inversion)", "condition": { "type": "not", "condition": { "type": "fact", "factKey": "", "operator": "HAS_PERMISSION", "value": 0 } }, "facts": {}, "permissions": [], "expected": false },
 
     { "name": "always", "condition": { "type": "always" }, "facts": {}, "permissions": [], "expected": true },
 
@@ -67,7 +78,12 @@
     { "name": "not d'une condition illisible reste faux (pas d'inversion)", "condition": { "type": "not", "condition": { "type": "xor" } }, "facts": {}, "permissions": [], "expected": false },
     { "name": "not(not(illisible)) reste faux", "condition": { "type": "not", "condition": { "type": "not", "condition": { "type": "xor" } } }, "facts": {}, "permissions": [], "expected": false },
     { "name": "and dont un enfant est illisible : faux", "condition": { "type": "and", "conditions": [ { "type": "always" }, { "type": "xor" } ] }, "facts": {}, "permissions": [], "expected": false },
-    { "name": "or dont un enfant est illisible et un autre vrai : vrai", "condition": { "type": "or", "conditions": [ { "type": "xor" }, { "type": "always" } ] }, "facts": {}, "permissions": [], "expected": true }
+    { "name": "or dont un enfant est illisible et un autre vrai : vrai", "condition": { "type": "or", "conditions": [ { "type": "xor" }, { "type": "always" } ] }, "facts": {}, "permissions": [], "expected": true },
+    { "name": "not(or(illisible, faux)) : faux, pas vrai (fail-closed)", "condition": { "type": "not", "condition": { "type": "or", "conditions": [ { "type": "xor" }, { "type": "fact", "factKey": "level", "operator": "EQ", "value": 6 } ] } }, "facts": { "level": 5 }, "permissions": [], "expected": false },
+    { "name": "not(or(illisible, vrai)) : faux", "condition": { "type": "not", "condition": { "type": "or", "conditions": [ { "type": "xor" }, { "type": "always" } ] } }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "not(and(vrai, illisible)) : faux, pas vrai (fail-closed)", "condition": { "type": "not", "condition": { "type": "and", "conditions": [ { "type": "always" }, { "type": "xor" } ] } }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "and(not(or(illisible)), vrai) : faux", "condition": { "type": "and", "conditions": [ { "type": "not", "condition": { "type": "or", "conditions": [ { "type": "xor" } ] } }, { "type": "always" } ] }, "facts": {}, "permissions": [], "expected": false },
+    { "name": "not(not(always)) reste vrai : l'identite de NEVER ne confond pas une ecriture reelle", "condition": { "type": "not", "condition": { "type": "not", "condition": { "type": "always" } } }, "facts": {}, "permissions": [], "expected": true }
   ],
   "stateCases": [
     {

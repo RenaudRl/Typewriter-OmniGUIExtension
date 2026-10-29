@@ -1,11 +1,11 @@
 package btcrenaud.gui.editor.states
 
-import btcrenaud.gui.api.PermissionGate
 import com.typewritermc.core.entries.Query
 import com.typewritermc.engine.paper.entry.entries.GroupId
 import com.typewritermc.engine.paper.entry.entries.ReadableFactEntry
 import com.typewritermc.engine.paper.logger
 import org.bukkit.entity.Player
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Evaluates [StateCondition] trees against a player.
@@ -13,8 +13,11 @@ import org.bukkit.entity.Player
  * A fact is read through its own entry ([ReadableFactEntry.readForPlayersGroup]): the entry knows
  * its group and its profile scope. The former lookup searched the player's group by reflection on
  * an API the engine does not expose, fell back to `global` without a word, and never saw a single
- * player fact. The `entryId` / `groupId` parameters of the older signatures are kept for source
- * compatibility and are no longer read.
+ * player fact. The `groupId` parameter of the older signatures is kept for source compatibility and
+ * is no longer read; `entryId` only names the menu in the warnings.
+ *
+ * Fail-closed: a condition that cannot be decided (unknown fact, `has_permission` without a key) is
+ * false, never "true for lack of information", and is reported once per menu.
  */
 class StateEvaluator {
 
@@ -28,53 +31,59 @@ class StateEvaluator {
     fun resolveActiveState(
         states: Map<String, MenuStateDefinition>,
         player: Player,
-    ): MenuStateDefinition? = pickActiveState(states) { evaluateAll(it.conditions, player) }
+    ): MenuStateDefinition? = resolveActiveState(states, player, UNKNOWN_ENTRY)
 
-    /** Same as [resolveActiveState] without the unused [entryId]; kept for existing callers. */
+    /** Same as the two-argument form; [entryId] only names the menu in the warnings. */
     fun resolveActiveState(
         states: Map<String, MenuStateDefinition>,
         player: Player,
         entryId: String,
-    ): MenuStateDefinition? = resolveActiveState(states, player)
+    ): MenuStateDefinition? = pickActiveState(states) { evaluateAllFor(it.conditions, player, entryId) }
 
     /**
      * Resolves active sub-states for the given parent state.
      */
     fun resolveActiveSubStates(state: MenuStateDefinition, player: Player): List<SubStateDefinition> =
-        activeSubStates(state) { evaluateAll(it, player) }
+        resolveActiveSubStates(state, player, UNKNOWN_ENTRY)
 
-    /** Same as the two-argument form; [entryId] is kept for existing callers. */
+    /** Same as the two-argument form; [entryId] only names the menu in the warnings. */
     fun resolveActiveSubStates(
         state: MenuStateDefinition,
         player: Player,
         entryId: String,
-    ): List<SubStateDefinition> = resolveActiveSubStates(state, player)
+    ): List<SubStateDefinition> = activeSubStates(state) { evaluateAllFor(it, player, entryId) }
 
     /**
      * Evaluates a list of conditions — all must be true (AND logic).
      */
     fun evaluateAll(conditions: List<StateCondition>, player: Player): Boolean =
-        conditions.all { evaluate(it, player) }
+        evaluateAllFor(conditions, player, UNKNOWN_ENTRY)
 
     fun evaluateAll(
         conditions: List<StateCondition>,
         player: Player,
         entryId: String,
         groupId: GroupId,
-    ): Boolean = evaluateAll(conditions, player)
+    ): Boolean = evaluateAllFor(conditions, player, entryId)
 
     /**
      * Evaluates a single condition recursively.
      */
     fun evaluate(condition: StateCondition, player: Player): Boolean =
-        evaluate(condition, { factValue(it, player) }, player::hasPermission)
+        evaluateFor(condition, player, UNKNOWN_ENTRY)
 
     fun evaluate(
         condition: StateCondition,
         player: Player,
         entryId: String,
         groupId: GroupId,
-    ): Boolean = evaluate(condition, player)
+    ): Boolean = evaluateFor(condition, player, entryId)
+
+    private fun evaluateAllFor(conditions: List<StateCondition>, player: Player, entryId: String): Boolean =
+        conditions.all { evaluateFor(it, player, entryId) }
+
+    private fun evaluateFor(condition: StateCondition, player: Player, entryId: String): Boolean =
+        evaluate(condition, { factValue(it, player) }, player::hasPermission) { warnOnce(entryId, it) }
 
     private fun factValue(factKey: String, player: Player): Int? = lookupFact(
         factKey,
@@ -83,6 +92,17 @@ class StateEvaluator {
     )?.readForPlayersGroup(player)?.value
 
     companion object {
+        private const val UNKNOWN_ENTRY = "?"
+
+        /** (entry, problem) pairs already reported: a condition is evaluated at every render. */
+        private val reported = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+        private fun warnOnce(entryId: String, problem: String) {
+            if (reported.add(entryId to problem)) {
+                logger.warning("[GUI-Editor] State condition of menu '$entryId' is never satisfied: $problem")
+            }
+        }
+
         /**
          * Highest priority first (ties keep declaration order); empty conditions always match.
          *
@@ -114,39 +134,73 @@ class StateEvaluator {
          * Evaluates one condition tree. The player is reduced to what the rules need — [readFact]
          * (null = unknown fact) and [hasPermission] — so the rules run, and are tested against the
          * web editor's copy (`stateCases.json`), without a server.
+         *
+         * Fail-closed: a condition that cannot be decided (unknown fact, `has_permission` without a
+         * node, a fact that throws) is neither true nor false, and `not` does not invert it; the tree
+         * answers false unless the rest of it decides otherwise (`or` with a true child, `and` with a
+         * false one). [report] receives what made a condition undecidable.
          */
         internal fun evaluate(
             condition: StateCondition,
             readFact: (String) -> Int?,
             hasPermission: (String) -> Boolean,
-        ): Boolean = when (condition) {
-            is StateCondition.FactCondition -> evaluateFact(condition, readFact, hasPermission)
-            is StateCondition.AndCondition -> condition.conditions.all { evaluate(it, readFact, hasPermission) }
-            is StateCondition.OrCondition -> condition.conditions.any { evaluate(it, readFact, hasPermission) }
-            is StateCondition.NotCondition -> !evaluate(condition.condition, readFact, hasPermission)
-            is StateCondition.AlwaysTrue -> true
+            report: (String) -> Unit = {},
+        ): Boolean = decide(condition, readFact, hasPermission, report) == true
+
+        /** The three-valued answer: null = undecidable. */
+        private fun decide(
+            condition: StateCondition,
+            readFact: (String) -> Int?,
+            hasPermission: (String) -> Boolean,
+            report: (String) -> Unit,
+        ): Boolean? {
+            fun decide(child: StateCondition) = decide(child, readFact, hasPermission, report)
+            return when (condition) {
+                is StateCondition.FactCondition -> decideFact(condition, readFact, hasPermission, report)
+                is StateCondition.AndCondition -> {
+                    val answers = condition.conditions.map { decide(it) }
+                    if (false in answers) false else if (null in answers) null else true
+                }
+                is StateCondition.OrCondition -> {
+                    val answers = condition.conditions.map { decide(it) }
+                    if (true in answers) true else if (null in answers) null else false
+                }
+                is StateCondition.NotCondition -> decide(condition.condition)?.not()
+                is StateCondition.AlwaysTrue -> true
+            }
         }
 
-        private fun evaluateFact(
+        private fun decideFact(
             condition: StateCondition.FactCondition,
             readFact: (String) -> Int?,
             hasPermission: (String) -> Boolean,
-        ): Boolean {
+            report: (String) -> Unit,
+        ): Boolean? {
+            val key = condition.factKey
             return runCatching {
                 when (condition.operator) {
-                    // Same rule as slot gates: a blank key is no condition, for everyone alike —
-                    // not "true for operators only", which is what Bukkit answers for `""`.
-                    StateCondition.Operator.HAS_PERMISSION -> PermissionGate.admits(condition.factKey, hasPermission)
-                    StateCondition.Operator.CONTAINS -> {
-                        val stringValue = readFact(condition.factKey)?.toString()
-                        stringValue?.contains(condition.value.toString()) == true
+                    // A state gated on a permission nobody named must not open to everyone.
+                    StateCondition.Operator.HAS_PERMISSION ->
+                        if (key.isBlank()) undecidable(report, "has_permission without a permission node")
+                        else hasPermission(key)
+                    else -> {
+                        val actual = readFact(key)
+                        when {
+                            actual == null -> undecidable(report, "unknown fact '$key'")
+                            condition.operator == StateCondition.Operator.CONTAINS ->
+                                actual.toString().contains(condition.value.toString())
+                            else -> compareValues(actual, condition.operator, condition.value)
+                        }
                     }
-                    // An unknown fact reads 0, as an unset fact does in Typewriter.
-                    else -> compareValues(readFact(condition.factKey) ?: 0, condition.operator, condition.value)
                 }
             }.onFailure {
-                logger.warning("[GUI-Editor] Failed to evaluate fact '${condition.factKey}': ${it.message}")
-            }.getOrDefault(false)
+                logger.warning("[GUI-Editor] Failed to evaluate fact '$key': ${it.message}")
+            }.getOrNull()
+        }
+
+        private fun undecidable(report: (String) -> Unit, problem: String): Boolean? {
+            report(problem)
+            return null
         }
 
         private fun compareValues(actual: Int, operator: StateCondition.Operator, expected: Int): Boolean {

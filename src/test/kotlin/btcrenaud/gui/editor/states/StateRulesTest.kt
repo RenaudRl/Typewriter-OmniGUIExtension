@@ -4,6 +4,9 @@ import btcrenaud.gui.EngineLoggerStub
 import btcrenaud.gui.api.CompositeLayout
 import btcrenaud.gui.api.PaginatedLayout
 import btcrenaud.gui.api.SimpleLayout
+import java.util.logging.Handler
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -130,6 +133,104 @@ class StateRulesTest {
         val conditions = MenuStateLoader.parseEntryStates(json).getValue("s").conditions
         assertEquals(2, conditions.size)
         assertSame(StateCondition.NEVER, conditions[1])
+    }
+
+    private val bogus = mapOf<String, Any>("type" to "bogus")
+
+    private fun fact(operator: Any?) = buildMap<String, Any> {
+        put("type", "fact"); put("factKey", "level"); put("value", 5)
+        if (operator != null) put("operator", operator)
+    }
+
+    @Test
+    fun `an unknown or non-text operator is unreadable, not EQ`() {
+        assertSame(StateCondition.NEVER, MenuStateLoader.parseCondition(fact("BETWEEN")))
+        assertSame(StateCondition.NEVER, MenuStateLoader.parseCondition(fact(7)))
+    }
+
+    @Test
+    fun `an absent or blank operator is EQ, a known one is read by name or symbol`() {
+        val eq = StateCondition.FactCondition("level", StateCondition.Operator.EQ, 5)
+        assertEquals(eq, MenuStateLoader.parseCondition(fact(null)))
+        assertEquals(eq, MenuStateLoader.parseCondition(fact("")))
+        assertEquals(
+            StateCondition.FactCondition("level", StateCondition.Operator.GTE, 5),
+            MenuStateLoader.parseCondition(fact(">=")),
+        )
+    }
+
+    @Test
+    fun `not over a subtree that holds an unreadable condition is never satisfied`() {
+        val or = mapOf("type" to "or", "conditions" to listOf(bogus, fact("EQ")))
+        val and = mapOf("type" to "and", "conditions" to listOf(bogus, fact("EQ")))
+        assertSame(StateCondition.NEVER, MenuStateLoader.parseCondition(mapOf("type" to "not", "condition" to or)))
+        assertSame(StateCondition.NEVER, MenuStateLoader.parseCondition(mapOf("type" to "not", "condition" to and)))
+        val deeper = mapOf("type" to "not", "condition" to mapOf("type" to "not", "condition" to or))
+        assertSame(StateCondition.NEVER, MenuStateLoader.parseCondition(deeper))
+    }
+
+    @Test
+    fun `an unreadable child alone keeps or and and as they are, a readable not still inverts`() {
+        val or = MenuStateLoader.parseCondition(mapOf("type" to "or", "conditions" to listOf(bogus, mapOf("type" to "always"))))
+        assertEquals(StateCondition.OrCondition(listOf(StateCondition.NEVER, StateCondition.AlwaysTrue)), or)
+        val notAlways = MenuStateLoader.parseCondition(mapOf("type" to "not", "condition" to mapOf("type" to "always")))
+        assertEquals(StateCondition.NotCondition(StateCondition.AlwaysTrue), notAlways)
+        assertEquals(false, notAlways === StateCondition.NEVER, "a written not(always) is a real condition")
+    }
+
+    @Test
+    fun `one unreadable condition is reported once, with the menu and the state`() {
+        val warnings = mutableListOf<String>()
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord) { warnings += record.message }
+            override fun flush() = Unit
+            override fun close() = Unit
+        }
+        val logger = Logger.getLogger("gui-test")
+        logger.addHandler(handler)
+        try {
+            val json = """{"s":{"id":"s","conditions":[{"type":"not","condition":{"type":"or","conditions":[{"type":"bogus"},{"type":"always"}]}}]}}"""
+            MenuStateLoader.parseEntryStates(json, "menu_a")
+        } finally {
+            logger.removeHandler(handler)
+        }
+        assertEquals(1, warnings.size, warnings.toString())
+        assertEquals(true, "menu 'menu_a' state 's'" in warnings.single(), warnings.single())
+    }
+
+    // ─── Evaluation: an undecidable condition is false and is not inverted ──
+
+    private fun evaluate(condition: StateCondition, report: (String) -> Unit = {}) =
+        StateEvaluator.evaluate(condition, { null }, { false }, report)
+
+    private fun unknownFact() = StateCondition.FactCondition("ghost", StateCondition.Operator.EQ, 0)
+
+    @Test
+    fun `an unknown fact is false, not zero, and is reported`() {
+        val reports = mutableListOf<String>()
+        assertEquals(false, evaluate(unknownFact(), reports::add))
+        assertEquals(listOf("unknown fact 'ghost'"), reports)
+    }
+
+    @Test
+    fun `has_permission without a node is false for everyone and is reported`() {
+        val reports = mutableListOf<String>()
+        val blank = StateCondition.FactCondition("", StateCondition.Operator.HAS_PERMISSION, 0)
+        assertEquals(false, StateEvaluator.evaluate(blank, { null }, { true }, reports::add))
+        assertEquals(1, reports.size)
+    }
+
+    @Test
+    fun `not does not invert an undecidable condition`() {
+        assertEquals(false, evaluate(StateCondition.NotCondition(unknownFact())))
+        assertEquals(false, evaluate(StateCondition.NotCondition(StateCondition.OrCondition(listOf(unknownFact(), StateCondition.NEVER)))))
+    }
+
+    @Test
+    fun `an undecidable child leaves the verdict to the other children`() {
+        assertEquals(true, evaluate(StateCondition.OrCondition(listOf(unknownFact(), StateCondition.AlwaysTrue))))
+        assertEquals(false, evaluate(StateCondition.AndCondition(listOf(unknownFact(), StateCondition.AlwaysTrue))))
+        assertEquals(true, evaluate(StateCondition.NotCondition(StateCondition.AndCondition(listOf(unknownFact(), StateCondition.NEVER)))))
     }
 
     @Test

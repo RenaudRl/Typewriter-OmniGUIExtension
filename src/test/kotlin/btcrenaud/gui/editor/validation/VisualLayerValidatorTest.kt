@@ -1,7 +1,9 @@
 package btcrenaud.gui.editor.validation
 
 import com.google.gson.JsonArray
+import com.google.gson.JsonNull
 import com.google.gson.JsonObject
+import com.google.gson.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -56,6 +58,44 @@ class VisualLayerValidatorTest {
         assertEquals(listOf("visual.ninepatch.size.too_large"), codes(ninePatch(width = 1025)))
         assertEquals(listOf("visual.ninepatch.size.too_large"), codes(ninePatch(height = 5000)))
         assertEquals(emptyList(), codes(ninePatch(width = 1024, height = 1024)))
+    }
+
+    @Test
+    fun `a nine-patch of size zero is refused`() {
+        assertEquals(
+            listOf("visual.ninepatch.width.invalid", "visual.ninepatch.width.too_small"),
+            codes(ninePatch(width = 0)),
+        )
+        assertEquals(
+            listOf("visual.ninepatch.height.invalid", "visual.ninepatch.height.too_small"),
+            codes(ninePatch(height = 0)),
+        )
+    }
+
+    @Test
+    fun `margins that are not an object are refused, null included`() {
+        for (notAnObject in listOf(JsonArray(), JsonNull.INSTANCE, JsonPrimitive(4), JsonPrimitive("4"))) {
+            assertEquals(
+                listOf("visual.ninepatch.insets.invalid"),
+                codes(ninePatch().apply { add("ninePatchInsets", notAnObject) }),
+                notAnObject.toString(),
+            )
+        }
+        assertEquals(emptyList(), codes(ninePatch().apply { add("ninePatchInsets", JsonObject()) }))
+    }
+
+    @Test
+    fun `a mode that is not a text is refused, null included`() {
+        for (key in listOf("ninePatchEdgeMode", "ninePatchCenterMode")) {
+            for (notText in listOf(JsonNull.INSTANCE, JsonPrimitive(1), JsonArray(), JsonObject())) {
+                assertEquals(
+                    listOf("visual.ninepatch.mode.invalid"),
+                    codes(ninePatch().apply { add(key, notText) }),
+                    "$key $notText",
+                )
+            }
+            assertEquals(emptyList(), codes(ninePatch().apply { addProperty(key, "repeat") }))
+        }
     }
 
     @Test

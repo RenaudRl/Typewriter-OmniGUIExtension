@@ -12,6 +12,7 @@ import com.typewritermc.engine.paper.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import net.kyori.adventure.key.InvalidKeyException
 import net.kyori.adventure.key.Key
@@ -182,7 +183,23 @@ object TextAlphabets {
     private val loaded = ConcurrentHashMap<Key, Loaded>()
     private val attempted = ConcurrentHashMap.newKeySet<Key>()
     private val warned = ConcurrentHashMap.newKeySet<Key>()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var scope = newScope()
+
+    private fun newScope() = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Forgets everything read or attempted and cancels the reads in flight. For the shutdown of the
+     * extension (and a reload): a key whose first read failed was never tried again, and the
+     * background reads outlived the classloader that started them. The object stays usable afterwards.
+     */
+    fun shutdown() {
+        scope.cancel()
+        scope = newScope()
+        attempted.clear()
+        loaded.clear()
+        warned.clear()
+    }
 
     private fun builtIn(key: Key): TextAlphabet? = if (key == VanillaAlphabet.KEY) VanillaAlphabet.alphabet else null
 
@@ -241,10 +258,13 @@ object TextAlphabets {
         return known.alphabet
     }
 
-    /** Reads [keys] in the background, so the first title that opens finds its alphabets in memory. */
-    fun warmUp(keys: Collection<Key>) {
+    /**
+     * Reads [keys] in the background, so the first title that opens finds its alphabets in memory.
+     * [source] is where they are read from: the CraftEngine packs unless a test says otherwise.
+     */
+    fun warmUp(keys: Collection<Key>, source: AlphabetSource = CraftEnginePackRoots) {
         keys.filter { it != VanillaAlphabet.KEY && !loaded.containsKey(it) && attempted.add(it) }
-            .forEach { key -> scope.launch { load(key) } }
+            .forEach { key -> scope.launch { load(key, source) } }
     }
 
     /** The alphabets of `GuiConfigEntry.textAlphabets`, in configuration order; an invalid key is dropped. */

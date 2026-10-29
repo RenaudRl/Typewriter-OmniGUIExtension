@@ -1,5 +1,6 @@
 package btcrenaud.gui.resourcepack.font
 
+import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.viewport.ViewportTitle
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import org.bukkit.Bukkit
@@ -36,10 +37,17 @@ object GuiTitleTags {
         }
     }
 
+    /**
+     * The pack providers whose glyphs `<gui_line>` measures: an image or a shift of the pack placed
+     * in a line advances by its own width, which the alphabet cannot know. Pack providers register
+     * here; while none does, such a glyph is measured as a missing character.
+     */
+    val registry = ResourcePackRegistry()
+
     /** Whether CraftEngine's `<shift>`/`<image>` are in charge. */
     fun usesCraftEngine(): Boolean = craftEngineResolvers.isNotEmpty()
 
     fun resolvers(): List<TagResolver> =
         craftEngineResolvers.ifEmpty { listOf(GuiTagResolvers.shift()) } +
-            GuiTagResolvers.line(registry = null) + ViewportTitle.resolver()
+            GuiTagResolvers.line(registry) + ViewportTitle.resolver()
 }

@@ -8,6 +8,7 @@ import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.pointer.Pointered
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import net.kyori.adventure.text.minimessage.tag.standard.StandardTags
@@ -85,12 +86,28 @@ object GuiText {
      * component is added to [into]. A token PlaceholderAPI leaves unchanged stays as is.
      */
     private fun substitutePlaceholders(template: String, player: Player, into: MutableList<TagResolver>): String =
+        substitutePlaceholders(template, into) { it.parsePlaceholders(player) }
+
+    /**
+     * [substitutePlaceholders] with the value of a token given by [valueOf] (PlaceholderAPI in the
+     * game), so the rule runs without a server.
+     *
+     * The "inside a tag" test is a heuristic: a literal `<` earlier in the text (`a < b %x%`) passes
+     * for an open tag. The value then lands in the template as text and MiniMessage would read the
+     * tags it carries, so it is escaped: a tag argument (`<color:%x%>`) is a plain word, which
+     * escaping leaves as it is.
+     */
+    internal fun substitutePlaceholders(
+        template: String,
+        into: MutableList<TagResolver>,
+        valueOf: (String) -> String,
+    ): String =
         PLACEHOLDER.replace(template) { match ->
-            val value = match.value.parsePlaceholders(player)
+            val value = valueOf(match.value)
             val insideTag = template.lastIndexOf('<', match.range.first) > template.lastIndexOf('>', match.range.first)
             when {
                 value == match.value -> match.value
-                insideTag -> value
+                insideTag -> MiniMessage.miniMessage().escapeTags(value)
                 else -> {
                     val tag = "gui_papi_${into.size}"
                     into += Placeholder.component(tag, LegacyComponentSerializer.legacySection().deserialize(value))

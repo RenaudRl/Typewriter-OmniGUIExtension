@@ -117,5 +117,6 @@ object Initializer : Initializable {
         // closed classloader — which then NoClassDefFoundErrors on every inventory event.
         DragAndDropService.shutdown()
         ScrollInputService.shutdown()
+        TextAlphabets.shutdown()
     }
 }

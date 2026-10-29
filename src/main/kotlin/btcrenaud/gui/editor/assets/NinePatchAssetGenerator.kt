@@ -55,21 +55,31 @@ object NinePatchAssetGenerator {
         runCatching {
             Files.list(pagesDir).use { stream ->
                 stream.filter { it.fileName.toString().endsWith(".json") }.forEach { pageFile ->
-                    val page = runCatching {
-                        Files.newBufferedReader(pageFile, StandardCharsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject }
-                    }.getOrNull() ?: return@forEach
-                    val entries = page.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
-                    entries.filterIsInstance<JsonObject>().forEach { entry ->
-                        val entryId = entry.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: "?"
-                        val layers = entry.get("_visual_layers")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
-                        walkLayers(layers) { layer ->
-                            if (generateLayer(layer, entryId, outputDir, registry, warn)) generated++
-                        }
-                    }
+                    // One page at a time: a faulty page is reported and skipped, the others are still generated.
+                    runCatching { generated += generatePage(pageFile, outputDir, registry, warn) }
+                        .onFailure { warn("[GUI-Editor] Nine-patch generation skipped page ${pageFile.fileName}: $it") }
                 }
             }
         }.onFailure {
             warn("[GUI-Editor] Nine-patch generation failed: ${it.message}")
+        }
+        return generated
+    }
+
+    private fun generatePage(pageFile: Path, outputDir: Path, registry: ResourcePackRegistry, warn: (String) -> Unit): Int {
+        val page = Files.newBufferedReader(pageFile, StandardCharsets.UTF_8).use { JsonParser.parseReader(it) }
+            .takeIf { it.isJsonObject }?.asJsonObject ?: return 0
+        val entries = page.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray ?: return 0
+        var generated = 0
+        entries.filterIsInstance<JsonObject>().forEach { entry ->
+            val entryId = entry.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: "?"
+            val layers = entry.get("_visual_layers")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
+            walkLayers(layers) { layer ->
+                val written = runCatching { generateLayer(layer, entryId, outputDir, registry, warn) }
+                    .onFailure { warn("[GUI-Editor] Nine-patch skipped in entry $entryId: $it") }
+                    .getOrDefault(false)
+                if (written) generated++
+            }
         }
         return generated
     }
@@ -81,8 +91,8 @@ object NinePatchAssetGenerator {
         registry: ResourcePackRegistry,
         warn: (String) -> Unit,
     ): Boolean {
-        val sourceId = layer.get("src")?.takeIf { it.isJsonPrimitive }?.asString
-            ?: layer.get("unicode")?.takeIf { it.isJsonPrimitive }?.asString?.let { unicode ->
+        val sourceId = layer.text("src")
+            ?: layer.text("unicode")?.let { unicode ->
                 registry.getAllAssets().firstOrNull { it.unicode == unicode }?.id
             }
         if (sourceId == null) {
@@ -91,8 +101,12 @@ object NinePatchAssetGenerator {
         }
         val width = layer.int("width", 1)
         val height = layer.int("height", 1)
-        val insets = Insets.from(layer.getAsJsonObject("ninePatchInsets"))
+        val insets = Insets.from(layer.insetsObject())
         val maxSide = ViewportLimits.MAX_SOURCE_SIDE
+        if (width < 1 || height < 1) {
+            warn("[GUI-Editor] Nine-patch invalid: ${width}x$height is not a positive size in entry $entryId.")
+            return false
+        }
         if (width > maxSide || height > maxSide) {
             warn("[GUI-Editor] Nine-patch too large: ${width}x$height > $maxSide in entry $entryId.")
             return false
@@ -116,9 +130,9 @@ object NinePatchAssetGenerator {
             width,
             height,
             insets,
-            layer.get("ninePatchEdgeMode")?.asString ?: "stretch",
-            layer.get("ninePatchCenterMode")?.asString ?: "stretch",
-            layer.get("ninePatchFill")?.asBoolean != false,
+            layer.text("ninePatchEdgeMode") ?: "stretch",
+            layer.text("ninePatchCenterMode") ?: "stretch",
+            layer.fill(),
             warn,
         ) ?: return false
         Files.write(outputDir.resolve("${key(layer)}.png"), png(image))
@@ -127,7 +141,7 @@ object NinePatchAssetGenerator {
 
     private fun walkLayers(layers: JsonArray, visitor: (JsonObject) -> Unit) {
         layers.filterIsInstance<JsonObject>().forEach { layer ->
-            if (layer.get("type")?.asString == "ninepatch") visitor(layer)
+            if (layer.text("type") == "ninepatch") visitor(layer)
             layer.get("children")?.takeIf { it.isJsonArray }?.asJsonArray?.let { walkLayers(it, visitor) }
         }
     }
@@ -227,9 +241,8 @@ object NinePatchAssetGenerator {
 
     /** Texture key; it must reproduce the goldens shared with `ninePatch.test.ts` (F2.6). */
     internal fun key(layer: JsonObject): String {
-        val insets = Insets.from(layer.getAsJsonObject("ninePatchInsets"))
-        val source = layer.get("src")?.takeIf { it.isJsonPrimitive }?.asString
-            ?: layer.get("unicode")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        val insets = Insets.from(layer.insetsObject())
+        val source = layer.text("src") ?: layer.text("unicode").orEmpty()
         val value = listOf(
             source,
             layer.int("width", 1),
@@ -238,15 +251,26 @@ object NinePatchAssetGenerator {
             insets.right,
             insets.bottom,
             insets.left,
-            layer.get("ninePatchEdgeMode")?.asString ?: "stretch",
-            layer.get("ninePatchCenterMode")?.asString ?: "stretch",
-            if (layer.get("ninePatchFill")?.asBoolean == false) "0" else "1",
+            layer.text("ninePatchEdgeMode") ?: "stretch",
+            layer.text("ninePatchCenterMode") ?: "stretch",
+            if (layer.fill()) "1" else "0",
         ).joinToString("|")
         return "%08x".format(fnv1a(value))
     }
 
+    // The readers below never throw on a mistyped field (a JsonNull, an array where an object is
+    // expected): such a field reads as absent, and the save-time validator is what refuses it.
+    private fun JsonObject.text(name: String): String? =
+        get(name)?.takeIf { it.isJsonPrimitive }?.asString
+
     private fun JsonObject.int(name: String, fallback: Int): Int =
-        get(name)?.takeIf { it.isJsonPrimitive }?.asInt ?: fallback
+        get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asInt ?: fallback
+
+    private fun JsonObject.insetsObject(): JsonObject? =
+        get("ninePatchInsets")?.takeIf { it.isJsonObject }?.asJsonObject
+
+    private fun JsonObject.fill(): Boolean =
+        get("ninePatchFill")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean != false
 
     internal data class Insets(val top: Int, val right: Int, val bottom: Int, val left: Int) {
         companion object {

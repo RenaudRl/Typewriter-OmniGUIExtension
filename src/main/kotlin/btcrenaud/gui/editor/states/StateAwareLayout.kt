@@ -22,11 +22,12 @@ import org.bukkit.inventory.meta.ItemMeta
  * layer overrides (visibility, texture, text, color, etc.) before
  * returning the slot list.
  *
- * [menuId] and [entryId] are kept for source compatibility; the rules no longer read them.
+ * [menuId] is kept for source compatibility; the rules no longer read it. [entryId] names the menu in
+ * the warnings of the evaluator.
  */
 class StateAwareLayout(
     @Suppress("unused") private val menuId: String,
-    @Suppress("unused") private val entryId: String,
+    private val entryId: String,
     private val states: Map<String, MenuStateDefinition>,
     private val baseLayout: MenuLayout
 ) : MenuLayout {
@@ -42,8 +43,8 @@ class StateAwareLayout(
     override fun getSlots(session: MenuSessionService.ActiveSession, viewport: Viewport): List<GuiSlot> {
         // `gui:state <id>` forces a state for the session, bypassing conditions.
         val activeState = session.forcedStateId?.let { states[it] }
-            ?: evaluator.resolveActiveState(states, session.player)
-        val activeSubStates = activeState?.let { evaluator.resolveActiveSubStates(it, session.player) }.orEmpty()
+            ?: evaluator.resolveActiveState(states, session.player, entryId)
+        val activeSubStates = activeState?.let { evaluator.resolveActiveSubStates(it, session.player, entryId) }.orEmpty()
 
         // Collect all overrides: every ancestor first, then state, then sub-states.
         // The old implementation only copied the immediate parent, so a three-level
