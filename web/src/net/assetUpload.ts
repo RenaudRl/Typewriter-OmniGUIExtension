@@ -47,8 +47,10 @@ export async function uploadCustomPng(file: Blob & { name: string }, fetchImpl: 
 
 function bodyCode(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined
-  const code = (body as { code?: unknown }).code
-  return typeof code === 'string' ? code : undefined
+  const { code, error } = body as { code?: unknown; error?: unknown }
+  // The host puts the stable code alone in `error` as well (never a sentence): same value, read either way.
+  if (typeof code === 'string') return code
+  return typeof error === 'string' && /^[A-Z_]+$/.test(error) ? error : undefined
 }
 
 function codeOfStatus(status: number): string {
@@ -59,6 +61,8 @@ function codeOfStatus(status: number): string {
       return 'FORBIDDEN'
     case 408:
       return 'TIMEOUT'
+    case 503:
+      return 'UNAVAILABLE'
     case 413:
       return 'TOO_LARGE'
     default:

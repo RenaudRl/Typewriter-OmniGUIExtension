@@ -47,6 +47,11 @@ export function uploadFailure(raw: unknown, fileName: string): string | null {
       return ui(`Import refusé par le serveur.`, `The server refused this page's request. Open the editor from the link shown in game.`)
     case 'TIMEOUT':
       return ui(`Import de ${name} trop lent : réessayez.`, `Importing ${name} took too long: try again.`)
+    case 'UNAVAILABLE':
+      return ui(
+        `Serveur occupé pendant l'import de ${name} : réessayez.`,
+        `The server is busy or could not check your permission while importing ${name}: try again shortly.`,
+      )
     case 'NETWORK':
       return ui(`Serveur injoignable pendant l'import de ${name}.`, `The server could not be reached while importing ${name}.`)
     default:

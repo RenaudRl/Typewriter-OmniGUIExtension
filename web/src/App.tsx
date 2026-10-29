@@ -19,7 +19,7 @@ import { TestPlayerPanel } from './components/TestPlayerPanel'
 import { ViewSelector } from './components/ViewSelector'
 import { containerMeta } from './model/container'
 import { isPublicProfile } from './net/health'
-import { ui } from './net/text'
+import { ui, validationText } from './net/text'
 import { findLayer } from './model/layerOps'
 import { newLayer, type LayerType } from './model/layers'
 import { attachToView, titleScopes } from './model/viewLayers'
@@ -462,7 +462,7 @@ export default function App() {
                   <ul>
                     {doc.validation.errors.map((issue, index) => (
                       <li key={`${issue.code}-${index}`}>
-                        <code>{issue.code}</code> {issue.message}
+                        <code>{issue.code}</code> {validationText(issue.code, issue.message)}
                       </li>
                     ))}
                   </ul>
@@ -475,7 +475,7 @@ export default function App() {
                   <ul>
                     {doc.validation.warnings.map((issue, index) => (
                       <li key={`${issue.code}-${index}`}>
-                        <code>{issue.code}</code> {issue.message}
+                        <code>{issue.code}</code> {validationText(issue.code, issue.message)}
                       </li>
                     ))}
                   </ul>

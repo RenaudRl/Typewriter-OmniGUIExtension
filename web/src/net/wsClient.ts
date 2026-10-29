@@ -22,6 +22,9 @@ const REQUEST_TIMEOUT_MS = 15_000
 const RECONNECT_BASE_DELAY_MS = 1_000
 const RECONNECT_MAX_DELAY_MS = 15_000
 
+/** Pause before reconnecting after a 1013 close (the host asked to try again later). */
+const TRY_AGAIN_DELAY_MS = 5_000
+
 /** The public host closes a socket (1009) whose message exceeds this many bytes. */
 export const PUBLIC_MAX_MESSAGE_BYTES = 1024 * 1024
 
@@ -129,7 +132,9 @@ class WsClient {
         return
       }
       this.setStatus('disconnected')
-      if (!this.manuallyClosed) this.scheduleReconnect()
+      // 1013 = try again later: the host could not check the permission in time (session kept) or is full. Come back
+      // after a pause, not at once.
+      if (!this.manuallyClosed) this.scheduleReconnect(event.code === 1013 && getProfile().kind === 'public' ? TRY_AGAIN_DELAY_MS : 0)
     }
 
     socket.onerror = () => {
@@ -161,10 +166,10 @@ class WsClient {
     this.setStatus('unauthorized')
   }
 
-  private scheduleReconnect(): void {
-    const delay = Math.min(
-      RECONNECT_BASE_DELAY_MS * 2 ** this.reconnectAttempt,
-      RECONNECT_MAX_DELAY_MS,
+  private scheduleReconnect(minDelayMs = 0): void {
+    const delay = Math.max(
+      minDelayMs,
+      Math.min(RECONNECT_BASE_DELAY_MS * 2 ** this.reconnectAttempt, RECONNECT_MAX_DELAY_MS),
     )
     this.reconnectAttempt += 1
     this.reconnectTimer = setTimeout(() => void this.reconnect(), delay)

@@ -103,6 +103,22 @@ describe('session mode (public profile)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('keeps the session on a 1013 close and reconnects only after a pause of at least 5 s', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: true })))
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+
+    lastSocket().drop(1013)
+    expect(statuses.at(-1)).toBe('disconnected')
+    await vi.advanceTimersByTimeAsync(4_900)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(statuses.at(-1)).toBe('disconnected')
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
   it('shows the sign-in state when the host restarted and lost the session', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: false })))
     setProfile(PUBLIC)

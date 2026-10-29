@@ -48,6 +48,9 @@ describe('uploadCustomPng', () => {
     [422, '{"success":false,"code":"BAD_DIMENSIONS"}', 'BAD_DIMENSIONS'],
     [408, '{"error":408}', 'TIMEOUT'],
     [401, '{"error":401}', 'UNAUTHORIZED'],
+    [503, '{"error":503}', 'UNAVAILABLE'],
+    [415, '{"success":false,"error":"NOT_PNG"}', 'NOT_PNG'],
+    [413, '{"success":false,"error":"Rejected: too big"}', 'TOO_LARGE'],
     [403, '{"error":403}', 'FORBIDDEN'],
   ])('maps HTTP %i to %s', async (status, body, code) => {
     const outcome = await uploadCustomPng(png('a.png'), (async () => new Response(body, { status })) as unknown as typeof fetch)
@@ -70,5 +73,6 @@ describe('uploadFailure texts', () => {
     expect(uploadFailure({ success: false, code: 'NOT_PNG' }, 'a.png')).toBe('"a.png" is not a valid PNG: import refused.')
     expect(uploadFailure({ success: false, code: 'BAD_DIMENSIONS' }, 'a.png')).toMatch(/1024 x 1024/)
     expect(uploadFailure({ success: true }, 'a.png')).toBeNull()
+    expect(uploadFailure({ success: false, code: 'UNAVAILABLE' }, 'a.png')).toMatch(/busy/)
   })
 })

@@ -52,7 +52,9 @@ import {
   type ValidationResult,
 } from '../protocol/messages'
 import { wsClient, type ConnectionStatus } from '../net/wsClient'
-import { describeError, ui } from '../net/text'
+import { isPublicProfile } from '../net/health'
+import { newMenuId } from '../model/menuId'
+import { describeError, failureOf, ui } from '../net/text'
 
 export type EditorMode = 'edit' | 'nav'
 
@@ -660,7 +662,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       }),
 
     createMenu: async (name, pageId, containerType) => {
-      const entryId = crypto.randomUUID()
+      // The public host takes ids of [a-z0-9_]+ only, unique over every page: a UUID with dashes is refused.
+      const entryId = isPublicProfile()
+        ? newMenuId(name, new Set(get().pages.flatMap((page) => page.entries.map((entry) => entry.entryId))))
+        : crypto.randomUUID()
       try {
         const raw = await wsClient.request('createMenu', {
           pageId,
@@ -674,13 +679,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
           },
         })
         const result = BridgeResultSchema.parse(raw)
-        if (!result.success) throw new Error(result.message ?? result.error ?? 'Échec de la création')
+        if (!result.success) throw failureOf(result, 'Échec de la création')
         const createdId = result.entryId ?? entryId
         await get().loadMenus()
         get().selectMenu(pageId, createdId)
         return createdId
       } catch (error) {
-        set({ saveError: error instanceof Error ? error.message : String(error) })
+        set({ saveError: describeError(error) })
         return null
       }
     },
@@ -880,7 +885,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
             await resyncAfterConflict(doc, result.conflicts ?? [])
             return
           }
-          throw new Error(result.message ?? result.error ?? 'Patch refusé')
+          throw failureOf(result, 'Patch refusé')
         }
         const current = latest()
         setActiveDoc({
@@ -946,7 +951,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       try {
         const raw = await wsClient.request('publish')
         const result = BridgeResultSchema.parse(raw)
-        if (!result.success) throw new Error(result.message ?? result.error ?? 'Échec de la publication')
+        if (!result.success) throw failureOf(result, 'Échec de la publication')
         // The public host reloads right after this answer: its socket closes, the client reconnects on its own.
         if (result.reloading) wsClient.expectReload()
         set({ saving: false, lastPublishedAt: Date.now() })
