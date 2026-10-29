@@ -44,9 +44,9 @@ internal class CustomAssetStore(val assetsDir: Path) {
         if (!size.withinLimits) {
             return Result.Rejected(Reason.BAD_DIMENSIONS, "${size.width} x ${size.height} pixels, at most ${PngHeader.MAX_SIDE} x ${PngHeader.MAX_SIDE}")
         }
-        if (!PngHeader.chunksWellFormed(bytes)) {
-            return Result.Rejected(Reason.NOT_PNG, "a chunk is malformed, not allowed (text, profile), or data follows IEND")
-        }
+        // What is written is the cleaned image: no text, profile or Exif chunk reaches the disk or the pack.
+        val clean = PngHeader.sanitized(bytes)
+            ?: return Result.Rejected(Reason.NOT_PNG, "a chunk is malformed or an unknown critical one, or data follows IEND")
 
         val safeName = normalize(name)
         if (!TextureIds.isValid("minecraft:gui/custom/$safeName.png")) {
@@ -75,7 +75,7 @@ internal class CustomAssetStore(val assetsDir: Path) {
                     )
                 }
             }
-            writeAtomically(file, bytes)
+            writeAtomically(file, clean)
             origins.setProperty(safeName, name)
             writeOrigins(origins)
             Result.Stored(file, safeName)

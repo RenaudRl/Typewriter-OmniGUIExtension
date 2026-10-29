@@ -36,39 +36,44 @@ internal object PngHeader {
     }
 
     /**
-     * Walks every chunk after the signature without decoding any: each length fits in what is left, each CRC matches,
-     * each type is in [ALLOWED_CHUNKS] (the critical chunks and the ancillary ones that carry no text, profile or
-     * code), `IHDR` comes first, at least one `IDAT`, and `IEND` comes last with nothing after it. A polyglot (an HTML or
-     * a ZIP glued after `IEND`, or hidden in a text chunk) is refused.
+     * The PNG rewritten with [KEPT_CHUNKS] only, or null when it is malformed. Walks every chunk without decoding any:
+     * each length fits in what is left, each CRC matches (dropped chunks included), each type is four letters, every
+     * critical chunk is a known one, `IHDR` comes first, at least one `IDAT`, and `IEND` comes last with nothing after
+     * it. Every other ancillary chunk (text, colour profile, Exif, animation) is dropped, not refused: common editors
+     * write them. A polyglot glued after `IEND` is refused; one hidden in an ancillary chunk never reaches the disk.
      */
-    fun chunksWellFormed(bytes: ByteArray): Boolean {
-        if (!hasSignature(bytes)) return false
+    fun sanitized(bytes: ByteArray): ByteArray? {
+        if (!hasSignature(bytes)) return null
+        val out = java.io.ByteArrayOutputStream(bytes.size).apply { write(bytes, 0, SIGNATURE.size) }
         var at = SIGNATURE.size
         var index = 0
         var sawData = false
         while (at + CHUNK_OVERHEAD <= bytes.size) {
             val length = int(bytes, at)
             // A negative length is one above 2^31 - 1; the Long sum cannot overflow.
-            if (length < 0 || at.toLong() + CHUNK_OVERHEAD + length > bytes.size) return false
+            if (length < 0 || at.toLong() + CHUNK_OVERHEAD + length > bytes.size) return null
             val type = String(bytes, at + 4, 4, Charsets.ISO_8859_1)
-            if (type !in ALLOWED_CHUNKS || (index == 0) != (type == "IHDR")) return false
+            if (!type.all { it in 'A'..'Z' || it in 'a'..'z' } || (index == 0) != (type == "IHDR")) return null
+            // Bit 5 of the first letter: uppercase is critical, and a decoder cannot skip an unknown critical chunk.
+            if (type[0].isUpperCase() && type !in CRITICAL_CHUNKS) return null
             val crc = java.util.zip.CRC32().apply { update(bytes, at + 4, 4 + length) }.value
-            if (crc != int(bytes, at + 8 + length).toLong() and 0xFFFFFFFFL) return false
+            if (crc != int(bytes, at + 8 + length).toLong() and 0xFFFFFFFFL) return null
+            if (type in KEPT_CHUNKS) out.write(bytes, at, CHUNK_OVERHEAD + length)
             at += CHUNK_OVERHEAD + length
             index++
             if (type == "IDAT") sawData = true
-            if (type == "IEND") return length == 0 && sawData && at == bytes.size
+            if (type == "IEND") return if (length == 0 && sawData && at == bytes.size) out.toByteArray() else null
         }
-        return false // ended without IEND
+        return null // ended without IEND
     }
 
     /** Length, type and CRC around the data of a chunk. */
     private const val CHUNK_OVERHEAD = 12
 
-    private val ALLOWED_CHUNKS = setOf(
-        "IHDR", "PLTE", "IDAT", "IEND",
-        "tRNS", "gAMA", "cHRM", "sRGB", "sBIT", "pHYs", "bKGD", "tIME",
-    )
+    private val CRITICAL_CHUNKS = setOf("IHDR", "PLTE", "IDAT", "IEND")
+
+    /** What a written image keeps: the critical chunks and the ancillary ones that only tune the rendering. */
+    private val KEPT_CHUNKS = CRITICAL_CHUNKS + setOf("tRNS", "gAMA", "cHRM", "sRGB", "sBIT", "pHYs", "bKGD", "tIME")
 
     private fun int(bytes: ByteArray, at: Int): Int =
         ((bytes[at].toInt() and 0xFF) shl 24) or ((bytes[at + 1].toInt() and 0xFF) shl 16) or

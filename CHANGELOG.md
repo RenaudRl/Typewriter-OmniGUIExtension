@@ -182,11 +182,13 @@
   text that reaches a log line (a patch path or op, a request type, an image name) is stripped of control characters
   and cut to 200 characters.
 - Every answer of the host carries `Cross-Origin-Resource-Policy: same-origin`.
-- An uploaded PNG is walked chunk by chunk (no decoding): every CRC must match, only `IHDR`, `PLTE`, `IDAT`, `IEND`,
-  `tRNS`, `gAMA`, `cHRM`, `sRGB`, `sBIT`, `pHYs`, `bKGD` and `tIME` are accepted, `IEND` must come last and nothing may
-  follow it, otherwise `415 NOT_PNG`. **An image exported with text metadata or a colour profile (`tEXt`, `iTXt`,
-  `zTXt`, `iCCP`, `eXIf`) is refused: export it without metadata.** The image is written to a `.tmp` file of the same
-  folder, then moved over the target in one atomic step.
+- An uploaded PNG is walked chunk by chunk (no decoding) and rewritten before it is stored: every CRC must match,
+  every critical chunk must be `IHDR`, `PLTE`, `IDAT` or `IEND`, `IEND` must come last and nothing may follow it,
+  otherwise `415 NOT_PNG`. The stored image keeps only those critical chunks and the rendering ones (`tRNS`, `gAMA`,
+  `cHRM`, `sRGB`, `sBIT`, `pHYs`, `bKGD`, `tIME`); every other ancillary chunk (`tEXt`, `iTXt`, `zTXt`, `iCCP`,
+  `eXIf`, animation...) is dropped, so an export of GIMP, Photoshop, Aseprite or Krita is accepted without its
+  metadata. The cleaned image is written to a `.tmp` file of the same folder, then moved over the target in one
+  atomic step.
 
 ### New (editor front)
 

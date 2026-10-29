@@ -158,24 +158,41 @@ class CustomAssetStoreTest {
     private fun withoutEnd(bytes: ByteArray) = bytes.copyOf(bytes.size - 12)
 
     @Test
-    fun `chunks - a polyglot, a text chunk, a bad CRC or a missing IEND is refused, a plain PNG with pHYs passes`() {
+    fun `chunks - text, profile and Exif chunks are stripped from the written image, rendering chunks are kept`() {
         val (store, dir) = newStore()
         val plain = png(2)
-        assertTrue(PngHeader.chunksWellFormed(plain))
-        assertTrue(PngHeader.chunksWellFormed(withoutEnd(plain) + chunk("pHYs", ByteArray(9)) + chunk("IEND")))
+        val phys = chunk("pHYs", ByteArray(9))
+        // Inserted after IHDR (8 + 25 bytes), where editors put them.
+        val exported = plain.copyOf(33) + chunk("iCCP", "sRGB\u0000\u0000xyz".toByteArray()) + phys +
+            chunk("tEXt", "Comment\u0000<script>alert(1)</script>".toByteArray()) + chunk("eXIf", ByteArray(6)) +
+            plain.copyOfRange(33, plain.size)
 
+        assertIs<CustomAssetStore.Result.Stored>(store.store("exported", exported))
+
+        val written = Files.readAllBytes(dir.resolve("custom/exported.png"))
+        assertContentEquals(plain.copyOf(33) + phys + plain.copyOfRange(33, plain.size), written)
+        val text = String(written, Charsets.ISO_8859_1)
+        listOf("iCCP", "tEXt", "eXIf", "<script>").forEach { assertTrue(it !in text, it) }
+        assertContentEquals(plain, PngHeader.sanitized(plain))
+    }
+
+    @Test
+    fun `chunks - a polyglot after IEND, a bad CRC, an unknown critical chunk or a missing IEND is refused`() {
+        val (store, dir) = newStore()
+        val plain = png(2)
         val refused = mapOf(
             "html after IEND" to plain + "<html><script>alert(1)</script>".toByteArray(),
             "a second IEND" to plain + chunk("IEND"),
-            "text chunk" to withoutEnd(plain) + chunk("tEXt", "Comment\u0000<script>".toByteArray()) + chunk("IEND"),
-            "colour profile" to withoutEnd(plain) + chunk("iCCP", ByteArray(8)) + chunk("IEND"),
+            "unknown critical chunk" to withoutEnd(plain) + chunk("XHTM", ByteArray(4)) + chunk("IEND"),
+            "type not made of letters" to withoutEnd(plain) + chunk("t3Xt", ByteArray(4)) + chunk("IEND"),
+            "bad CRC of a dropped chunk" to withoutEnd(plain) + chunk("tEXt", ByteArray(4)).also { it[it.size - 1]++ } + chunk("IEND"),
             "no IEND" to withoutEnd(plain),
             "bad CRC" to plain.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
             "length past the end" to withoutEnd(plain) + byteArrayOf(0x7F, 0, 0, 0) + "IEND".toByteArray(),
             "IEND with data" to withoutEnd(plain) + chunk("IEND", ByteArray(1)),
         )
         refused.forEach { (what, bytes) ->
-            assertTrue(!PngHeader.chunksWellFormed(bytes), what)
+            assertNull(PngHeader.sanitized(bytes), what)
             assertEquals(CustomAssetStore.Reason.NOT_PNG, assertIs<CustomAssetStore.Result.Rejected>(store.store("p", bytes)).reason, what)
         }
         assertTrue(Files.notExists(dir.resolve("custom/p.png")))
