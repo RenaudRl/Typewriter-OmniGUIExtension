@@ -2,6 +2,7 @@ package btcrenaud.gui.editor.web
 
 import btcrenaud.gui.GuiConstants
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.URI
 import java.net.URLClassLoader
 import java.util.jar.JarEntry
@@ -330,14 +331,57 @@ class EditorHostTest {
     }
 
     @Test
-    fun `bounds - requests beyond the in-flight limit get 503 until one ends`() {
+    fun `bounds - requests beyond the in-flight limit get 503 until one ends, statics and health hold no permit`() {
         val host = host(maxInFlight = 1)
         val (answer, socket) = http.openSocket(http.ownOrigin, login(host))
         socket.use {
             assertEquals(101, answer.status)
-            assertEquals(503, http.send("GET", "/api/health").status, "the open socket holds the only permit")
+            assertEquals(503, http.post("/api/session", """{"code":"x"}""").status, "the open socket holds the only permit")
+            assertEquals(200, http.send("GET", "/api/health").status, "health answers from memory without a permit")
+            assertEquals(200, http.send("GET", "/").status, "so do the static files")
         }
-        assertTrue(eventually { http.send("GET", "/api/health").status == 200 }, "the permit came back when the socket closed")
+        assertTrue(eventually { http.post("/api/session", """{"code":"x"}""").status == 401 }, "the permit came back when the socket closed")
+    }
+
+    @Test
+    fun `bounds - 64 POST without a body block neither a static GET nor the POST of another address group`() {
+        val host = host()
+        val stalled = List(EditorHost.MAX_IN_FLIGHT_REQUESTS) { http.stalledPost() }
+        try {
+            assertEquals(200, http.send("GET", "/").status, "a static file is served while the permits are held")
+            assertEquals(200, http.send("GET", "/api/health").status)
+            val otherGroup = http.post("/api/session", """{"code":"${codeOf(host.issueLink())}"}""", from = OTHER_GROUP)
+            assertEquals(200, otherGroup.status, "another address group still signs in")
+        } finally {
+            val answers = stalled.map { socket -> socket.use { http.readStatus(it) } }
+            assertTrue(answers.all { it == 408 || it == 503 }, "every stalled request ends with 408 or 503: $answers")
+            assertTrue(408 in answers && 503 in answers, "some were admitted and timed out (408), the rest were refused (503): $answers")
+        }
+    }
+
+    @Test
+    fun `bounds - one address group holds at most 8 body-reading requests, the 9th gets 503`() {
+        host()
+        val stalled = List(EditorHost.MAX_IN_FLIGHT_PER_GROUP) { http.stalledPost() }
+        try {
+            assertTrue(
+                eventually { http.post("/api/session", """{"code":"x"}""").status == 503 },
+                "the group is full once its 8 stalled requests are in",
+            )
+            assertEquals(401, http.post("/api/session", """{"code":"x"}""", from = OTHER_GROUP).status)
+        } finally {
+            stalled.forEach(Socket::close)
+        }
+        assertTrue(eventually { http.post("/api/session", """{"code":"x"}""").status == 401 }, "the group's permits came back")
+    }
+
+    @Test
+    fun `bounds - a body that does not come in about two seconds ends with 408`() {
+        host()
+        val started = System.nanoTime()
+        http.stalledPost().use { assertEquals(408, http.readStatus(it)) }
+        val seconds = (System.nanoTime() - started) / 1_000_000_000.0
+        assertTrue(seconds < 4.5, "took $seconds s")
     }
 
     // --- JSON et trames -----------------------------------------------------------------------------------------
@@ -501,6 +545,9 @@ class EditorHostTest {
     private companion object {
         const val TOKEN = "test-token-0123456789-abcdefghijklmnopqrstuvwxyz"
         const val EVENTUALLY_NANOS = 5_000_000_000L
+
+        /** Client source address that is another address group than 127.0.0.1 (the host still sees a loopback client). */
+        const val OTHER_GROUP = "127.0.0.2"
         val EMPTY_LOADER = object : ClassLoader(null) {}
     }
 }

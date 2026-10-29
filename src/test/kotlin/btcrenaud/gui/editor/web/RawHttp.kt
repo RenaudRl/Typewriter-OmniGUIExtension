@@ -2,6 +2,8 @@ package btcrenaud.gui.editor.web
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.SecureRandom
 import java.util.Base64
@@ -31,8 +33,8 @@ internal class RawHttp(private val port: Int) {
         host: String? = ownHost,
         headers: Map<String, String> = emptyMap(),
         body: ByteArray = ByteArray(0),
-    ): Response = Socket("127.0.0.1", port).use { socket ->
-        socket.soTimeout = TIMEOUT_MILLIS
+        from: String? = null,
+    ): Response = connect(from).use { socket ->
         writeHead(socket.getOutputStream(), method, path, host, headers + ("Connection" to "close"), body.size)
         socket.getOutputStream().write(body)
         socket.getOutputStream().flush()
@@ -40,7 +42,7 @@ internal class RawHttp(private val port: Int) {
     }
 
     /** A modifying request as the editor front sends it: own origin, request header, JSON body. */
-    fun post(path: String, json: String, origin: String? = ownOrigin, extra: Map<String, String> = emptyMap()): Response =
+    fun post(path: String, json: String, origin: String? = ownOrigin, extra: Map<String, String> = emptyMap(), from: String? = null): Response =
         send(
             "POST", path,
             headers = buildMap {
@@ -50,7 +52,31 @@ internal class RawHttp(private val port: Int) {
                 putAll(extra)
             },
             body = json.toByteArray(),
+            from = from,
         )
+
+    /**
+     * A valid-looking POST whose body never comes: the head announces [announcedLength] bytes and the connection stays
+     * open. The caller closes the socket, or reads the answer with [readStatus].
+     */
+    fun stalledPost(path: String = "/api/session", announcedLength: Int = 100, from: String? = null): Socket {
+        val socket = connect(from)
+        val headers = mapOf("Origin" to ownOrigin, EditorNames.REQUEST_HEADER to "1", "Content-Type" to "application/json")
+        writeHead(socket.getOutputStream(), "POST", path, ownHost, headers, announcedLength)
+        return socket
+    }
+
+    /** Status of the answer already on its way on [socket]. */
+    fun readStatus(socket: Socket): Int = readResponse(socket.getInputStream()).status
+
+    /** A client socket, bound to the loopback address [from] when given (127.0.0.2 is another address group). */
+    private fun connect(from: String?): Socket {
+        val socket = Socket()
+        socket.soTimeout = TIMEOUT_MILLIS
+        if (from != null) socket.bind(InetSocketAddress(InetAddress.getByName(from), 0))
+        socket.connect(InetSocketAddress("127.0.0.1", port))
+        return socket
+    }
 
     /** Opens a WebSocket; the caller closes the socket. Returns the handshake answer and the open socket. */
     fun openSocket(origin: String?, cookie: String?, path: String = "/ws", host: String = ownHost): Pair<Response, Socket> {

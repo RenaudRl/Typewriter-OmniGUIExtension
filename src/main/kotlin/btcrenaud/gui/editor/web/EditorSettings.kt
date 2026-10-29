@@ -115,6 +115,13 @@ internal data class EditorSettings(
                     "Never share it; prefer the one-time link of /tw ${EditorNames.COMMAND} ${EditorNames.SUBCOMMAND_EDITOR}.",
                     "${EditorNames.KEY_PUBLIC_URL}: the editor's own origin, scheme://host[:port] (https behind a proxy), never a path;",
                     "a path or any other malformed value keeps the editor off. Left empty, links use the bind address.",
+                    "${EditorNames.KEY_ALLOWED_HOSTS}: extra host names accepted in Host. Only the origin of ${EditorNames.KEY_PUBLIC_URL} is accepted",
+                    "as an https Origin: an https origin of another listed host is refused for sign-in, saves and the WebSocket.",
+                    "Public exposure: put a reverse proxy in front (nginx limit_conn, for example). The embedded server has no cap on",
+                    "TCP connections of its own; it only limits the requests in flight (8 body-reading requests per address, 64 in all).",
+                    "Behind a proxy every client shares the proxy's address, so those limits are shared too.",
+                    "Token sign-in: 10 failed attempts in a minute from one address (30 from all addresses together) block token",
+                    "sign-in until the minute slides; the one-time link from /tw ${EditorNames.COMMAND} ${EditorNames.SUBCOMMAND_EDITOR} keeps working meanwhile.",
                 ),
             )
             yaml.set(EditorNames.KEY_ENABLED, false)

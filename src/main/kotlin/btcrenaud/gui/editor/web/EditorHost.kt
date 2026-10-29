@@ -38,6 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.JarURLConnection
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -47,7 +48,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * `GET /api/health`, `POST|DELETE /api/session`, `GET /ws`, and the static files of `omnigui-editor/` in the jar (a
  * minimal page when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
  *
- * Every request first passes the guards (see [RequestGuards]): at most [maxInFlight] requests at once (503), `Host`
+ * Every request first passes the guards (see [RequestGuards]): POST, DELETE and WebSocket upgrades hold a permit
+ * (at most [maxInFlightPerGroup] body-reading ones per address group, [maxInFlight] overall, else 503; statics and
+ * `/api/health` hold none), `Host`
  * allowlist (421), `Origin` on POST, DELETE and any WebSocket upgrade whatever its path (403),
  * [EditorNames.REQUEST_HEADER] on POST and DELETE (403), the session cookie on any WebSocket upgrade (403, before the
  * upgrade), and a canonical path (404, see [RequestGuards.isCanonicalPath]). Every answer carries the CSP and `nosniff`.
@@ -63,11 +66,14 @@ internal class EditorHost(
     private val webRoot: ClassLoader = EditorHost::class.java.classLoader,
     /** Requests handled at once, open WebSocket upgrades included; beyond, 503. */
     private val maxInFlight: Int = MAX_IN_FLIGHT_REQUESTS,
+    /** State-changing requests handled at once for one address group; beyond, 503. */
+    private val maxInFlightPerGroup: Int = MAX_IN_FLIGHT_PER_GROUP,
 ) : AutoCloseable {
 
     private val guards = RequestGuards(settings.allowedHostNames, settings.publicBase)
     private val openSockets = AtomicInteger()
     private val inFlight = Semaphore(maxInFlight)
+    private val inFlightByGroup = ConcurrentHashMap<String, Int>()
     private var server: ApplicationEngine? = null
 
     /**
@@ -114,10 +120,11 @@ internal class EditorHost(
         }
         intercept(ApplicationCallPipeline.Plugins) {
             RequestGuards.SECURITY_HEADERS.forEach { (name, value) -> call.response.header(name, value) }
-            if (!inFlight.tryAcquire()) {
+            // Only what can wait on the client holds a permit; statics and /api/health answer from memory.
+            val permit = if (holdsPermit(call)) acquire(call) ?: run {
                 call.respondError(HttpStatusCode.ServiceUnavailable)
                 return@intercept finish()
-            }
+            } else null
             try {
                 val refused = rejection(call)
                 if (refused != null) {
@@ -126,7 +133,7 @@ internal class EditorHost(
                 }
                 proceed()
             } finally {
-                inFlight.release()
+                permit?.release()
             }
         }
         routing {
@@ -171,15 +178,62 @@ internal class EditorHost(
         }
     }
 
+    private fun ApplicationCall.changesState(): Boolean = request.httpMethod.let { it == HttpMethod.Post || it == HttpMethod.Delete }
+
+    /** By header, not by path: the router may map other spellings of the path to the socket handler. */
+    private fun ApplicationCall.opensSocket(): Boolean =
+        request.headers.getAll(HttpHeaders.Upgrade).orEmpty().any { it.contains(WEBSOCKET, ignoreCase = true) }
+
+    private fun holdsPermit(call: ApplicationCall): Boolean = call.changesState() || call.opensSocket()
+
+    /**
+     * A permit for a request that may wait on its client, or null when a ceiling is reached: first [maxInFlightPerGroup]
+     * body-reading requests per address group, then [maxInFlight] overall. A group that stalls its own requests cannot
+     * take the permits of the others. An upgrade is not counted per group: it is refused at once without a valid
+     * cookie, and at most [MAX_SOCKETS] valid ones stay open.
+     */
+    private fun acquire(call: ApplicationCall): Permit? {
+        val group = if (call.changesState()) SessionRateLimiter.groupOf(call.request.local.remoteAddress) else null
+        if (group != null && !enterGroup(group)) return null
+        if (!inFlight.tryAcquire()) {
+            group?.let(::leaveGroup)
+            return null
+        }
+        return Permit(group)
+    }
+
+    private fun enterGroup(group: String): Boolean {
+        var admitted = false
+        inFlightByGroup.compute(group) { _, running ->
+            val count = running ?: 0
+            if (count < maxInFlightPerGroup) {
+                admitted = true
+                count + 1
+            } else {
+                count
+            }
+        }
+        return admitted
+    }
+
+    private fun leaveGroup(group: String) {
+        inFlightByGroup.compute(group) { _, running -> if (running == null || running <= 1) null else running - 1 }
+    }
+
+    private inner class Permit(private val group: String?) {
+        fun release() {
+            inFlight.release()
+            group?.let(::leaveGroup)
+        }
+    }
+
     /** The status that refuses [call] before any route, or null when it may go on. */
     private fun rejection(call: ApplicationCall): HttpStatusCode? {
         val request = call.request
         val host = request.headers[HttpHeaders.Host]
         if (!guards.isHostAllowed(host)) return MISDIRECTED_REQUEST
-        val method = request.httpMethod
-        val changesState = method == HttpMethod.Post || method == HttpMethod.Delete
-        // By header, not by path: the router may map other spellings of the path to the socket handler.
-        val opensSocket = request.headers.getAll(HttpHeaders.Upgrade).orEmpty().any { it.contains(WEBSOCKET, ignoreCase = true) }
+        val changesState = call.changesState()
+        val opensSocket = call.opensSocket()
         if ((changesState || opensSocket) && !guards.isOriginAllowed(request.headers[HttpHeaders.Origin], host)) return HttpStatusCode.Forbidden
         if (changesState && request.headers[EditorNames.REQUEST_HEADER] != REQUEST_HEADER_VALUE) return HttpStatusCode.Forbidden
         if (opensSocket && !sessions.isValid(call.sessionId())) return HttpStatusCode.Forbidden
@@ -272,9 +326,14 @@ internal class EditorHost(
 
         /** Well above [MAX_SOCKETS] (an open socket may hold its permit) and what one admin's browser ever needs. */
         const val MAX_IN_FLIGHT_REQUESTS = 64
+
+        /** POST and DELETE at once from one address group (a client that never sends its body holds one for [BODY_TIMEOUT_MILLIS]). */
+        const val MAX_IN_FLIGHT_PER_GROUP = 8
         const val STOP_TIMEOUT_MILLIS = 2_000L
         private const val IDLE_TIMEOUT_SECONDS = 30
-        private const val BODY_TIMEOUT_MILLIS = 10_000L
+
+        /** A body is at most [MAX_SESSION_BODY_BYTES]: a slow client has no reason to take longer. */
+        private const val BODY_TIMEOUT_MILLIS = 2_000L
         private const val PING_PERIOD_MILLIS = 15_000L
         private const val SOCKET_TIMEOUT_MILLIS = 30_000L
         private const val NO_STORE = "no-store"
