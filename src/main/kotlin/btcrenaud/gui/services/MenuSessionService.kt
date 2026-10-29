@@ -91,7 +91,12 @@ object MenuSessionService : Listener {
 
     data class ActiveSession(
         val player: Player,
-        val definition: MenuDefinition,
+        /**
+         * Replaced in place by the auto-refresh when the definition can be rebuilt ([MenuDefinition.rebuild]).
+         * Volatile: the refresh writes it from the player's thread, click handlers and
+         * [refreshTitleFollowers] read it from other threads.
+         */
+        @Volatile var definition: MenuDefinition,
         var viewport: Viewport,
         var history: Stack<MenuDefinition> = Stack(),
         var stateId: Int = 0,
@@ -136,6 +141,19 @@ object MenuSessionService : Listener {
 
         /** The state whose forced page (`activePage`) was already applied; `null` outside such a state. */
         var pageStateAppliedFor: String? = null
+
+        /**
+         * The title the client shows for this session, `null` until a render has set it. Compared as a
+         * full Component, never as legacy text ([TitleCompiler.differs]). In the body, not the
+         * constructor, so the signature of this class does not change.
+         */
+        internal var lastTitle: Component? = null
+
+        /** [System.nanoTime] of the last title resend that left, for the auto-refresh interval; `null` = none yet. */
+        internal var lastTitleSentAt: Long? = null
+
+        /** Rebuild failures already reported for this session, by cause: one warning each, not one per tick. */
+        internal val reportedRebuildFailures: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     }
 
     /**
@@ -160,6 +178,39 @@ object MenuSessionService : Listener {
     fun hasActiveSession(player: Player): Boolean = activeSessions.containsKey(player.uniqueId)
     fun getSession(player: Player): ActiveSession? = activeSessions[player.uniqueId]
     fun getAllSessions(): Collection<ActiveSession> = activeSessions.values
+
+    /**
+     * Rebuilds the session's definition so the next paint re-resolves names, lore and placeholders.
+     * Pages, scroll, selections and forced state live on the session and are kept. The window title
+     * follows too when [MenuDefinition.followsTitle] is set (see [resendTitleIfChanged]); otherwise it is
+     * only sent when a window opens.
+     */
+    private fun refreshDefinition(session: ActiveSession) {
+        val rebuild = session.definition.rebuild ?: return
+        runCatching(rebuild)
+            .onSuccess { session.definition = it }
+            .onFailure {
+                // Every refresh tick would repeat the same failure: report each cause once per session.
+                if (!session.reportedRebuildFailures.add("${it::class.java.name}:${it.message}")) return
+                plugin.logger.log(
+                    java.util.logging.Level.WARNING,
+                    "[MenuSession] Menu '${session.definition.id}' could not be rebuilt on refresh; keeping its previous content (reported once per cause).",
+                    it,
+                )
+            }
+    }
+
+    /**
+     * Repaints every open menu that follows its title. To call when something its title is made of was
+     * replaced from outside the menu: the baked viewport frames ([ViewportFrames.replace]) after a pack
+     * build, so a title compiled before they existed (or with the previous ones) is resent. Safe from any
+     * thread: each repaint is scheduled on its player. A menu whose title did not change sends nothing.
+     */
+    fun refreshTitleFollowers() {
+        activeSessions.values
+            .filter { TitleCompiler.followsTitle(it.definition) }
+            .forEach { refresh(it.player) }
+    }
 
     fun initialize(plugin: Plugin) {
         this.plugin = plugin
@@ -252,7 +303,8 @@ object MenuSessionService : Listener {
                 if (activeSessions[player.uniqueId] !== session) {
                     task.cancel()
                 } else {
-                    render(player, session)
+                    refreshDefinition(session)
+                    render(player, session, TitleResend.PACED)
                 }
             }, null, autoRefreshTicks, autoRefreshTicks)
         }
@@ -358,7 +410,10 @@ object MenuSessionService : Listener {
         }
     }
 
-    private fun render(player: Player, session: ActiveSession) {
+    /** How a repaint treats a changed title: at once (an action of the player), or at the menu's own pace (auto-refresh). */
+    private enum class TitleResend { IMMEDIATE, PACED }
+
+    private fun render(player: Player, session: ActiveSession, titleResend: TitleResend = TitleResend.IMMEDIATE) {
         // Resolve items and reactive state
         val rawSlots = session.definition.layout.getSlots(session, session.viewport)
         
@@ -506,6 +561,7 @@ object MenuSessionService : Listener {
                     session.openPending = false
                     if (activeSessions[player.uniqueId] === session) {
                         session.currentInventory = inventory
+                        session.lastTitle = GuiFactory.shownTitle(inventory)
                         session.isTransitioning = false
                         if (session.renderQueuedWhilePending) {
                             session.renderQueuedWhilePending = false
@@ -543,6 +599,7 @@ object MenuSessionService : Listener {
                     top.getItem(index)?.type?.isAir != false
                 }
                 for ((index, item) in writes) top.setItem(index, item)
+                resendTitleIfChanged(player, session, finalTitle, titleResend)
                 player.updateInventory()
                 session.isTransitioning = false
             } else {
@@ -563,6 +620,7 @@ object MenuSessionService : Listener {
                     session.openPending = false
                     if (activeSessions[player.uniqueId] === session) {
                         session.currentInventory = inventory
+                        session.lastTitle = GuiFactory.shownTitle(inventory)
                         session.isTransitioning = false
                         if (session.renderQueuedWhilePending) {
                             session.renderQueuedWhilePending = false
@@ -574,6 +632,32 @@ object MenuSessionService : Listener {
             session.lastSlots = newItems
         } else {
             session.isTransitioning = false // Nothing to open (Book/Merchant handle their own view)
+        }
+    }
+
+    /**
+     * Resends the title on the already-open window when the menu follows it and it changed.
+     *
+     * A tick without change costs one Component comparison and no packet. A resend, though, reopens the
+     * window client-side and resyncs all its content: it goes out on a real change only, never "just in
+     * case". Runs on the player's thread, like the neighbouring item writes.
+     *
+     * A [TitleResend.PACED] repaint (auto-refresh) waits for [MenuDefinition.titleResendMinTicks] since the
+     * last resend; the title is then simply sent by a later tick.
+     */
+    private fun resendTitleIfChanged(player: Player, session: ActiveSession, finalTitle: Component, titleResend: TitleResend) {
+        val definition = session.definition
+        val sinceLastSent = session.lastTitleSentAt?.let { System.nanoTime() - it }
+        val paced = titleResend == TitleResend.PACED &&
+            TitleCompiler.withinMinInterval(sinceLastSent, definition.titleResendMinTicks)
+        if (paced) return
+        // Kept only if it left: otherwise the next render must retry, not believe the screen is up to date.
+        session.lastTitle = TitleCompiler.resendIfChanged(
+            TitleCompiler.followsTitle(definition),
+            session.lastTitle,
+            finalTitle,
+        ) { title ->
+            GuiFactory.retitle(player, title).also { left -> if (left) session.lastTitleSentAt = System.nanoTime() }
         }
     }
 

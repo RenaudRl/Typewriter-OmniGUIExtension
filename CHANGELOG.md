@@ -30,6 +30,25 @@
 - Only the Standalone pack is produced for now. CraftEngine, Nexo and ItemsAdder injection comes with the
   provider work; on a server running one of them, leave hosting off.
 
+### New (live title)
+
+- An open menu now keeps its compiled title in step without reopening the inventory: a view change or a
+  `gui:viewport` scroll resends it, and only when it really changed. The title is sent as the compiled
+  Component, so its fonts, `<shift>` and images survive; the former update went through legacy text and
+  dropped them. Needs PacketEvents (already required by Typewriter): without it the title is left as
+  opened (logged at startup) rather than sent as legacy text.
+- New `open_gui` fields `autoRefreshTitle` (default OFF, so existing menus behave as before) and
+  `autoRefreshTitleMinTicks` (default 10, minimum 1). With `autoRefreshTicks` above 0 and `autoRefreshTitle`
+  on, the menu is rebuilt at each refresh, so names, lore and placeholders (a timer in the title) are
+  re-resolved, and a changed title is resent at most every `autoRefreshTitleMinTicks` ticks. Scroll, page and
+  forced state are kept. Instance state of a rebuilt layout restarts with it: for example the
+  once-per-cause warnings of `LeaderboardLayout` (`reportedFailures`) are repeated after each rebuild.
+  A menu with `autoRefreshTitle` off keeps the older refresh (items re-resolved through their providers);
+  a `<gui_viewport>` title it carries is resent at most every `autoRefreshTitleMinTicks` ticks too, except
+  right after a `gui:viewport` scroll, which is immediate.
+- When the resource pack is rebuilt (load, reload, published page), open menus whose title shows a viewport
+  are repainted so they pick up the new frames.
+
 ### Behaviour changes (menu states)
 
 - When no state of a menu passes, the menu shows its base layout: the former fallback to the `default`

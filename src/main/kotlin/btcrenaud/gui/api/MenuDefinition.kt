@@ -46,14 +46,50 @@ data class MenuDefinition(
     var extendToPlayerInventory: Boolean = false
 
     /**
-     * Whether an open menu keeps its title in step with the placeholders / viewports it holds
-     * (resent when the compiled title changes). Set after construction like [extendToPlayerInventory],
-     * so the constructor does not change. A title carrying a `<gui_viewport>` is always followed,
+     * How the auto-refresh of this menu follows its title; null = it does not (items are repainted through
+     * their providers, the title is read at opening only). A title carrying a `<gui_viewport>` is followed
      * whatever this says ([btcrenaud.gui.services.TitleCompiler.followsTitle]).
+     *
+     * WARNING: a body property, like [extendToPlayerInventory], so the public constructor keeps its JVM
+     * signature (extensions compiled against it keep loading). `copy()` does NOT carry it: whoever copies
+     * a definition of an auto-refreshing menu must set it again. Nothing in this extension copies one.
      */
-    internal var followsTitle: Boolean = false
+    internal var titleFollow: TitleFollow? = null
+
+    internal val followsTitle: Boolean get() = titleFollow != null
+
+    internal val rebuild: (() -> MenuDefinition)? get() = titleFollow?.rebuild
+
+    /**
+     * Minimum ticks between two title resends of an auto-refresh repaint. Independent of [titleFollow]: a
+     * title carrying `<gui_viewport>` is resent by the auto-refresh even when the menu does not follow its
+     * title, and a variable placeholder in it would otherwise be resent every tick. 0 = no pacing.
+     */
+    internal var titleResendMinTicks: Long = 0
 }
 
+/**
+ * The auto-refresh of a menu that follows its title: [rebuild] builds the definition again for the same
+ * player, so names, lore and placeholders (a timer in the title) are re-resolved at each refresh, and a
+ * changed title is resent at most every [minTicks] ticks.
+ */
+internal class TitleFollow(val minTicks: Long, val rebuild: () -> MenuDefinition) {
+    companion object {
+        /**
+         * The plan of an `open_gui` entry: only an auto-refreshing menu ([autoRefreshTicks] above 0) whose
+         * `autoRefreshTitle` is on follows its title. Otherwise null, and the menu keeps the older refresh
+         * path, with no rebuild.
+         */
+        fun plan(autoRefreshTicks: Long, autoRefreshTitle: Boolean, minTicks: Long, rebuild: () -> MenuDefinition): TitleFollow? =
+            if (autoRefreshTicks > 0 && autoRefreshTitle) TitleFollow(minTicks, rebuild) else null
+
+        /**
+         * The pacing of an auto-refresh repaint: [minTicks] for any auto-refreshing menu ([autoRefreshTicks]
+         * above 0), whether or not it follows its title; 0 for a menu that does not auto-refresh.
+         */
+        fun pacingTicks(autoRefreshTicks: Long, minTicks: Long): Long = if (autoRefreshTicks > 0) minTicks else 0
+    }
+}
 data class MenuAudioConfig(
     @Help("Sound played when the GUI is opened.")
     val onOpen: Sound? = null,

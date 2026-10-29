@@ -124,7 +124,7 @@ class GuiPackServiceTest {
     } as Plugin
 
     private fun load(config: GuiConfigEntry? = null) =
-        runBlocking { withTimeout(60_000) { GuiPackService.start(plugin()) { config }.join() } }
+        runBlocking { withTimeout(60_000) { GuiPackService.startWith(plugin(), { config }).join() } }
 
     /** Hosting on a loopback port, nothing sent to anyone (no public address). */
     private fun hostedOn(port: Int) = GuiConfigEntry(packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = port)
@@ -181,6 +181,36 @@ class GuiPackServiceTest {
         val frames = assertNotNull(ViewportFrames[viewportKey], "ViewportFrames.replace was called with the baked frames")
         assertEquals(FrameSet(viewportKey, "map", columns = 3, rows = 1, advances = frames.advances), frames)
         assertEquals(3, frames.advances.size)
+    }
+
+    @Test
+    fun `open menus are told once the frames are published, not before`() {
+        publishPage()
+        var framesWhenTold: FrameSet? = null
+        var told = 0
+
+        runBlocking {
+            withTimeout(60_000) {
+                GuiPackService.startWith(plugin(), { null }, onFramesPublished = {
+                    told++
+                    framesWhenTold = ViewportFrames[viewportKey]
+                }).join()
+            }
+        }
+
+        assertEquals(1, told)
+        assertNotNull(framesWhenTold, "a menu repainted by this call must already read the new frames")
+    }
+
+    @Test
+    fun `a failing notification does not fail the build`() {
+        publishPage()
+
+        runBlocking {
+            withTimeout(60_000) { GuiPackService.startWith(plugin(), { null }, onFramesPublished = { error("menu gone") }).join() }
+        }
+
+        assertTrue(Files.exists(packFile))
     }
 
     @Test
@@ -511,7 +541,7 @@ class GuiPackServiceTest {
     /** Runs [body] while this thread holds the generator's lock, so a build started inside it cannot get past its start. */
     private fun <T> whileBuildIsBlocked(body: () -> T): T = synchronized(StandalonePackGenerator) { body() }
 
-    private fun startHosted(config: GuiConfigEntry) = GuiPackService.start(plugin()) { config }
+    private fun startHosted(config: GuiConfigEntry) = GuiPackService.startWith(plugin(), { config })
 
     private fun awaitTrue(what: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 20_000_000_000L
