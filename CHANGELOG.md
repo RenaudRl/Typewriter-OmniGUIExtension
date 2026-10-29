@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Security (review T16)
+
+- `/tw omnigui demo` no longer deletes the entries of the page `omnigui_demo` whose id merely starts with
+  `omnigui_demo_` (the editor builds a menu id from its name, so a menu named "OmniGUI demo shop" was removed); only an
+  id of the explicit `RETIRED_IDS` list (empty in v1) is ever removed. The command answers "busy" while Typewriter
+  publishes, and the editor drops its cached page list after a run.
+
 ### New (Vanilla default theme and demo pack)
 
 - The standalone pack now starts from a Vanilla theme: the base textures (button, hover, padding 1 and 8, background,

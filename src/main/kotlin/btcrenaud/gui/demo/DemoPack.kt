@@ -5,6 +5,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.typewritermc.engine.paper.entry.StagingManager
+import com.typewritermc.engine.paper.entry.StagingState
 import kotlinx.coroutines.sync.Mutex
 
 /** Names of the demo pack. They are part of the contract with the admin: the page, the prefix and the entry to trigger. */
@@ -12,8 +13,14 @@ internal object DemoPackNames {
     /** The one page the demo owns. */
     const val PAGE_ID = "omnigui_demo"
 
-    /** Every entry the demo writes starts with it, and only such entries are ever replaced or removed. */
+    /** Every entry the demo writes starts with it. The prefix is NOT a license to delete: the editor builds user menu ids from the menu name. */
     const val ENTRY_PREFIX = "omnigui_demo_"
+
+    /**
+     * Ids a past release of the demo wrote and this one no longer ships: the only entries ever removed from the page.
+     * Empty in v1; add an id here when a release drops a demo menu.
+     */
+    val RETIRED_IDS: Set<String> = emptySet()
 
     /** The entry that opens the demo hub, for `/tw trigger`. */
     const val INDEX_ENTRY = "omnigui_demo_index"
@@ -61,9 +68,11 @@ internal sealed interface DemoPackResult {
  * uses too): one page, [DemoPackNames.PAGE_ID], holding the menus of the jar.
  *
  * Running it again rewrites its own entries and nothing else: ids are stable, an entry already identical is not
- * touched (so the staging does not turn "unpublished" for nothing), and an entry of the page that starts with
- * [DemoPackNames.ENTRY_PREFIX] but is no longer part of the pack is removed. An entry the admin added to the page under
- * another name is left alone; an id of the pack already used on another page stops everything before any write.
+ * touched (so the staging does not turn "unpublished" for nothing), and only an id listed in
+ * [DemoPackNames.RETIRED_IDS] is ever removed. Every other entry of the page is left alone, whatever its id: a menu the
+ * admin created in the editor from a name like "OmniGUI demo shop" gets an id that starts with
+ * [DemoPackNames.ENTRY_PREFIX]. An id of the pack already used on another page stops everything before any write.
+ * A publication in progress is answered as busy, before and after the writes.
  *
  * Reads and writes the staging in memory only; the caller holds [StagingLock] (see [DemoPackRun]).
  */
@@ -71,6 +80,7 @@ internal class DemoPackInstaller(
     private val staging: () -> StagingManager,
     private val menus: () -> List<JsonObject> = DemoPackResources::load,
     private val validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = MenuValidationService::validate,
+    private val retiredIds: Set<String> = DemoPackNames.RETIRED_IDS,
 ) {
     fun install(): DemoPackResult {
         val pack = menus()
@@ -82,6 +92,8 @@ internal class DemoPackInstaller(
         if (blocking.isNotEmpty()) return DemoPackResult.Refused(DemoPackResult.Reason.INVALID_MENU, blocking.joinToString("; "))
 
         val engine = staging()
+        // A publication moves the staging aside; the engine skips its save while it runs, so a write now could be lost.
+        if (engine.stagingState == StagingState.PUBLISHING) return publishing()
         val taken = engine.pages.filterKeys { it != DemoPackNames.PAGE_ID }.flatMap { (pageId, page) ->
             entriesOf(page).mapNotNull { entry -> entry.get("id")?.asString?.takeIf { it in byId }?.let { "$it (page $pageId)" } }
         }
@@ -109,12 +121,16 @@ internal class DemoPackInstaller(
             written?.exceptionOrNull()?.let { return refused("write $id", it) }
         }
 
-        val stale = existing.keys.filterNotNull().filter { it.startsWith(DemoPackNames.ENTRY_PREFIX) && it !in byId }
+        val stale = existing.keys.filterNotNull().filter { it in retiredIds && it !in byId }
         for (id in stale) {
             engine.deleteEntry(DemoPackNames.PAGE_ID, id).exceptionOrNull()?.let { return refused("remove $id", it) }
         }
+        // A publication that began during the writes did not save them: not a success.
+        if (engine.stagingState == StagingState.PUBLISHING) return publishing()
         return DemoPackResult.Installed(created, updated, unchanged, stale.size)
     }
+
+    private fun publishing() = DemoPackResult.Refused(DemoPackResult.Reason.BUSY, "a publication is in progress")
 
     private fun newPage() = JsonObject().apply {
         addProperty("id", DemoPackNames.PAGE_ID)
@@ -134,6 +150,15 @@ internal class DemoPackInstaller(
 /** The staging mutex, shared by the editor's requests and the demo command: one writer at a time. */
 internal object StagingLock {
     val shared = Mutex()
+
+    /** Bumped by a writer that bypasses the editor's bridge (the demo): the bridge drops its page cache when it changes. */
+    private val writes = java.util.concurrent.atomic.AtomicLong()
+
+    val writeCount: Long get() = writes.get()
+
+    fun markWritten() {
+        writes.incrementAndGet()
+    }
 }
 
 /**
@@ -154,6 +179,8 @@ internal class DemoPackRun(
         } catch (failure: Exception) {
             DemoPackResult.Refused(DemoPackResult.Reason.STAGING_FAILED, failure.message ?: failure.javaClass.simpleName)
         } finally {
+            // Even a refused run may have written part of the pack: the editor must not serve its cached pages.
+            StagingLock.markWritten()
             lock.unlock()
         }
         if (result is DemoPackResult.Installed) {

@@ -95,6 +95,17 @@ class EditorRequestDispatcherTest {
     }
 
     @Test
+    fun `fetchMenuList drops its cache when a writer outside the bridge (the demo) marks the staging as written`() {
+        assertEquals(listOf("m1", "base"), entryIds(f.ask("fetchMenuList")))
+        f.staging.createEntry("main", f.menu("demo_written"))
+
+        assertEquals(listOf("m1", "base"), entryIds(f.ask("fetchMenuList")), "the page cache still holds within its lifetime")
+        btcrenaud.gui.demo.StagingLock.markWritten()
+
+        assertEquals(listOf("m1", "base", "demo_written"), entryIds(f.ask("fetchMenuList")))
+    }
+
+    @Test
     fun `createMenu writes the entry and echoes its id`() {
         val reply = f.ask("createMenu", """{"pageId":"main","menuData":{"id":"m2","type":"open_gui","name":"M2","title":"two"}}""")
 

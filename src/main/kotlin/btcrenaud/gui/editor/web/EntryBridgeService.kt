@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.web
 
 import btcrenaud.gui.api.SlotRepetition
+import btcrenaud.gui.demo.StagingLock
 import btcrenaud.gui.editor.api.ButtonTypeRegistry
 import btcrenaud.gui.editor.api.EntrySchemaRegistry
 import btcrenaud.gui.editor.validation.MenuValidationService
@@ -59,6 +60,9 @@ internal class EntryBridgeService(
     /** Filtered pages kept a few seconds, so a burst of list requests does not walk the staging each time. Guarded by [stagingLock]. */
     private var cachedPages: Map<String, List<JsonObject>>? = null
     private var cacheTimestamp = 0L
+
+    /** [StagingLock.writeCount] when the cache was filled: a staging write that did not go through this bridge (the demo) voids it. */
+    private var cacheWriteCount = 0L
 
     private class StagingBusy : RuntimeException("another editor request is using the staging")
 
@@ -161,12 +165,14 @@ internal class EntryBridgeService(
     /** Pages with their menu entries; each staging page is `{id, name, ..., entries: [...]}`. */
     private fun fetchAllPages(st: StagingManager): Map<String, List<JsonObject>> {
         val now = clock()
-        cachedPages?.let { if (now - cacheTimestamp < CACHE_TTL_MILLIS) return it }
+        val writes = StagingLock.writeCount
+        cachedPages?.let { if (now - cacheTimestamp < CACHE_TTL_MILLIS && writes == cacheWriteCount) return it }
         val scope = menuScope()
         return runCatching {
             st.pages.mapValues { (_, page) -> pageEntries(page).filter(scope::isMenu) }.also {
                 cachedPages = it
                 cacheTimestamp = now
+                cacheWriteCount = writes
             }
         }.getOrElse { e ->
             logger.warning("[OmniGUI] Failed to read the staging pages: ${e.message}")

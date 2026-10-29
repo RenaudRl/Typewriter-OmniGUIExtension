@@ -32,7 +32,8 @@ internal class FakeStaging : StagingManager {
     val publishStarted = CompletableDeferred<Unit>()
     var publishBody: suspend () -> Result<String> = { Result.success("published") }
 
-    override val stagingState: StagingState get() = error("not used")
+    @Volatile
+    override var stagingState: StagingState = StagingState.STAGING
     override val pages: Map<String, JsonObject> get() = store
 
     fun page(id: String, vararg entries: JsonObject) {
@@ -57,8 +58,12 @@ internal class FakeStaging : StagingManager {
         }
     }
 
+    /** Runs after every created entry: how a test makes a publication start in the middle of a write. */
+    var afterCreate: () -> Unit = {}
+
     override fun createEntry(pageId: String, data: JsonObject): Result<String> = tracked("create") {
         entriesOf(pageId).add(data.deepCopy())
+        afterCreate()
         Result.success("created")
     }
 

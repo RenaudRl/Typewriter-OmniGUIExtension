@@ -5,6 +5,7 @@ import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.web.FakeStaging
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.typewritermc.engine.paper.entry.StagingState
 import kotlinx.coroutines.sync.Mutex
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,8 +25,12 @@ class DemoPackTest {
     private val pack = listOf(menu("omnigui_demo_index"), menu("omnigui_demo_a"))
     private val noError: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = { _, _ -> MenuValidationService.Result(emptyList()) }
 
-    private fun installer(staging: FakeStaging, menus: List<JsonObject> = pack, validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = noError) =
-        DemoPackInstaller(staging = { staging }, menus = { menus }, validate = validate)
+    private fun installer(
+        staging: FakeStaging,
+        menus: List<JsonObject> = pack,
+        validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = noError,
+        retired: Set<String> = emptySet(),
+    ) = DemoPackInstaller(staging = { staging }, menus = { menus }, validate = validate, retiredIds = retired)
 
     private fun ids(staging: FakeStaging) =
         staging.pages.getValue(DemoPackNames.PAGE_ID).getAsJsonArray("entries").map { it.asJsonObject.get("id").asString }
@@ -67,14 +72,60 @@ class DemoPackTest {
     }
 
     @Test
-    fun `a stale demo entry is removed and a foreign entry of the page is kept`() {
+    fun `a retired demo entry is removed and a foreign entry of the page is kept`() {
         val staging = FakeStaging()
         staging.page(DemoPackNames.PAGE_ID, menu("omnigui_demo_old"), menu("my_own_menu"))
 
-        val result = installer(staging).install()
+        val result = installer(staging, retired = setOf("omnigui_demo_old")).install()
 
         assertEquals(DemoPackResult.Installed(created = 2, updated = 0, unchanged = 0, removed = 1), result)
         assertEquals(setOf("my_own_menu", "omnigui_demo_index", "omnigui_demo_a"), ids(staging).toSet())
+    }
+
+    @Test
+    fun `a user menu whose editor id starts with the demo prefix survives two runs`() {
+        val staging = FakeStaging()
+        staging.page(DemoPackNames.PAGE_ID, menu("omnigui_demo_boutique_3fa9c1"))
+        val real = DemoPackInstaller(staging = { staging }, menus = { pack }, validate = noError)
+
+        assertEquals(DemoPackResult.Installed(created = 2, updated = 0, unchanged = 0, removed = 0), real.install())
+        assertEquals(DemoPackResult.Installed(created = 0, updated = 0, unchanged = 2, removed = 0), real.install())
+        assertNotNull(staging.entry(DemoPackNames.PAGE_ID, "omnigui_demo_boutique_3fa9c1"))
+    }
+
+    @Test
+    fun `no id is retired in v1`() {
+        assertTrue(DemoPackNames.RETIRED_IDS.isEmpty())
+    }
+
+    @Test
+    fun `a publication in progress is answered as busy before any write`() {
+        val staging = FakeStaging().also { it.stagingState = StagingState.PUBLISHING }
+
+        val result = installer(staging).install() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.BUSY, result.reason)
+        assertTrue(staging.calls.isEmpty())
+        assertNull(staging.pages[DemoPackNames.PAGE_ID])
+    }
+
+    @Test
+    fun `a publication that starts during the writes is answered as busy, not as installed`() {
+        val staging = FakeStaging()
+        staging.afterCreate = { staging.stagingState = StagingState.PUBLISHING }
+
+        val result = installer(staging).install() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.BUSY, result.reason)
+    }
+
+    @Test
+    fun `a run marks the staging as written so the editor drops its page cache`() {
+        val before = StagingLock.writeCount
+
+        DemoPackRun(Mutex(), installer(FakeStaging()), { }, { }).run()
+
+        assertTrue(StagingLock.writeCount > before)
     }
 
     @Test
