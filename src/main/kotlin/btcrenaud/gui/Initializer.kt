@@ -5,6 +5,7 @@ import btcrenaud.gui.editor.api.ButtonTypeRegistry
 import btcrenaud.gui.editor.api.GuiButtonTypeProvider
 import btcrenaud.gui.editor.api.GuiStateProvider
 import btcrenaud.gui.editor.api.GuiStateRegistry
+import btcrenaud.gui.editor.pack.GuiPackService
 import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.validation.StartupMenuValidation
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
@@ -69,6 +70,11 @@ object Initializer : Initializable {
         // The validation runs off the game threads, where reading an alphabet from disk is allowed.
         MenuValidationService.textAlphabetAvailable = { TextAlphabets.find(it) != null }
 
+        // The GUI resource pack: title fonts, nine-patch bitmaps and viewport sheets are built from the
+        // published pages in the background, and the viewport frames the titles read are published
+        // once the pack is written.
+        GuiPackService.start(plugin)
+
         // Register GUI state providers (discovered via Koin)
         try {
             val stateProviders = KoinJavaComponent.getKoin().getAll<GuiStateProvider>()
@@ -118,5 +124,6 @@ object Initializer : Initializable {
         DragAndDropService.shutdown()
         ScrollInputService.shutdown()
         TextAlphabets.shutdown()
+        GuiPackService.stop()
     }
 }

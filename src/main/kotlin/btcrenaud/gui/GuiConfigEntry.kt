@@ -42,6 +42,52 @@ class GuiConfigEntry(
             "may hold; about 4 bytes of client memory per pixel. 4194304 is roughly 16 MB."
     )
     val viewportMaxPixelsTotal: Int = 4194304,
+    @Default("\"gui/assets\"")
+    @Help(
+        "Folder, relative to the Typewriter data folder, that holds what the resource pack is built from: generated/ and custom/ " +
+            "(textures), font/ (hand-made font providers) and an optional pack.png. Created on first load. " +
+            "A path that leaves the data folder is refused and the default is used."
+    )
+    val packAssetsFolder: String = "gui/assets",
+    @Default("\"gui/packs/gui-pack.zip\"")
+    @Help(
+        "File, relative to the Typewriter data folder, where the resource pack is written at every load and reload " +
+            "(rewritten only when its content changes). A path that leaves the data folder is refused and the default is used."
+    )
+    val packOutputFile: String = "gui/packs/gui-pack.zip",
+    @Default("\"OmniGUI resource pack\"")
+    @Help("Description of the generated resource pack, shown in the client's resource pack list.")
+    val packDescription: String = "OmniGUI resource pack",
+    @Default("false")
+    @Help(
+        "Serve the generated resource pack over HTTP (/pack.zip and /pack.sha1) from this server, so players can download it. " +
+            "Off by default: it opens a port. Turn it on only when no resource pack plugin (CraftEngine, Nexo, ItemsAdder) " +
+            "ships the GUI pack for you. Applied at load and reload."
+    )
+    val packHostingEnabled: Boolean = false,
+    @Default("\"0.0.0.0\"")
+    @Help("Address the pack server listens on. 0.0.0.0 accepts every network interface; 127.0.0.1 only the local machine (behind a reverse proxy).")
+    val packHostingBindAddress: String = "0.0.0.0",
+    @Min(1)
+    @Max(65535)
+    @Default("8083")
+    @Help("TCP port of the pack server. It must be reachable by the players, so open it in the firewall.")
+    val packHostingPort: Int = 8083,
+    @Default("\"\"")
+    @Help(
+        "Address players download the pack from, as they reach it from outside, for example http://play.example.com:8083 " +
+            "(no path: /pack.zip is added). Empty: the pack is hosted but never sent to players."
+    )
+    val packPublicUrl: String = "",
+    @Default("true")
+    @Help("Send the hosted pack to every player who joins, and to the players online when the pack changes. Needs the pack server and a public address.")
+    val packSendOnJoin: Boolean = true,
+    @Default("\"\"")
+    @Help("Message shown with the download prompt, in MiniMessage. Empty: no message.")
+    val packPrompt: String = "",
+    @Default("false")
+    @Help("Require the pack: a player who declines it is kicked by the client.")
+    val packRequired: Boolean = false,
 ) : ManifestEntry {
     override val name: String get() = "gui_config"
 }

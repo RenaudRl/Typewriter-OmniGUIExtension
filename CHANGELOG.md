@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### New (resource pack)
+
+- At every load and reload the extension builds the GUI resource pack from the published pages, off the game
+  threads: the `gui:*` title fonts (compiled glyphs, `<gui_line>` fonts), the nine-patch bitmaps and the
+  baked `<gui_viewport>` sheets. Until now nothing wrote them, so such titles showed missing characters.
+  The pack is written to `gui/packs/gui-pack.zip` (reproducible: unchanged content, unchanged bytes) and the
+  viewport frames are published once it is written. No Mojang asset is embedded.
+- New `gui_config` fields, all with defaults: `packAssetsFolder`, `packOutputFile`, `packDescription`, and
+  the optional hosting `packHostingEnabled` (off by default: it opens a port), `packHostingBindAddress`,
+  `packHostingPort`, `packPublicUrl`, `packSendOnJoin`, `packPrompt`, `packRequired`. When hosting is on,
+  the pack is served at `/pack.zip` and `/pack.sha1` and sent to players with the resource-pack stack
+  (`sendResourcePacks`), so a pack plugin's own pack is not replaced.
+- Only the Standalone pack is produced for now. CraftEngine, Nexo and ItemsAdder injection comes with the
+  provider work; on a server running one of them, leave hosting off.
+
 ### Behaviour changes (menu states)
 
 - When no state of a menu passes, the menu shows its base layout: the former fallback to the `default`

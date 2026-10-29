@@ -1,85 +1,114 @@
 package btcrenaud.gui.editor.assets
 
-import btcrenaud.gui.editor.assets.BitmapChar
+import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.resourcepack.adapters.StandaloneRPProvider
+import btcrenaud.gui.viewport.ViewportFrames
 import com.google.gson.GsonBuilder
-import com.google.gson.JsonArray
-import com.google.gson.JsonObject
 import com.typewritermc.engine.paper.logger
-import net.kyori.adventure.key.Key
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.time.LocalDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
 
 /**
- * Generates the resource pack ZIP from on-disk assets.
+ * The Standalone resource pack: the [GuiPackContent] of [GuiPackAssembler] written as a zip, for a
+ * server that has no pack plugin. Hosting and delivery of that zip are [btcrenaud.gui.editor.GuiPackService]'s.
  *
- * Instead of regenerating PNG textures every time, this class reuses
- * assets already written to disk by [FontGenerator] and [MagicDigitFontGenerator].
- * Only the pack.mcmeta and font provider JSON are generated fresh each time.
- *
- * ZIP structure follows Minecraft resource pack conventions:
- * ```
- * pack.mcmeta
- * pack.png (optional)
- * assets/gui/font/space.json           <- `<shift:N>`: one `space` provider
- * assets/gui/font/glyphs.json          <- hand-made providers from assets/font/
- * assets/gui/textures/font/...         <- textures of those providers (`gui:font/<name>.png`)
- * assets/minecraft/textures/gui/...    <- generated UI textures
- * ```
- *
- * **Nothing is written to `minecraft:default`**: our characters hid other plugins' ones there, and
- * a single broken provider made the client reject the whole pack. See [GuiFonts].
- *
- * NOTE (2026-09-27): nothing calls [generatePack] yet — OmniGUI ships no pack pipeline. Wiring it
- * (generation, hosting, delivery) is task O1 of the `gui-editor-web` OpenSpec change.
+ * The zip is reproducible: entries sorted, fixed timestamps. The same content gives the same bytes,
+ * so the SHA-1 the clients compare does not change on a reload that changes nothing, and the file
+ * on disk is only rewritten when its content does.
  */
 object StandalonePackGenerator {
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
-    /** File extensions allowed in the resource pack (filters out .txt, .bak, .DS_Store, etc.) */
-    private val ALLOWED_EXTENSIONS = setOf(".png", ".json", ".mcmeta")
+    /** Entry time of every file of the zip: the DOS epoch, so that the bytes do not depend on the clock. */
+    private val ENTRY_TIME: LocalDateTime = LocalDateTime.of(1980, 1, 1, 0, 0)
 
     /**
-     * Generates the resource pack ZIP from existing disk assets.
+     * Generates the pack at [outputZip] and publishes its viewport frames. Returns whether it worked.
      *
-     * @param assetsDir    Root assets directory (containing font/ and generated/ subdirs).
-     * @param outputZip    Target ZIP file path.
-     * @return true if the ZIP was generated successfully.
+     * Serialized: two generations would share the asset folders, the output file and the frames.
+     * The frames are published only once the zip is written, so a failed run keeps the previous ones.
+     * For a game-thread-free caller: this reads and writes the disk.
+     *
+     * @param assetsDir inputs on disk (`generated/`, `custom/`, `font/`, `pack.png`); `ninepatch/` is written there.
+     * @param registry where nine-patch and viewport sources are resolved; by default the Standalone assets of [assetsDir].
+     * @param pagesDir the published pages the titles are read from.
      */
-    fun generatePack(assetsDir: Path, outputZip: Path): Boolean {
-        return runCatching {
-            // Ensure the default asset directory exists with minimum required files
+    @JvmOverloads
+    @Synchronized
+    fun generatePack(
+        assetsDir: Path,
+        outputZip: Path,
+        registry: ResourcePackRegistry = standaloneRegistry(assetsDir),
+        pagesDir: Path = NinePatchAssetGenerator.DEFAULT_PAGES_DIR,
+        description: String = GuiPackAssembler.DEFAULT_DESCRIPTION,
+    ): Boolean = generate(assetsDir, outputZip, registry, pagesDir, description) != null
+
+    /** The zip as it is now on disk, and whether this run changed the file (false: the previous generation was identical). */
+    class Generated(val zip: ByteArray, val changed: Boolean)
+
+    /** [generatePack], returning the zip, or null on failure. */
+    @Synchronized
+    fun generate(
+        assetsDir: Path,
+        outputZip: Path,
+        registry: ResourcePackRegistry,
+        pagesDir: Path,
+        description: String,
+    ): Generated? {
+        try {
             ensureDefaultAssets(assetsDir)
             removeObsoleteSpaceTextures(assetsDir.resolve("font"))
 
-            ZipOutputStream(Files.newOutputStream(outputZip).buffered()).use { zip ->
-                // pack.mcmeta
-                writePackMcmeta(zip)
-                // pack.png (optional icon, if present)
-                writeOptionalFile(zip, assetsDir.resolve("pack.png"), "pack.png")
-                // Our fonts, all under gui:* — never minecraft:default
-                writeFont(zip, GuiFonts.SPACE, MagicDigitFontGenerator.generateFontJson().getAsJsonArray("providers"))
-                customFontProviders(assetsDir.resolve("font")).takeIf { !it.isEmpty }
-                    ?.let { writeFont(zip, GuiFonts.GLYPHS, it) }
-                // Textures of hand-made fonts: `gui:font/<name>.png` lives at assets/gui/textures/font/
-                writeDiskAssets(zip, assetsDir.resolve("font"), "assets/gui/textures/font/")
-                // Generated textures from disk -> assets/minecraft/textures/gui/
-                writeDiskAssets(zip, assetsDir.resolve("generated"), "assets/minecraft/textures/gui/")
-                // Custom textures from the custom/ directory -> assets/minecraft/textures/gui/custom/
-                writeDiskAssets(zip, assetsDir.resolve("custom"), "assets/minecraft/textures/gui/custom/")
-            }
+            val content = GuiPackAssembler.assemble(assetsDir, pagesDir, registry, description)
+            val zip = zipBytes(content)
+            val changed = writeIfChanged(outputZip, zip)
+            // Not before: titles must never ask for frames that the written pack does not carry.
+            ViewportFrames.replace(content.frames)
 
-            logger.info("[GUI-Editor] Resource pack generated: $outputZip")
-            true
-        }.onFailure {
-            logger.warning("[GUI-Editor] Failed to generate resource pack: ${it.message}")
-        }.getOrDefault(false)
+            logger.info("[GUI] Resource pack generated: $outputZip (${content.files.size} files, ${zip.size} bytes)")
+            return Generated(zip, changed)
+        } catch (failure: Exception) {
+            logger.warning("[GUI] Failed to generate the resource pack: $failure")
+            return null
+        }
+    }
+
+    /** The registry of a server with no pack plugin: the Standalone assets of [assetsDir] only. */
+    fun standaloneRegistry(assetsDir: Path): ResourcePackRegistry =
+        ResourcePackRegistry().apply { register(StandaloneRPProvider(assetsDir)) }
+
+    private fun zipBytes(content: GuiPackContent): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            for ((path, data) in content.files) {
+                zip.putNextEntry(ZipEntry(path).apply { timeLocal = ENTRY_TIME })
+                zip.write(data)
+                zip.closeEntry()
+            }
+        }
+        return bytes.toByteArray()
+    }
+
+    /** Written beside then moved: a reader (the host, a plugin watching the file) never sees a half zip. */
+    private fun writeIfChanged(target: Path, bytes: ByteArray): Boolean {
+        if (Files.isRegularFile(target) && Files.readAllBytes(target).contentEquals(bytes)) return false
+        target.toAbsolutePath().parent?.let(Files::createDirectories)
+        val partial = target.resolveSibling("${target.fileName}.tmp")
+        try {
+            Files.write(partial, bytes)
+            Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(partial)
+        }
+        return true
     }
 
     /**
@@ -90,10 +119,8 @@ object StandalonePackGenerator {
     fun ensureDefaultAssets(assetsDir: Path) {
         val generatedDir = assetsDir.resolve("generated")
         Files.createDirectories(generatedDir)
-        val fontDir = assetsDir.resolve("font")
-        Files.createDirectories(fontDir)
-        val customDir = assetsDir.resolve("custom")
-        Files.createDirectories(customDir)
+        Files.createDirectories(assetsDir.resolve("font"))
+        Files.createDirectories(assetsDir.resolve("custom"))
 
         // Generate default GUI button textures if not present
         val defaultTextures = mapOf(
@@ -112,109 +139,33 @@ object StandalonePackGenerator {
             val file = generatedDir.resolve("$name.png")
             if (!Files.isRegularFile(file)) {
                 Files.write(file, pngBytes)
-                logger.info("[GUI-Editor] Generated default texture: $name.png")
+                logger.info("[GUI] Generated default texture: $name.png")
             }
         }
 
-        // Generate glyph_widths.json if missing
+        // Only the web editor reads this width map. The AWT font behind it can be missing on a headless
+        // host, which must not cost the pack.
         val widthsFile = assetsDir.resolve("glyph_widths.json")
         if (!Files.isRegularFile(widthsFile)) {
-            val fontGenerator = FontGenerator()
-            val widths = fontGenerator.generateDefaultGlyphWidths()
-            val widthsJson = gson.toJson(widths.mapKeys { it.key.toString() })
-            Files.writeString(widthsFile, widthsJson)
-            logger.info("[GUI-Editor] Generated default glyph_widths.json")
-        }
-    }
-
-    private fun writePackMcmeta(zip: ZipOutputStream) {
-        val mcmeta = JsonObject().apply {
-            val pack = JsonObject().apply {
-                addProperty("pack_format", StandaloneRPProvider.PACK_FORMAT)
-                addProperty("description", "BORNTOCRAFT GUI Resource Pack")
+            try {
+                val widths = FontGenerator().generateDefaultGlyphWidths()
+                Files.writeString(widthsFile, gson.toJson(widths.mapKeys { it.key.toString() }))
+                logger.info("[GUI] Generated default glyph_widths.json")
+            } catch (failure: Exception) {
+                logger.warning("[GUI] Could not generate glyph_widths.json (no AWT font on this host?): $failure")
             }
-            add("pack", pack)
         }
-        zip.putNextEntry(ZipEntry("pack.mcmeta"))
-        zip.write(gson.toJson(mcmeta).toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
-    }
-
-    private fun writeFont(zip: ZipOutputStream, font: Key, providers: JsonArray) {
-        zip.putNextEntry(ZipEntry(GuiFonts.zipPath(font)))
-        zip.write(gson.toJson(JsonObject().apply { add("providers", providers) }).toByteArray(Charsets.UTF_8))
-        zip.closeEntry()
     }
 
     /**
      * The 384 `space_N` / `neg_N` PNGs and the working `default.json` written by the old bitmap
-     * Magic Digit. No provider references them any more.
+     * Magic Digit. No provider references them any more; left in `font/` they would ship as dead textures.
      */
     private fun removeObsoleteSpaceTextures(fontDir: Path) {
         if (!Files.isDirectory(fontDir)) return
         val obsolete = Regex("(space|neg)_\\d+\\.png|default\\.json")
         Files.list(fontDir).use { stream ->
             stream.filter { obsolete.matches(it.fileName.toString()) }.forEach(Files::delete)
-        }
-    }
-
-    /** Hand-made providers dropped in `assets/font/<name>.json`; they go to [GuiFonts.GLYPHS]. */
-    private fun customFontProviders(fontDir: Path): JsonArray {
-        val providers = JsonArray()
-        if (!Files.isDirectory(fontDir)) return providers
-        val files = Files.list(fontDir).use { stream -> stream.filter { it.fileName.toString().endsWith(".json") }.toList() }
-        for (file in files) {
-            runCatching {
-                val json = gson.fromJson(Files.newBufferedReader(file), JsonObject::class.java)
-                if (json.has("providers")) json.getAsJsonArray("providers").forEach(providers::add) else providers.add(json)
-            }.onFailure {
-                logger.warning("[GUI-Editor] Failed to read custom font provider ${file.fileName}: ${it.message}")
-            }
-        }
-        return providers
-    }
-
-    /**
-     * Writes all files from a disk directory into the ZIP at the given zip prefix.
-     * Recurses into subdirectories. Only includes files with allowed extensions.
-     */
-    private fun writeDiskAssets(
-        zip: ZipOutputStream,
-        dir: Path,
-        zipPrefix: String = ""
-    ) {
-        if (!Files.isDirectory(dir)) return
-
-        Files.walk(dir).use { stream ->
-            // Font definitions are written by writeFont, never copied as textures.
-            stream.filter { Files.isRegularFile(it) && isAllowedFile(it) && !it.fileName.toString().endsWith(".json") }.forEach { file ->
-                val relativePath = dir.relativize(file).toString().replace('\\', '/')
-                val entryPath = if (zipPrefix.isNotEmpty()) "$zipPrefix$relativePath" else relativePath
-                zip.putNextEntry(ZipEntry(entryPath))
-                Files.copy(file, zip)
-                zip.closeEntry()
-            }
-        }
-    }
-
-    /** Checks if a file has an allowed extension for the resource pack. */
-    private fun isAllowedFile(path: Path): Boolean {
-        val name = path.fileName.toString().lowercase()
-        return ALLOWED_EXTENSIONS.any { name.endsWith(it) }
-    }
-
-    /**
-     * Writes a single optional file from disk into the ZIP.
-     */
-    private fun writeOptionalFile(
-        zip: ZipOutputStream,
-        source: Path,
-        zipPath: String
-    ) {
-        if (Files.isRegularFile(source)) {
-            zip.putNextEntry(ZipEntry(zipPath))
-            Files.copy(source, zip)
-            zip.closeEntry()
         }
     }
 
