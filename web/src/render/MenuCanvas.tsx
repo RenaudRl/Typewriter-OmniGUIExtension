@@ -3,6 +3,7 @@ import type { DragEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { isBookMenu, readBookPages, type BookPage } from '../model/book'
 import { addressableSlots, containerMeta, slotCellPosition } from '../model/container'
 import { vanillaTextureUrl } from '../assets/vanillaTextures'
+import { useClientJar } from '../clientjar/clientAssets'
 import { BookRenderer } from './BookRenderer'
 
 /**
@@ -89,6 +90,7 @@ type Gesture =
 export function MenuCanvas({ menu }: MenuCanvasProps) {
   const registry = useEditorStore((s) => s.assets)
   const vanillaOverrides = useEditorStore((s) => s.vanillaOverrides)
+  const clientJar = useClientJar()
   const zoom = useEditorStore((s) => s.zoom)
   const showGrid = useEditorStore((s) => s.showGrid)
   const mode = useEditorStore((s) => s.mode)
@@ -500,7 +502,7 @@ export function MenuCanvas({ menu }: MenuCanvasProps) {
               top: region.destY,
               width: region.width,
               height: region.height,
-              backgroundImage: `url(${vanillaTextureUrl(meta.texture, vanillaOverrides)})`,
+              backgroundImage: `url(${vanillaTextureUrl(meta.texture, vanillaOverrides, clientJar)})`,
               backgroundPosition: `${-region.srcX}px ${-region.srcY}px`,
               backgroundSize: `${meta.textureSize.w}px ${meta.textureSize.h}px`,
               backgroundRepeat: 'no-repeat',

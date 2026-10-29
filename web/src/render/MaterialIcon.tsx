@@ -1,26 +1,31 @@
 import { useEffect, useState } from 'react'
 import { textureUrl } from '../assets/assetRegistry'
+import { useClientJar } from '../clientjar/clientAssets'
 import { CAPABILITY_TYPEWRITER_ICONS, hasCapability } from '../net/health'
 
 /**
  * Icône d'un slot, à la taille vanilla de 16×16.
  *
- * Trois sources, dans l'ordre de fidélité : la texture de l'item custom telle que le pack du
- * serveur la déclare, puis l'icône vanilla embarquée du matériau, puis une pastille colorée. Sans
- * la première, un slot portant une épée custom affichait le matériau qui la porte — souvent une
- * pomme ou un bâton.
+ * Quatre sources, dans l'ordre de fidélité : la texture de l'item custom telle que le pack du
+ * serveur la déclare, puis l'icône vanilla du matériau (celle que le serveur sert, "C"), puis
+ * l'icône du jar client importé par l'utilisateur ("B", repli pour les items plats), puis une
+ * pastille colorée. Sans la première, un slot portant une épée custom affichait le matériau qui la
+ * porte — souvent une pomme ou un bâton.
  *
  * @param modelKey id de l'item custom (`namespace:id`), quand le slot en nomme un.
  */
 export function MaterialIcon({ material, modelKey }: { material: string; modelKey?: string }) {
   const [failed, setFailed] = useState(false)
   const [customFailed, setCustomFailed] = useState(false)
+  const [ownFailed, setOwnFailed] = useState(false)
+  const clientJar = useClientJar()
 
   // Un changement d'item doit reprendre la résolution à zéro : sans cela, un slot ayant échoué une
   // fois garderait sa pastille après correction de l'id.
   useEffect(() => {
     setFailed(false)
     setCustomFailed(false)
+    setOwnFailed(false)
   }, [material, modelKey])
 
   const custom = modelKey && modelKey.includes(':') ? modelKey : null
@@ -36,23 +41,37 @@ export function MaterialIcon({ material, modelKey }: { material: string; modelKe
     )
   }
 
-  // The public host serves /materials/<id>.png only with `icons.typewriter`: without it, no request, straight to the badge.
-  if (failed || !hasCapability(CAPABILITY_TYPEWRITER_ICONS)) {
+  // The public host serves /materials/<id>.png only with `icons.typewriter`: without it, no request.
+  if (!failed && hasCapability(CAPABILITY_TYPEWRITER_ICONS)) {
     return (
-      <span className="slot-material" style={{ background: materialColor(material) }}>
-        {materialInitials(material)}
-      </span>
+      <img
+        src={`./materials/${material.toLowerCase()}.png`}
+        alt={material}
+        draggable={false}
+        onError={() => setFailed(true)}
+        style={{ width: 16, height: 16, imageRendering: 'pixelated' }}
+      />
+    )
+  }
+
+  // Without it, a flat item takes the icon from the jar the user imported; a block has none there.
+  const imported = ownFailed ? null : clientJar?.itemUrl(material)
+  if (imported) {
+    return (
+      <img
+        src={imported}
+        alt={material}
+        draggable={false}
+        onError={() => setOwnFailed(true)}
+        style={{ width: 16, height: 16, imageRendering: 'pixelated' }}
+      />
     )
   }
 
   return (
-    <img
-      src={`./materials/${material.toLowerCase()}.png`}
-      alt={material}
-      draggable={false}
-      onError={() => setFailed(true)}
-      style={{ width: 16, height: 16, imageRendering: 'pixelated' }}
-    />
+    <span className="slot-material" style={{ background: materialColor(material) }}>
+      {materialInitials(material)}
+    </span>
   )
 }
 

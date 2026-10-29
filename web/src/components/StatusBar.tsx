@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useEditorStore } from '../state/editorStore'
-import { usesSessionAuth } from '../net/health'
+import { isPublicProfile, usesSessionAuth } from '../net/health'
+import { ClientJarPanel } from './ClientJarPanel'
 import { closeSession } from '../net/session'
 import { OWNER_OFFLINE_TEXT, ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
@@ -27,6 +29,7 @@ export function StatusBar() {
   const connection = useEditorStore((s) => s.connection)
   const resourcePackStatus = useEditorStore((s) => s.resourcePackStatus)
   const navigationNotice = useEditorStore((s) => s.navigationNotice)
+  const [clientJarOpen, setClientJarOpen] = useState(false)
   const status = statusLabel(connection)
 
   const handleTokenPrompt = () => {
@@ -55,6 +58,12 @@ export function StatusBar() {
           Sign out
         </button>
       )}
+      {isPublicProfile() && (
+        <button className="link-button" onClick={() => setClientJarOpen(true)}>
+          Minecraft textures
+        </button>
+      )}
+      {clientJarOpen && <ClientJarPanel onClose={() => setClientJarOpen(false)} />}
       {resourcePackStatus && (
         <span
           className={resourcePackStatus.status === 'SUCCESSFULLY_LOADED' ? 'status-ok' : 'status-pending'}

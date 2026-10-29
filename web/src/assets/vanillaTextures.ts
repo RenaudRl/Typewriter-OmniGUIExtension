@@ -7,19 +7,25 @@
  * texture, c'est elle qu'il faut peindre, sinon l'aperçu ment sur ce que le joueur verra.
  */
 
+import type { LoadedClientJar } from '../clientjar/clientAssets'
 import { textureUrl } from './assetRegistry'
 
 /**
  * URL de la texture à peindre pour [key] (`generic_54.png`, `scroller`, …).
  *
  * [overrides] vient de `fetchVanillaOverrides` : une clé absente veut dire que le pack ne redéfinit
- * rien, pas que la requête a échoué — les deux mènent à la copie embarquée, qui est alors le bon
- * rendu.
+ * rien, pas que la requête a échoué. Dans ce cas on lit le jar client que l'utilisateur a importé
+ * ([clientJar]), qui remplace les textures Mojang que le profil public ne livre pas ; sans lui, la
+ * copie embarquée (profil hérité) est le bon rendu.
  */
-export function vanillaTextureUrl(key: string, overrides: Readonly<Record<string, string>>): string {
+export function vanillaTextureUrl(
+  key: string,
+  overrides: Readonly<Record<string, string>>,
+  clientJar: LoadedClientJar | null,
+): string {
   const path = overrides[key]
-  if (!path) return `./container-textures/${key}`
-  return textureUrl(`/vanilla-textures?path=${encodeURIComponent(path)}`)
+  if (path) return textureUrl(`/vanilla-textures?path=${encodeURIComponent(path)}`)
+  return clientJar?.containerUrl(key) ?? `./container-textures/${key}`
 }
 
 /** Vrai quand le pack du serveur redéfinit [key] — pour le dire à l'auteur dans l'interface. */

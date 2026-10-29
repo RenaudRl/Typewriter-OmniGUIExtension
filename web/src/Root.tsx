@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import App from './App'
 import { LoginScreen } from './components/LoginScreen'
+import { browserClientAssetStore } from './clientjar/clientAssetStore'
+import { restoreClientJar } from './clientjar/importClientJar'
 import { resolveEntry, type Entry } from './net/entryGate'
 import { getProfile, onProfileChange, usesSessionAuth } from './net/health'
 import { wsClient } from './net/wsClient'
@@ -38,6 +40,7 @@ export default function Root() {
     if (profile.kind !== 'public') return
     document.title = 'OmniGUI Editor'
     document.documentElement.lang = 'en'
+    void restoreClientJar(browserClientAssetStore)
   }, [profile])
 
   if (!entry) return null
