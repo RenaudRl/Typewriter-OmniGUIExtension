@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.assets
 
 import btcrenaud.gui.GuiConstants
+import btcrenaud.gui.editor.pack.PackFingerprint
 import btcrenaud.gui.resourcepack.PackPathGuard
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.resourcepack.font.GuiLineSpec
@@ -53,6 +54,7 @@ class GuiPackContent(val files: SortedMap<String, ByteArray>, val frames: Map<St
  * assets/gui/font/viewport/<key>.json           <- one font per scrolling viewport
  * assets/gui/textures/font/...                  <- textures of the hand-made providers
  * assets/gui/textures/viewport/<key>.png        <- viewport sheets
+ * assets/gui/omnigui.fingerprint                <- SHA-256 of all the above ([PackFingerprint]), the receipt of a plugin's rebuild
  * assets/minecraft/textures/gui/...             <- assetsDir/generated
  * assets/minecraft/textures/gui/custom/...      <- assetsDir/custom
  * assets/minecraft/textures/gui/ninepatch/...   <- derived nine-patch bitmaps
@@ -99,10 +101,14 @@ object GuiPackAssembler {
         NinePatchAssetGenerator.generate(assetsDir, registry, pagesDir, warn)
 
         val viewports = ViewportPack.build(published.viewports, { viewportSource(assetsDir, registry, it, warn) }, warn)
-        val fontSet = GuiFontSet.build(
-            customProviders = customProviders(assetsDir.resolve("font"), warn),
-            compiled = published.compiled,
-            lines = lineFonts(published.lines, alphabetOf),
+        // A glyph sheet of a pack plugin keeps its split in the height fonts: read as one cell, it would be squashed.
+        val fontSet = GuiFontSet.withSheetGrids(
+            GuiFontSet.build(
+                customProviders = customProviders(assetsDir.resolve("font"), warn),
+                compiled = published.compiled,
+                lines = lineFonts(published.lines, alphabetOf),
+            ),
+            registry.getSheetGrids(),
         )
         // Several characters can share a texture: one line per file.
         fontSet.rejected.distinct().forEach { warn("[GUI] Dropping font provider (${it.reason}): ${it.file}") }
@@ -115,6 +121,7 @@ object GuiPackAssembler {
         }
         for ((folder, prefix) in TEXTURE_ROOTS) copyTextures(assetsDir.resolve(folder), prefix, files, warn)
         files.putAll(viewports.textures)
+        files[PackFingerprint.PATH] = PackFingerprint.of(files).toByteArray(StandardCharsets.UTF_8)
         return GuiPackContent(files, viewports.frames)
     }
 

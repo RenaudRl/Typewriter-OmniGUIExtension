@@ -3,8 +3,10 @@ package btcrenaud.gui.editor.pack
 import btcrenaud.gui.EngineLoggerStub
 import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.GuiConstants
+import btcrenaud.gui.editor.assets.GuiPackContent
 import btcrenaud.gui.editor.assets.NinePatchAssetGenerator
 import btcrenaud.gui.editor.assets.StandalonePackGenerator
+import btcrenaud.gui.editor.pack.carrier.PackCarrier
 import btcrenaud.gui.viewport.FrameSet
 import btcrenaud.gui.viewport.ViewportFrames
 import com.google.gson.JsonArray
@@ -606,5 +608,161 @@ class GuiPackServiceTest {
         val defaults = btcrenaud.gui.GuiConfigEntry()
         assertFalse(defaults.packHostingEnabled, "opening a port is the admin's decision")
         assertEquals("", defaults.packPublicUrl)
+    }
+
+    @Test
+    fun `the config picks the pack provider automatically and never rebuilds the pack plugin by default`() {
+        val defaults = btcrenaud.gui.GuiConfigEntry()
+        assertEquals(PackProviderChoice.AUTO, defaults.packProvider)
+        assertFalse(defaults.packRebuildAutomatically, "a rebuild sends the pack again to every player online")
+        assertFalse(PackSettings.from(null, dataFolder) {}.rebuildAutomatically)
+
+        val settings = PackSettings.from(btcrenaud.gui.GuiConfigEntry(packProvider = PackProviderChoice.NEXO, packRebuildAutomatically = true), dataFolder) {}
+        assertEquals(PackProviderChoice.NEXO, settings.provider)
+        assertTrue(settings.rebuildAutomatically)
+    }
+
+    // ─── A pack plugin carries the pack ───────────────────────────────────
+
+    private class FakeCarrier(var built: String? = null) : PackCarrier {
+        override val name = "Fake"
+        override val rebuildCommand = "fake reload pack"
+        var openedAt: Path? = null
+        var onBuilt: (() -> Unit)? = null
+        var closed = false
+        val published = mutableListOf<GuiPackContent>()
+
+        override fun open(plugin: Plugin, zip: Path, onBuilt: () -> Unit) {
+            openedAt = zip
+            this.onBuilt = onBuilt
+        }
+
+        override fun publish(content: GuiPackContent) {
+            published += content
+        }
+
+        override fun builtFingerprint() = built
+        override fun close() {
+            closed = true
+        }
+    }
+
+    private val commands = mutableListOf<String>()
+
+    private fun loadWith(carrier: PackCarrier?, automatic: Boolean = true, config: GuiConfigEntry? = null) = runBlocking {
+        withTimeout(60_000) {
+            GuiPackService.startWith(
+                plugin(), { config },
+                selectCarrier = { carrier },
+                dispatch = { _, command -> commands += command },
+                adjust = { it.copy(rebuildAutomatically = automatic) },
+            ).join()
+        }
+    }
+
+    @Test
+    fun `a pack plugin that carries the pack turns the hosting and the sending off`() {
+        publishPage()
+
+        val config = GuiConfigEntry(
+            packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = freePort(),
+            packPublicUrl = "http://play.example.com:8083",
+        )
+
+        loadWith(FakeCarrier(), config = config)
+
+        assertNull(GuiPackService.hostPort(), "nothing listens: the pack plugin distributes the pack")
+        assertFalse(GuiPackService.canDeliver())
+    }
+
+    @Test
+    fun `with the automatic rebuild off, as by default, the pack plugin is never asked`() {
+        publishPage()
+
+        loadWith(FakeCarrier(), automatic = false)
+
+        assertEquals(emptyList(), commands)
+    }
+
+    @Test
+    fun `a reload that changes nothing does not ask the pack plugin again, even if its state is unknown`() {
+        publishPage()
+        loadWith(FakeCarrier())
+        commands.clear()
+
+        loadWith(FakeCarrier(built = null))
+
+        assertEquals(emptyList(), commands, "the zip is the one already handed over")
+    }
+
+    @Test
+    fun `a carrier receives the same content as the Standalone zip, with its stamp, and the frames are published`() {
+        publishPage()
+        val carrier = FakeCarrier()
+
+        loadWith(carrier)
+
+        assertEquals(packFile, carrier.openedAt, "the carrier is told where the zip is written")
+        val content = carrier.published.single()
+        val zip = zipOf(packFile)
+        assertEquals(content.files.keys.toList(), zip.keys.toList(), "the zip is that content, whoever carries it")
+        assertTrue(PackFingerprint.PATH in zip)
+        assertEquals(PackFingerprint.of(content.files), String(zip.getValue(PackFingerprint.PATH)))
+        assertNotNull(ViewportFrames[viewportKey], "the frames are published once the content is handed over")
+    }
+
+    @Test
+    fun `new content asks the pack plugin to rebuild, once`() {
+        publishPage()
+
+        loadWith(FakeCarrier())
+
+        assertEquals(listOf("fake reload pack"), commands)
+    }
+
+    @Test
+    fun `a pack plugin whose pack already holds the content is not asked to rebuild`() {
+        publishPage()
+        loadWith(FakeCarrier())
+        commands.clear()
+        val stamp = PackFingerprint.readFrom(packFile)
+
+        loadWith(FakeCarrier(built = stamp))
+
+        assertEquals(emptyList(), commands)
+    }
+
+    @Test
+    fun `changed content after a build asks for a new rebuild`() {
+        publishPage()
+        val stamp = run { loadWith(FakeCarrier()); PackFingerprint.readFrom(packFile) }
+        commands.clear()
+        Files.delete(dataFolder.resolve("pages/menu.json"))
+
+        loadWith(FakeCarrier(built = stamp))
+
+        assertEquals(listOf("fake reload pack"), commands)
+    }
+
+    @Test
+    fun `a stop closes the carrier`() {
+        val carrier = FakeCarrier()
+        loadWith(carrier)
+
+        GuiPackService.stop()
+
+        assertTrue(carrier.closed)
+    }
+
+    @Test
+    fun `a build the pack plugin reports without the content does not ask for another rebuild`() {
+        publishPage()
+        val carrier = FakeCarrier()
+        loadWith(carrier)
+        assertEquals(1, commands.size)
+
+        carrier.onBuilt!!.invoke() // the plugin built a pack that still lacks our content (built stays null)
+
+        assertEquals(1, commands.size, "reported, not retried")
     }
 }

@@ -1,5 +1,6 @@
 package btcrenaud.gui
 
+import btcrenaud.gui.editor.pack.PackProviderChoice
 import com.typewritermc.core.books.pages.Colors
 import com.typewritermc.core.extension.annotations.Entry
 import com.typewritermc.core.extension.annotations.Colored
@@ -128,6 +129,21 @@ class GuiConfigEntry(
             "Raise it when the pack is large and players are slow. The request itself (the headers) must arrive in 10 seconds."
     )
     val packHostingExchangeTimeoutSeconds: Int = 120,
+    @Default("\"AUTO\"")
+    @Help(
+        "Who ships the GUI resource pack. AUTO: the first of CraftEngine, Nexo and ItemsAdder that is installed, otherwise OmniGUI " +
+            "itself (STANDALONE). Naming a plugin forces it; if it is not installed, AUTO applies. When a pack plugin ships the pack, " +
+            "its pack receives the GUI content and the hosting and sending above are turned off. Applied at load and reload, and when " +
+            "one of those plugins is enabled later."
+    )
+    val packProvider: PackProviderChoice = PackProviderChoice.AUTO,
+    @Default("false")
+    @Help(
+        "When the pack of the pack plugin does not hold the current GUI content, run the plugin's own rebuild command once " +
+            "(craftengine reload pack, nexo reload pack, iazip), grouped. A rebuild sends the pack again to every player online, " +
+            "so it is off by default: the console then only says which command to run, and you run it yourself."
+    )
+    val packRebuildAutomatically: Boolean = false,
 ) : ManifestEntry {
     override val name: String get() = "gui_config"
 }

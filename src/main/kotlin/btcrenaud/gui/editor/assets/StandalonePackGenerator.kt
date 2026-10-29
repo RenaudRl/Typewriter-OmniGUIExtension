@@ -1,5 +1,6 @@
 package btcrenaud.gui.editor.assets
 
+import btcrenaud.gui.editor.pack.PackFingerprint
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.resourcepack.adapters.StandaloneRPProvider
 import btcrenaud.gui.viewport.ViewportFrames
@@ -52,7 +53,7 @@ object StandalonePackGenerator {
     ): Boolean = generate(assetsDir, outputZip, registry, pagesDir, description) != null
 
     /** The zip as it is now on disk, and whether this run changed the file (false: the previous generation was identical). */
-    class Generated(val zip: ByteArray, val changed: Boolean)
+    class Generated(val zip: ByteArray, val changed: Boolean, val fingerprint: String? = null)
 
     /**
      * [generatePack], returning the zip, or null on failure.
@@ -64,6 +65,9 @@ object StandalonePackGenerator {
      * The lock is this object's, not the one of `GuiPackService.start`/`stop`: a reload that lands between
      * the last check and the write is not prevented. Its own generation waits for this lock and writes
      * after, so the newer pack is the one left on disk.
+     *
+     * @param handOver called with the content once the zip is written, before the frames are published: a pack
+     * plugin that carries the pack takes the content there. A failure in it fails the generation.
      */
     @JvmOverloads
     @Synchronized
@@ -74,6 +78,7 @@ object StandalonePackGenerator {
         pagesDir: Path,
         description: String,
         isCurrent: () -> Boolean = { true },
+        handOver: (GuiPackContent) -> Unit = {},
     ): Generated? {
         try {
             if (!isCurrent()) return null
@@ -84,12 +89,13 @@ object StandalonePackGenerator {
             val zip = zipBytes(content)
             if (!isCurrent()) return null
             val changed = writeIfChanged(outputZip, zip)
+            handOver(content)
             // Not before: titles must never ask for frames that the written pack does not carry.
             if (!isCurrent()) return null
             ViewportFrames.replace(content.frames)
 
             logger.info("[GUI] Resource pack generated: $outputZip (${content.files.size} files, ${zip.size} bytes)")
-            return Generated(zip, changed)
+            return Generated(zip, changed, PackFingerprint.of(content.files[PackFingerprint.PATH]))
         } catch (failure: Exception) {
             logger.warning("[GUI] Failed to generate the resource pack: $failure")
             return null
