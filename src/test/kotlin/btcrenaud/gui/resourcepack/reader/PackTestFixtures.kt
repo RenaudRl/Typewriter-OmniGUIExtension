@@ -1,7 +1,9 @@
 package btcrenaud.gui.resourcepack.reader
 
+import btcrenaud.gui.editor.assets.PngHeader
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -16,12 +18,26 @@ internal object PackTestFixtures {
         ImageIO.write(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, 0xFF000000.toInt() or rgb) }, "png", it)
     }.toByteArray()
 
+    /** A real PNG whose IHDR announces [width] x [height] (CRC not recomputed: the editor judges the header before decoding). */
+    fun pngAnnouncing(width: Int, height: Int): ByteArray =
+        png().copyOf(PngHeader.LENGTH).also { ByteBuffer.wrap(it).putInt(16, width).putInt(20, height) }
+
     /** The files of a CraftEngine-like pack: `default:cap` is a leather cap whose model lives in `minecraft`. */
     fun capPack(icon: ByteArray): Map<String, ByteArray> = mapOf(
         "assets/default/items/cap.json" to """{"model":{"type":"model","model":"item/custom/cap"}}""".toByteArray(),
         "assets/minecraft/models/item/custom/cap.json" to """{"parent":"item/generated","textures":{"layer0":"item/custom/cap"}}""".toByteArray(),
         "assets/minecraft/textures/item/custom/cap.png" to icon,
     )
+
+    /**
+     * Makes [link] point to [target]: a symbolic link, else on Windows (where that needs a privilege) a junction, which
+     * needs none but leads to folders only. False when neither could be made: the caller skips its test, not passes it.
+     */
+    fun link(link: Path, target: Path): Boolean =
+        runCatching { Files.createSymbolicLink(link, target) }.isSuccess ||
+            (Files.isDirectory(target) && System.getProperty("os.name").startsWith("Windows") &&
+                ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectErrorStream(true).start()
+                    .also { it.inputStream.readAllBytes() }.waitFor() == 0)
 
     fun writeFolder(root: Path, files: Map<String, ByteArray>): Path {
         files.forEach { (name, bytes) ->

@@ -38,7 +38,7 @@ internal class ItemsAdderPackReader private constructor(
     }
 
     override fun files(): PackFiles = PackFiles.first(
-        listOf(ItemsAdderContentFiles(dataFolder.resolve(CONTENTS)), ZipPackFiles(dataFolder.resolve(GENERATED_ZIP))),
+        listOf(ItemsAdderContentFiles(dataFolder.resolve(CONTENTS)), ZipPackFiles(dataFolder.resolve(GENERATED_ZIP), confinedTo = dataFolder)),
     )
 
     private fun qualified(namespace: String, location: String) = if (':' in location) location else "$namespace:$location"

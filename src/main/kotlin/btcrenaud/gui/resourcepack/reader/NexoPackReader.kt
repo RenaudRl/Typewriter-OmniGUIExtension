@@ -18,8 +18,9 @@ import java.nio.file.Path
 internal class NexoPackReader private constructor(
     private val itemFromId: Method,
     private val itemModel: Method,
-    private val pack: Path,
+    private val dataFolder: Path,
 ) : PackReader {
+    private val pack = dataFolder.resolve(PACK_FOLDER)
 
     override val pluginName = PLUGIN
 
@@ -29,7 +30,11 @@ internal class NexoPackReader private constructor(
         return PackItemHint(model = (itemModel.invoke(item) as? Key)?.asString())
     }
 
-    override fun files(): PackFiles = PackFiles.first(listOf(ZipPackFiles(pack.resolve(PACK_ZIP)), DirectoryPackFiles(pack)))
+    override fun files(): PackFiles = PackFiles.first(listOf(
+        ZipPackFiles(pack.resolve(PACK_ZIP), confinedTo = dataFolder),
+        // confined to the data folder, not to pack/ itself: a linked pack/ folder is refused too
+        DirectoryPackFiles(pack, confinedTo = dataFolder),
+    ))
 
     companion object {
         const val PLUGIN = "Nexo"
@@ -51,7 +56,7 @@ internal class NexoPackReader private constructor(
             if (loader == null || dataFolder == null) return null
             val itemFromId = PackReaders.method(loader, itemsClass, ITEM_FROM_ID, String::class.java, static = true) ?: return null
             val itemModel = PackReaders.method(loader, itemBuilderClass, GET_ITEM_MODEL, static = false) ?: return null
-            return NexoPackReader(itemFromId, itemModel, dataFolder.resolve(PACK_FOLDER))
+            return NexoPackReader(itemFromId, itemModel, dataFolder)
         }
     }
 }

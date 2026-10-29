@@ -15,6 +15,12 @@
   are resolved once at host start, so one enabled later is seen after a reload.
 - Answers are kept in a bounded memory cache (1024 entries, found and not found); a read error or a plugin
   failure is not cached.
+- Hardening of the route: a PNG is served only if its `IHDR` announces at most 1024 x 1024 pixels (a 64 KiB file
+  announcing 30000 x 30000 is a 404, like any other refusal); a session has at most 4 lookups running at once
+  (the next gets a 429; an answer already in memory does not count); a pack archive is opened once per lookup, and
+  a source that cannot be read is logged once, not once per request; pack archives (`pack.zip`, `generated.zip`)
+  and Nexo's `pack/` folder must stay under the plugin's data folder, symbolic links and Windows junctions on the
+  way are refused; the plugin manager is asked before the host hops to the IO dispatcher, never from an IO thread.
 
 ### New (resource pack)
 

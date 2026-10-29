@@ -1,5 +1,6 @@
 package btcrenaud.gui.editor.web
 
+import btcrenaud.gui.resourcepack.reader.PackPlugin
 import com.typewritermc.engine.paper.logger
 import org.bukkit.Bukkit
 import org.bukkit.event.EventPriority
@@ -25,7 +26,7 @@ internal object EditorHostService {
     private var disableListener: Listener? = null
 
     @Synchronized
-    fun start(plugin: Plugin) {
+    fun start(plugin: Plugin, packPlugins: Map<String, PackPlugin>) {
         stop()
         val file = plugin.dataFolder.toPath().resolve(EditorNames.SETTINGS_FILE)
         val settings = try {
@@ -36,7 +37,7 @@ internal object EditorHostService {
             null
         } ?: return
 
-        val started = EditorHost(settings, api = EditorApi.create(plugin))
+        val started = EditorHost(settings, api = EditorApi.create(plugin, packPlugins))
         try {
             started.start()
         } catch (failure: Exception) {

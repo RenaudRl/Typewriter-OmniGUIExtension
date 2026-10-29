@@ -1,11 +1,13 @@
 package btcrenaud.gui.editor.web
 
+import btcrenaud.gui.editor.assets.PngHeader
 import btcrenaud.gui.resourcepack.reader.DirectoryPackFiles
 import btcrenaud.gui.resourcepack.reader.PackFiles
 import btcrenaud.gui.resourcepack.reader.PackItemHint
 import btcrenaud.gui.resourcepack.reader.PackItemId
 import btcrenaud.gui.resourcepack.reader.PackReader
 import btcrenaud.gui.resourcepack.reader.PackTestFixtures
+import kotlinx.coroutines.CompletableDeferred
 import java.net.ServerSocket
 import java.net.URI
 import java.nio.file.Path
@@ -51,9 +53,9 @@ class EditorHostItemTexturesTest {
         override fun files(): PackFiles = files
     }
 
-    private fun host(reader: PackReader? = null): EditorHost {
+    private fun host(reader: PackReader? = null, globalThread: GlobalThread = GlobalThread.Inline): EditorHost {
         PackTestFixtures.writeFolder(pack, PackTestFixtures.capPack(cap))
-        val packItems = if (reader == null) PackItemIcons.absent() else PackItemIcons(listOf(reader), GlobalThread.Inline)
+        val packItems = if (reader == null) PackItemIcons.absent() else PackItemIcons(listOf(reader), globalThread)
         val fixture = EditorFixture(packItems = packItems)
         val settings = EditorSettings(
             bind = "127.0.0.1",
@@ -198,12 +200,12 @@ class EditorHostItemTexturesTest {
 
     @Test
     fun `size - an icon of exactly 64 KiB is served, one byte more is a 404`() {
-        val signature = cap.copyOf(8)
+        val header = cap.copyOf(PngHeader.LENGTH) // signature and IHDR: the dimensions are judged on them
         PackTestFixtures.writeFolder(
             pack,
             mapOf(
-                "assets/ns/textures/item/exact.png" to signature + ByteArray(64 * 1024 - signature.size),
-                "assets/ns/textures/item/over.png" to signature + ByteArray(64 * 1024 - signature.size + 1),
+                "assets/ns/textures/item/exact.png" to header + ByteArray(64 * 1024 - header.size),
+                "assets/ns/textures/item/over.png" to header + ByteArray(64 * 1024 - header.size + 1),
             ),
         )
         val host = host(CountingReader(pack))
@@ -235,6 +237,80 @@ class EditorHostItemTexturesTest {
         } finally {
             java.nio.file.Files.deleteIfExists(outside)
         }
+    }
+
+    @Test
+    fun `dimensions - a small file announcing 30000 x 30000 is a 404, 1024 x 1024 is served, 1025 is not`() {
+        PackTestFixtures.writeFolder(
+            pack,
+            mapOf(
+                "assets/ns/textures/item/bomb.png" to PackTestFixtures.pngAnnouncing(30_000, 30_000),
+                "assets/ns/textures/item/edge.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE),
+                "assets/ns/textures/item/wide.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE + 1, 1),
+                "assets/ns/textures/item/flat.png" to PackTestFixtures.pngAnnouncing(0, 16),
+            ),
+        )
+        val host = host(CountingReader(pack))
+        val session = login(host)
+
+        assertEquals(404, get(item("ns:bomb"), session).status)
+        assertEquals(200, get(item("ns:edge"), session).status)
+        assertEquals(404, get(item("ns:wide"), session).status)
+        assertEquals(404, get(item("ns:flat"), session).status)
+    }
+
+    // --- Concurrency per session -----------------------------------------------------------------------------------
+
+    /** Holds every plugin lookup until [gate] completes, and counts those waiting: how a test keeps requests in flight. */
+    private class GatedGlobalThread : GlobalThread {
+        @Volatile
+        var gate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        val waiting = AtomicInteger()
+
+        fun close() {
+            gate = CompletableDeferred()
+            waiting.set(0)
+        }
+
+        override suspend fun <T> run(block: () -> T): T {
+            waiting.incrementAndGet()
+            gate.await()
+            return block()
+        }
+    }
+
+    private fun awaitWaiting(gated: GatedGlobalThread, count: Int) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (gated.waiting.get() < count && System.nanoTime() < deadline) Thread.sleep(10)
+        assertEquals(count, gated.waiting.get(), "lookups waiting on the global thread")
+    }
+
+    @Test
+    fun `concurrency - a session holds at most 4 lookups, the next is a 429 that reaches nothing, a cached icon and another session are not held back`() {
+        val reader = CountingReader(pack)
+        val gated = GatedGlobalThread()
+        val host = host(reader, gated)
+        val session = login(host)
+        val other = login(host)
+        assertEquals(200, get(item("default:cap"), session).status) // now in memory
+        val max = EditorHost.MAX_ITEM_TEXTURES_PER_SESSION
+        assertEquals(4, max)
+
+        gated.close()
+        val statuses = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        val running = (0 until max).map { n -> Thread { statuses += get(item("ns:slow$n"), session).status }.apply { start() } } +
+            Thread { statuses += get(item("ns:slow_other"), other).status }.apply { start() }
+        awaitWaiting(gated, max + 1)
+
+        assertEquals(429, get(item("ns:over_the_cap"), session).status)
+        assertEquals(200, get(item("default:cap"), session).status, "an answer in memory holds no place")
+        assertEquals(max + 1, gated.waiting.get(), "the refused request never reached the plugin")
+
+        gated.gate.complete(Unit)
+        running.forEach { it.join(5_000) }
+        assertEquals(List(max + 1) { 404 }, statuses.toList())
+        assertEquals(404, get(item("ns:after"), session).status, "the places were given back")
+        assertEquals(1 + (max + 1) + 1, reader.describeCalls.get())
     }
 
     private companion object {
