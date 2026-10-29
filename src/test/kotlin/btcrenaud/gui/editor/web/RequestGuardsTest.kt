@@ -22,10 +22,21 @@ class RequestGuardsTest {
     }
 
     @Test
-    fun `origin - a Host without port means the default port of the origin scheme`() {
-        assertTrue(guards.isOriginAllowed("https://editor.example.com", "editor.example.com"))
+    fun `origin - a Host without port means plain http on port 80, whatever scheme the Origin claims`() {
         assertTrue(guards.isOriginAllowed("http://localhost", "localhost"))
+        assertTrue(guards.isOriginAllowed("http://localhost:80", "localhost"))
         assertFalse(guards.isOriginAllowed("http://localhost:8083", "localhost"), "a page on another port posting to port 80")
+        assertFalse(guards.isOriginAllowed("https://localhost", "localhost"), "an https page on 443 is another origin")
+        assertFalse(guards.isOriginAllowed("https://127.0.0.1:8082", "127.0.0.1:8082"), "the host serves plain http")
+        assertTrue(guards.isOriginAllowed("https://editor.example.com", "editor.example.com"), "the public url itself")
+    }
+
+    @Test
+    fun `path - only canonical paths pass`() {
+        listOf("/", "/ws", "/api/health", "/assets/app.js", "/#code=x").forEach { assertTrue(RequestGuards.isCanonicalPath(it), it) }
+        listOf("", "ws", "//ws", "///ws", "/ws/", "/%77s", "/./ws", "/../ws", "/a//b", "http://h/ws", "*").forEach {
+            assertFalse(RequestGuards.isCanonicalPath(it), "'$it'")
+        }
     }
 
     @Test
@@ -51,15 +62,16 @@ class RequestGuardsTest {
     }
 
     @Test
-    fun `brute force - 10 attempts per address group and 30 in all per minute`() {
+    fun `brute force - 10 failures per address group and 30 in all per minute, successes not counted`() {
         var now = 0L
         val limiter = SessionRateLimiter(clock = { now })
-        repeat(10) { assertTrue(limiter.tryAcquire("a")) }
-        assertFalse(limiter.tryAcquire("a"), "11th from the same group")
-        repeat(20) { assertTrue(limiter.tryAcquire("group-$it")) }
-        assertFalse(limiter.tryAcquire("fresh"), "31st in all")
+        repeat(50) { assertEquals(SessionRateLimiter.Outcome.ACCEPTED, limiter.attempt("a") { true }) }
+        repeat(10) { assertEquals(SessionRateLimiter.Outcome.REFUSED, limiter.attempt("a") { false }) }
+        assertEquals(SessionRateLimiter.Outcome.LIMITED, limiter.attempt("a") { true }, "11th from the same group, even right")
+        repeat(20) { assertEquals(SessionRateLimiter.Outcome.REFUSED, limiter.attempt("group-$it") { false }) }
+        assertEquals(SessionRateLimiter.Outcome.LIMITED, limiter.attempt("fresh") { true }, "31st failure in all")
         now += 60_000L
-        assertTrue(limiter.tryAcquire("a"))
+        assertEquals(SessionRateLimiter.Outcome.ACCEPTED, limiter.attempt("a") { true })
     }
 
     @Test

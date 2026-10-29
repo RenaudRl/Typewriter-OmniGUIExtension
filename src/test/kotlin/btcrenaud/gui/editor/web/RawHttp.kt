@@ -16,9 +16,9 @@ internal class RawHttp(private val port: Int) {
         fun header(name: String): String? = headers.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
         fun all(name: String): List<String> = headers.filter { it.first.equals(name, ignoreCase = true) }.map { it.second }
 
-        /** The session cookie value set by this response, or null. */
+        /** The session cookie value set by this response (plain or `__Host-` name), or null. */
         val sessionCookie: String?
-            get() = all("Set-Cookie").firstOrNull { it.startsWith("${EditorNames.SESSION_COOKIE}=") }
+            get() = all("Set-Cookie").firstOrNull { it.substringBefore('=').removePrefix(EditorNames.HOST_COOKIE_PREFIX) == EditorNames.SESSION_COOKIE }
                 ?.substringAfter('=')?.substringBefore(';')?.takeIf { it.isNotEmpty() }
     }
 

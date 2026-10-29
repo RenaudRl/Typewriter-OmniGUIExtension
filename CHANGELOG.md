@@ -82,20 +82,28 @@
   entry on purpose: an editor session must not be able to move the bind address or read the token.
 - `/tw omnigui editor` (permission `typewriter.omnigui.editor`, in game only) sends a one-time link
   `<public-url>/#code=…`, valid 60 s. The code sits in the URL fragment, so no proxy log or link preview sees it,
-  and only `POST /api/session` consumes it; it sets the `omnigui_session` cookie (HttpOnly, SameSite=Strict, Path=/,
-  Secure behind an https `public-url`, 12 h, lost at reload). The long token goes through the same POST, never in a
-  URL; `?token=` is ignored. `DELETE /api/session` closes the session. The replies are snippets
-  (`content.omnigui.editor.*`).
-- Every request is checked: `Host` must be a loopback name, the bind address, the `public-url` host or an
-  `allowed-hosts` entry (421 otherwise, DNS rebinding); `Origin` must be the page's own origin on POST, DELETE and the
-  WebSocket opening, port included (403); `X-OmniGUI-Request: 1` is required on POST and DELETE; the WebSocket needs
-  the session cookie before the upgrade. Session attempts are limited to 10 a minute per address (an IPv6 /64 counts
-  as one) and 30 in all (429); the session body to 4 KiB (413); WebSocket frames to 5 MiB; 8 WebSockets at most.
-  Every answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
+  and only `POST /api/session` consumes it; it sets the session cookie (HttpOnly, SameSite=Strict, Path=/, 12 h, lost
+  at reload). The long token goes through the same POST, never in a URL; `?token=` is ignored. `DELETE /api/session`
+  closes the session. The replies are snippets (`content.omnigui.editor.*`).
+- Irreversible once released: behind an https `public-url` the cookie is named `__Host-omnigui_session` (Secure,
+  Path=/, no Domain, so no subdomain can plant one); over plain local http it is `omnigui_session`.
+- Irreversible once released: `public-url` must be an origin dedicated to the editor, `scheme://host[:port]` (one
+  trailing slash tolerated). A path (`https://panel.example.com/editor`), credentials, a query or a fragment keep the
+  editor off with a warning; left empty, links use the bind address. A plain-http `public-url` to another machine is
+  warned about (token and cookie in clear).
+- Every request is checked: at most 64 at once (503); `Host` must be a loopback name, the bind address (an IPv6 one in
+  the compressed form a browser sends), the `public-url` host or an `allowed-hosts` entry (421 otherwise, DNS
+  rebinding); `Origin` must be exactly the `public-url` origin or `http://<Host>` (port 80 when `Host` has none) on
+  POST, DELETE and any WebSocket upgrade whatever its path (403); `X-OmniGUI-Request: 1` is required on POST and
+  DELETE; a WebSocket upgrade needs the session cookie before the upgrade, and the socket handler checks both again;
+  a non-canonical path (`//`, `%`, `.` or `..` segment, trailing slash) is 404. Failed long-token attempts are limited
+  to 10 a minute per address (an IPv6 /64 counts as one) and 30 in all (429); one-time codes and successful logins
+  are not counted. The session body is limited to 4 KiB (413), WebSocket frames to 5 MiB, WebSockets to 8. Every
+  answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: no-referrer`.
 - Routes: `GET /api/health` (`{"status","api","authenticated","capabilities"}`, the capability list being exhaustive:
-  `auth.session` for now), `POST|DELETE /api/session`, `GET /ws`, and the editor front from `web/` in the jar (a
-  minimal page until it is bundled). No debug route, and the pack stays on its own port.
+  `auth.session` for now), `POST|DELETE /api/session`, `GET /ws`, and the editor front from `omnigui-editor/` in the
+  jar, read once at start (a minimal page until it is bundled). No debug route, and the pack stays on its own port.
 - The host stops at the extension's shutdown and when the Typewriter plugin is disabled, so the port is released at a
   reload and at a server stop alike.
 

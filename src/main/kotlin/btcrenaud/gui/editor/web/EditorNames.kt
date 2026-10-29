@@ -22,7 +22,11 @@ internal object EditorNames {
     const val SUBCOMMAND_EDITOR = "editor"
     const val PERMISSION_EDITOR = "typewriter.omnigui.editor"
 
+    /** Cookie name over plain http (local use); behind an https `public-url` it gets [HOST_COOKIE_PREFIX]. */
     const val SESSION_COOKIE = "omnigui_session"
+
+    /** `__Host-`: the browser only accepts the cookie Secure, on Path=/, without Domain, so no subdomain can plant one. */
+    const val HOST_COOKIE_PREFIX = "__Host-"
 
     /** Required on every request that changes state: a cross-site form cannot set it, and no CORS preflight grants it. */
     const val REQUEST_HEADER = "X-OmniGUI-Request"

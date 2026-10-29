@@ -65,15 +65,75 @@ class EditorSettingsTest {
     }
 
     @Test
+    fun `exposure - a plain http public url to another machine is warned about, even on a loopback bind`() {
+        write("editor:", "  enabled: true", "  public-url: http://editor.example.com")
+        assertNotNull(load())
+        assertTrue(warnings.single().contains("in clear"), warnings.toString())
+
+        warnings.clear()
+        write("editor:", "  enabled: true", "  public-url: http://localhost:8082/")
+        assertNotNull(load())
+        assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
+    @Test
     fun `hosts - allowed hosts are host names only, public url host included`() {
         write(
-            "editor:", "  enabled: true", "  public-url: https://Panel.Example.com:8443/editor/",
+            "editor:", "  enabled: true", "  public-url: https://Panel.Example.com:8443/",
             "  allowed-hosts: [edit.example.org, 'http://bad', 'bad:80']",
         )
         val settings = assertNotNull(load())
         assertEquals(setOf("localhost", "127.0.0.1", "[::1]", "panel.example.com", "edit.example.org"), settings.allowedHostNames)
-        assertEquals("https://panel.example.com:8443/editor", settings.publicBase.toString())
+        assertEquals("https://panel.example.com:8443", settings.publicBase.toString())
         assertEquals(2, warnings.size, warnings.toString())
+    }
+
+    @Test
+    fun `public url - a path or a malformed value keeps the editor off`() {
+        listOf("https://panel.example.com/editor", "https://panel.example.com/editor/", "https://panel.example.com//").forEach {
+            write("editor:", "  enabled: true", "  public-url: '$it'")
+            assertNull(load(), it)
+            assertTrue(warnings.single().contains("has a path"), warnings.toString())
+            warnings.clear()
+        }
+        listOf("ftp://x", "https://user:pw@panel.example.com", "https://panel.example.com/?a=1").forEach {
+            write("editor:", "  enabled: true", "  public-url: '$it'")
+            assertNull(load(), it)
+            assertEquals(1, warnings.size, warnings.toString())
+            assertFalse("pw" in warnings.single(), "credentials are never echoed")
+            warnings.clear()
+        }
+    }
+
+    @Test
+    fun `cookie - __Host- prefixed exactly behind an https public url`() {
+        write("editor:", "  enabled: true", "  public-url: https://panel.example.com")
+        assertEquals("__Host-omnigui_session", assertNotNull(load()).sessionCookieName)
+        write("editor:", "  enabled: true")
+        assertEquals("omnigui_session", assertNotNull(load()).sessionCookieName)
+    }
+
+    @Test
+    fun `hosts - an IPv6 bind is allowed in the compressed form a browser sends`() {
+        write("editor:", "  enabled: true", "  bind: '2001:DB8:0:0:0:0:0:1'")
+        val settings = assertNotNull(load())
+        assertTrue("[2001:db8::1]" in settings.allowedHostNames, settings.allowedHostNames.toString())
+        assertEquals("http://[2001:db8::1]:8082", settings.publicBase.toString())
+    }
+
+    @Test
+    fun `hosts - IPv6 text follows RFC 5952`() {
+        mapOf(
+            "::1" to "::1",
+            "::" to "::",
+            "fe80:0:0:0:0:0:0:1" to "fe80::1",
+            "2001:db8:0:1:1:1:1:1" to "2001:db8:0:1:1:1:1:1",
+            "1:0:0:2:0:0:0:3" to "1:0:0:2::3",
+            "1:0:0:2:2:0:0:3" to "1::2:2:0:0:3",
+            "2001:0DB8:00AA:0:0:0:0:0" to "2001:db8:aa::",
+        ).forEach { (input, expected) ->
+            assertEquals(expected, EditorSettings.compressed(java.net.InetAddress.getByName(input) as java.net.Inet6Address), input)
+        }
     }
 
     @Test
@@ -97,7 +157,7 @@ class EditorSettingsTest {
 
     @Test
     fun `token - no log line, console output or toString carries the token`() {
-        write("editor:", "  enabled: true", "  bind: example.com", "  public-url: 'ftp://x'", "  allowed-hosts: ['a b']")
+        write("editor:", "  enabled: true", "  bind: example.com", "  port: 70000", "  allowed-hosts: ['a b']")
         val captured = ByteArrayOutputStream()
         val (out, err) = System.out to System.err
         val settings: EditorSettings

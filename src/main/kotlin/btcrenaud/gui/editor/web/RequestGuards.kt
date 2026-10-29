@@ -21,25 +21,23 @@ internal class RequestGuards(
     fun isHostAllowed(hostHeader: String?): Boolean = parseAuthority(hostHeader)?.name in allowedHostNames
 
     /**
-     * True when [origin] is the origin the browser reached this host by: the host and port of the `Host` header (a
-     * `Host` without port means the origin scheme's default port), that host being allowed; or exactly the configured
-     * public URL's origin. Absent, `null` or malformed origins are refused.
+     * True when [origin] is exactly the configured public URL's origin, or `http://<Host>` (port 80 when `Host` names
+     * none), that host being allowed. The scheme is never taken from the request: an attacker-chosen `https://` must not
+     * turn a port-less `Host` into port 443. Absent, `null` or malformed origins are refused.
      */
     fun isOriginAllowed(origin: String?, hostHeader: String?): Boolean {
         val parsed = parseOrigin(origin) ?: return false
         if (parsed == publicOrigin) return true
         val host = parseAuthority(hostHeader) ?: return false
         if (host.name !in allowedHostNames) return false
-        return parsed.name == host.name && parsed.port == (host.port ?: parsed.defaultPort)
+        return parsed == Origin(HTTP, host.name, host.port ?: defaultPort(HTTP))
     }
 
     /** Host name and port; [port] is null when the text names none. */
     internal data class Authority(val name: String, val port: Int?)
 
     /** An `Origin` with its port always explicit. */
-    internal data class Origin(val scheme: String, val name: String, val port: Int) {
-        val defaultPort: Int get() = defaultPort(scheme)
-    }
+    internal data class Origin(val scheme: String, val name: String, val port: Int)
 
     companion object {
         /** `default-src 'self'` with the exceptions the front needs (plan § 2, "Front servi"). */
@@ -59,8 +57,20 @@ internal class RequestGuards(
         private val IPV6 = Regex("""^\[[0-9a-f:.]+]$""")
         private val ORIGIN = Regex("""^(https?)://([^/?#@\s]+)$""")
         private const val MAX_PORT = 65535
+        private const val HTTP = "http"
 
         private fun defaultPort(scheme: String): Int = if (scheme == "https") 443 else 80
+
+        /**
+         * True for a request path the router reads exactly as written: `/`, or `/`-separated segments that are not
+         * empty, `.` or `..`, with no `%` and no trailing slash. Ktor's router skips empty segments and decodes `%xx`,
+         * so `//ws` or `/%77s` would reach the `/ws` handler while a check on the raw path saw something else.
+         */
+        internal fun isCanonicalPath(path: String): Boolean {
+            if (path == "/") return true
+            if (!path.startsWith('/') || path.endsWith('/') || '%' in path) return false
+            return path.substring(1).split('/').none { it.isEmpty() || it == "." || it == ".." }
+        }
 
         /** `name`, `name:port`, `[v6]` or `[v6]:port`, lowercased; null for anything else. */
         internal fun parseAuthority(text: String?): Authority? {
@@ -83,9 +93,11 @@ internal class RequestGuards(
 }
 
 /**
- * Attempts to open a session (code or token) in a sliding window: at most [perGroup] per address group (an IPv4
- * address, or an IPv6 /64, see [PackHostServer.addressGroup]) and [total] for everyone. Only accepted attempts are
- * recorded, so the memory held never exceeds [total] entries whatever the number of addresses.
+ * Failed long-token attempts in a sliding window: once an address group (an IPv4 address, or an IPv6 /64, see
+ * [PackHostServer.addressGroup]) has [perGroup] failures, or everyone together [total], further token attempts are
+ * refused until the window slides. Only failures count, so a legitimate login never spends the budget; one-time codes
+ * are not limited at all (256 bits, 16 pending at most: guessing is hopeless, and a limit would only let anyone lock
+ * the admin out). The memory held never exceeds [total] entries whatever the number of addresses.
  */
 internal class SessionRateLimiter(
     private val clock: () -> Long = System::currentTimeMillis,
@@ -93,16 +105,19 @@ internal class SessionRateLimiter(
     private val total: Int = 30,
     private val windowMillis: Long = 60_000L,
 ) {
-    private val attempts = ArrayDeque<Pair<String, Long>>()
+    private val failures = ArrayDeque<Pair<String, Long>>()
 
+    enum class Outcome { ACCEPTED, REFUSED, LIMITED }
+
+    /** Runs [check] unless [group] is limited, and records a failure when it returns false. */
     @Synchronized
-    fun tryAcquire(group: String): Boolean {
+    fun attempt(group: String, check: () -> Boolean): Outcome {
         val now = clock()
-        while (attempts.isNotEmpty() && attempts.first().second <= now - windowMillis) attempts.removeFirst()
-        if (attempts.size >= total) return false
-        if (attempts.count { it.first == group } >= perGroup) return false
-        attempts.addLast(group to now)
-        return true
+        while (failures.isNotEmpty() && failures.first().second <= now - windowMillis) failures.removeFirst()
+        if (failures.size >= total || failures.count { it.first == group } >= perGroup) return Outcome.LIMITED
+        if (check()) return Outcome.ACCEPTED
+        failures.addLast(group to now)
+        return Outcome.REFUSED
     }
 
     companion object {

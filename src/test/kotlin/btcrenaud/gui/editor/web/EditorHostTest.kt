@@ -4,12 +4,17 @@ import btcrenaud.gui.GuiConstants
 import java.net.ServerSocket
 import java.net.URI
 import java.net.URLClassLoader
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
+import kotlin.io.path.deleteExisting
+import kotlin.io.path.outputStream
 import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -35,8 +40,15 @@ class EditorHostTest {
         allowedHostNames = setOf("localhost", "127.0.0.1", "[::1]"),
     )
 
-    private fun host(webRoot: ClassLoader = EMPTY_LOADER): EditorHost =
-        EditorHost(settings(), sessions, SessionRateLimiter(clock = { now }), webRoot).also { it.start(); started += it }
+    private fun host(webRoot: ClassLoader = EMPTY_LOADER, maxInFlight: Int = EditorHost.MAX_IN_FLIGHT_REQUESTS): EditorHost =
+        EditorHost(settings(), sessions, SessionRateLimiter(clock = { now }), webRoot, maxInFlight).also { it.start(); started += it }
+
+    /** Bounded wait for an outcome the server reaches on its own threads. */
+    private fun eventually(condition: () -> Boolean): Boolean {
+        val deadline = System.nanoTime() + EVENTUALLY_NANOS
+        while (System.nanoTime() < deadline) if (condition()) return true
+        return false
+    }
 
     @AfterTest
     fun stopAll() = started.forEach(EditorHost::close)
@@ -246,6 +258,40 @@ class EditorHostTest {
     }
 
     @Test
+    fun `cswsh - other spellings of the socket path are refused with a foreign Origin and a valid cookie`() {
+        val host = host()
+        val session = login(host)
+        listOf("//ws", "/%77s", "///ws", "/ws/", "/./ws").forEach { path ->
+            val (answer, socket) = http.openSocket("http://evil.com", session, path = path)
+            socket.close()
+            assertEquals(403, answer.status, path)
+        }
+    }
+
+    @Test
+    fun `cswsh - non-canonical paths are refused even with the own Origin and a valid cookie`() {
+        val host = host()
+        val session = login(host)
+        listOf("//ws", "/%77s", "///ws", "/ws/", "/./ws", "/x/../ws").forEach { path ->
+            val (answer, socket) = http.openSocket(http.ownOrigin, session, path = path)
+            socket.close()
+            assertEquals(404, answer.status, path)
+        }
+        assertEquals(404, http.send("GET", "//api/health").status)
+    }
+
+    @Test
+    fun `cswsh - a WebSocket upgrade on any other path still needs the own Origin`() {
+        val host = host()
+        val session = login(host)
+        listOf("/", "/index.html", "/api/health").forEach { path ->
+            val (answer, socket) = http.openSocket("http://evil.com", session, path = path)
+            socket.close()
+            assertEquals(403, answer.status, path)
+        }
+    }
+
+    @Test
     fun `cswsh - a session closed while its socket is open ends the socket`() {
         val host = host()
         val session = login(host)
@@ -268,6 +314,30 @@ class EditorHostTest {
         assertEquals(429, http.post("/api/session", """{"token":"$TOKEN"}""").status)
         now += 60_000L
         assertEquals(200, http.post("/api/session", """{"token":"$TOKEN"}""").status, "the window slid")
+    }
+
+    @Test
+    fun `brute force - forged codes are not limited, so they cannot lock the admin out`() {
+        val host = host()
+        repeat(40) { assertEquals(401, http.post("/api/session", """{"code":"forged-$it"}""").status, "forged code ${it + 1}") }
+        assertEquals(200, http.post("/api/session", """{"code":"${codeOf(host.issueLink())}"}""").status)
+    }
+
+    @Test
+    fun `brute force - successful token logins are not counted`() {
+        host()
+        repeat(15) { assertEquals(200, http.post("/api/session", """{"token":"$TOKEN"}""").status, "login ${it + 1}") }
+    }
+
+    @Test
+    fun `bounds - requests beyond the in-flight limit get 503 until one ends`() {
+        val host = host(maxInFlight = 1)
+        val (answer, socket) = http.openSocket(http.ownOrigin, login(host))
+        socket.use {
+            assertEquals(101, answer.status)
+            assertEquals(503, http.send("GET", "/api/health").status, "the open socket holds the only permit")
+        }
+        assertTrue(eventually { http.send("GET", "/api/health").status == 200 }, "the permit came back when the socket closed")
     }
 
     // --- JSON et trames -----------------------------------------------------------------------------------------
@@ -321,21 +391,39 @@ class EditorHostTest {
     }
 
     @Test
-    fun `front - static files come from web in the jar, traversal and hidden files are 404`() {
+    fun `front - static files come from omnigui-editor in the jar, traversal and hidden files are 404`() {
         val root = createTempDirectory("omnigui-web")
-        root.resolve("web/assets").createDirectories()
-        root.resolve("web/index.html").writeText("<!doctype html><title>front</title>")
-        root.resolve("web/assets/app.js").writeText("console.log(1)")
-        root.resolve("web/.env").writeText("SECRET=1")
-        root.resolve("secret.txt").writeText("outside web/")
+        root.resolve("omnigui-editor/assets").createDirectories()
+        root.resolve("omnigui-editor/index.html").writeText("<!doctype html><title>front</title>")
+        root.resolve("omnigui-editor/assets/app.js").writeText("console.log(1)")
+        root.resolve("omnigui-editor/.env").writeText("SECRET=1")
+        root.resolve("secret.txt").writeText("outside omnigui-editor/")
         URLClassLoader(arrayOf(root.toUri().toURL()), null).use { loader ->
             host(loader)
             assertEquals("<!doctype html><title>front</title>", http.send("GET", "/").body)
             assertEquals("text/javascript", http.send("GET", "/assets/app.js").header("Content-Type")?.substringBefore(';'))
-            listOf("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt", "/.env", "/assets/%2E%2E/x", "/web/index.html").forEach {
+            listOf(
+                "/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt", "/.env", "/assets/%2E%2E/x",
+                "/omnigui-editor/index.html", "/secret.txt",
+            ).forEach {
                 assertEquals(404, http.send("GET", it).status, it)
             }
         }
+    }
+
+    @Test
+    fun `front - static files are read once at start, from the jar as well`() {
+        val jar = createTempDirectory("omnigui-jar").resolve("front.jar")
+        JarOutputStream(jar.outputStream()).use { out ->
+            out.putNextEntry(JarEntry("${EditorHost.FRONT_ROOT}/index.html"))
+            out.write("<!doctype html><title>jar front</title>".toByteArray())
+            out.putNextEntry(JarEntry("web/index.html"))
+            out.write("another extension's page".toByteArray())
+        }
+        URLClassLoader(arrayOf(jar.toUri().toURL()), null).use { loader -> host(loader) }
+        jar.deleteExisting()
+        assertEquals("<!doctype html><title>jar front</title>", http.send("GET", "/").body, "served from memory once the jar is gone")
+        assertEquals(404, http.send("GET", "/web/index.html").status)
     }
 
     @Test
@@ -384,15 +472,35 @@ class EditorHostTest {
     }
 
     @Test
-    fun `secure cookie - an https public url marks the cookie Secure`() {
+    fun `reload - a start on a busy port throws, and the same host starts once the port is free`() {
+        val host = EditorHost(settings(), webRoot = EMPTY_LOADER).also { started += it }
+        ServerSocket(port, 0, java.net.InetAddress.getByName("127.0.0.1")).use {
+            assertFailsWith<Exception> { host.start() }
+        }
+        host.start()
+        assertEquals(200, http.send("GET", "/api/health").status)
+    }
+
+    @Test
+    fun `secure cookie - an https public url sets a Secure __Host- cookie, and only that name is read`() {
         val host = EditorHost(settings(publicBase = "https://editor.example.com"), sessions, webRoot = EMPTY_LOADER).also { it.start(); started += it }
         val answer = http.post("/api/session", """{"code":"${codeOf(host.issueLink())}"}""")
-        assertTrue(answer.all("Set-Cookie").single().endsWith("; Secure"))
+        val cookie = answer.all("Set-Cookie").single()
+        assertTrue(cookie.startsWith("__Host-omnigui_session="), cookie)
+        listOf("Path=/", "; Secure").forEach { assertTrue(it in cookie, "$it in $cookie") }
+        assertFalse("Domain" in cookie, cookie)
         assertTrue(host.issueLink().startsWith("https://editor.example.com/#code="))
+
+        val session = assertNotNull(answer.sessionCookie)
+        val prefixed = http.send("GET", "/api/health", headers = mapOf("Cookie" to "__Host-omnigui_session=$session"))
+        assertTrue(""""authenticated":true""" in prefixed.body, prefixed.body)
+        val plain = http.send("GET", "/api/health", headers = mapOf("Cookie" to "omnigui_session=$session"))
+        assertTrue(""""authenticated":false""" in plain.body, plain.body)
     }
 
     private companion object {
         const val TOKEN = "test-token-0123456789-abcdefghijklmnopqrstuvwxyz"
+        const val EVENTUALLY_NANOS = 5_000_000_000L
         val EMPTY_LOADER = object : ClassLoader(null) {}
     }
 }

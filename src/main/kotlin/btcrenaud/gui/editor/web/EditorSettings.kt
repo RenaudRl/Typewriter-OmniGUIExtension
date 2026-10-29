@@ -45,13 +45,17 @@ internal data class EditorSettings(
     val bind: String,
     val port: Int,
     val token: AuthToken,
-    /** Base of the one-time link and the origin the browser uses (scheme, host, port and optional path, no slash at the end). */
+    /** The editor's own origin, base of the one-time link: `scheme://host[:port]`, never a path. */
     val publicBase: URI,
     /** Host names (no port) accepted in `Host` and `Origin`, lowercase; IPv6 literals in brackets. */
     val allowedHostNames: Set<String>,
 ) {
     /** The session cookie is marked `Secure` when the browser reaches the editor over https. */
     val secureCookie: Boolean get() = publicBase.scheme == "https"
+
+    /** The one name the host sets and reads: `__Host-` prefixed exactly when the cookie is `Secure`. */
+    val sessionCookieName: String
+        get() = if (secureCookie) EditorNames.HOST_COOKIE_PREFIX + EditorNames.SESSION_COOKIE else EditorNames.SESSION_COOKIE
 
     companion object {
         const val DEFAULT_BIND = "127.0.0.1"
@@ -66,8 +70,9 @@ internal data class EditorSettings(
 
         /**
          * Reads [file], writing the defaults first when it does not exist, and generating the token when the editor is
-         * enabled with an empty one. Returns null when the editor must stay off: disabled, or a token that cannot be
-         * trusted (`disabled`, too short). Any other bad value is replaced by its default with a [warn]; the token
+         * enabled with an empty one. Returns null when the editor must stay off: disabled, a token that cannot be
+         * trusted (`disabled`, too short), or a `public-url` that is not a plain http(s) origin (a path included: the
+         * editor needs an origin of its own). Any other bad value is replaced by its default with a [warn]; the token
          * itself is never part of a message.
          */
         fun load(file: Path, warn: (String) -> Unit, random: SecureRandom = SecureRandom()): EditorSettings? {
@@ -81,14 +86,20 @@ internal data class EditorSettings(
                 warn("[OmniGUI] ${EditorNames.KEY_PORT} is not a TCP port (1 to 65535): using $DEFAULT_PORT.")
                 DEFAULT_PORT
             }
-            val publicBase = publicBase(yaml.getString(EditorNames.KEY_PUBLIC_URL, "").orEmpty(), warn)
-                ?: URI("http://${linkHost(bind)}:$port")
+            val publicUrl = yaml.getString(EditorNames.KEY_PUBLIC_URL, "").orEmpty().trim()
+            val publicBase = if (publicUrl.isEmpty()) URI("http://${linkHost(bind)}:$port") else publicOrigin(publicUrl, warn) ?: return null
             val allowedHosts = yaml.getStringList(EditorNames.KEY_ALLOWED_HOSTS).mapNotNull { allowedHost(it, warn) }
 
-            if (!isLoopback(bind) && publicBase.scheme != "https") {
+            val plainHttp = publicBase.scheme != "https"
+            if (plainHttp && !isLoopback(bind)) {
                 warn(
                     "[OmniGUI] The editor binds to $bind without an https ${EditorNames.KEY_PUBLIC_URL}: the session cookie " +
                         "crosses the network in clear. Keep 127.0.0.1 behind a TLS reverse proxy.",
+                )
+            } else if (plainHttp && !isLoopbackHost(publicBase.host)) {
+                warn(
+                    "[OmniGUI] ${EditorNames.KEY_PUBLIC_URL} is plain http to ${publicBase.host}: the token and the session " +
+                        "cookie cross the network in clear. Use an https address.",
                 )
             }
 
@@ -102,6 +113,8 @@ internal data class EditorSettings(
                     "OmniGUI web editor host. Off by default: it opens a port.",
                     "${EditorNames.KEY_AUTH_TOKEN}: left empty, a random token is generated when the editor is enabled.",
                     "Never share it; prefer the one-time link of /tw ${EditorNames.COMMAND} ${EditorNames.SUBCOMMAND_EDITOR}.",
+                    "${EditorNames.KEY_PUBLIC_URL}: the editor's own origin, scheme://host[:port] (https behind a proxy), never a path;",
+                    "a path or any other malformed value keeps the editor off. Left empty, links use the bind address.",
                 ),
             )
             yaml.set(EditorNames.KEY_ENABLED, false)
@@ -150,20 +163,31 @@ internal data class EditorSettings(
                 DEFAULT_BIND
             }
 
-        /** The base URL of the link, or null when blank or not a plain http(s) address (no credentials, query or fragment). */
-        private fun publicBase(text: String, warn: (String) -> Unit): URI? {
-            val trimmed = text.trim()
-            if (trimmed.isEmpty()) return null
-            val uri = runCatching { URI(trimmed) }.getOrNull()?.takeIf {
+        /**
+         * [text] as `scheme://host[:port]` (one trailing slash tolerated), or null with a [warn] for anything else. A path
+         * is refused: under a shared origin, another application's page would be same-origin with the editor.
+         */
+        private fun publicOrigin(text: String, warn: (String) -> Unit): URI? {
+            val uri = runCatching { URI(text) }.getOrNull()?.takeIf {
                 it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrEmpty() &&
                     it.rawUserInfo == null && it.rawQuery == null && it.rawFragment == null
-            }?.let { runCatching { URI(it.scheme.lowercase(), null, it.host.lowercase(), it.port, null, null, null).toString() + it.rawPath.orEmpty().trimEnd('/') }.getOrNull() }
+            }
             if (uri == null) {
                 // Not echoed: an address may carry credentials.
-                warn("[OmniGUI] ${EditorNames.KEY_PUBLIC_URL} is not a plain http(s) address (no user:password, query or fragment): links use the bind address.")
+                warn(
+                    "[OmniGUI] ${EditorNames.KEY_PUBLIC_URL} is not a plain http(s) origin (no user:password, query or " +
+                        "fragment): the editor stays off.",
+                )
                 return null
             }
-            return URI(uri)
+            if (uri.rawPath.orEmpty() !in setOf("", "/")) {
+                warn(
+                    "[OmniGUI] ${EditorNames.KEY_PUBLIC_URL} has a path: the editor needs an origin of its own " +
+                        "(scheme://host[:port], e.g. a dedicated subdomain), so it stays off.",
+                )
+                return null
+            }
+            return URI(uri.scheme.lowercase(), null, uri.host.lowercase(), uri.port, null, null, null)
         }
 
         private fun allowedHost(text: String, warn: (String) -> Unit): String? {
@@ -177,12 +201,45 @@ internal data class EditorSettings(
 
         private fun isLoopback(bind: String): Boolean = PackHostServer.literalAddress(bind).isLoopbackAddress
 
+        /** `localhost` or a loopback IP literal; any other name may resolve off this machine. */
+        private fun isLoopbackHost(host: String): Boolean =
+            host.equals("localhost", ignoreCase = true) || runCatching { isLoopback(host) }.getOrDefault(false)
+
         /** The bind address as a `Host` name, or null for a wildcard bind (it is never what a browser types). */
         private fun hostName(bind: String): String? {
             if (isWildcard(bind)) return null
             val address = PackHostServer.literalAddress(bind)
-            return if (address is Inet6Address) "[${address.hostAddress}]" else address.hostAddress
+            return if (address is Inet6Address) "[${compressed(address)}]" else address.hostAddress
         }
+
+        /**
+         * RFC 5952 text of [address], the form a browser writes in `Host`: lowercase hex without leading zeros, the
+         * longest run of two or more zero groups (the first on a tie) as `::`, no zone. Java's own text is uncompressed.
+         */
+        internal fun compressed(address: Inet6Address): String {
+            val bytes = address.address
+            val groups = List(IPV6_GROUPS) { ((bytes[2 * it].toInt() and 0xFF) shl 8) or (bytes[2 * it + 1].toInt() and 0xFF) }
+            var runStart = -1
+            var runLength = 1
+            var index = 0
+            while (index < IPV6_GROUPS) {
+                if (groups[index] != 0) {
+                    index++
+                    continue
+                }
+                val start = index
+                while (index < IPV6_GROUPS && groups[index] == 0) index++
+                if (index - start > runLength) {
+                    runStart = start
+                    runLength = index - start
+                }
+            }
+            fun hex(part: List<Int>) = part.joinToString(":") { it.toString(16) }
+            if (runStart < 0) return hex(groups)
+            return hex(groups.subList(0, runStart)) + "::" + hex(groups.subList(runStart + runLength, IPV6_GROUPS))
+        }
+
+        private const val IPV6_GROUPS = 8
 
         private fun linkHost(bind: String): String = hostName(bind) ?: "127.0.0.1"
     }
