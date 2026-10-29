@@ -52,6 +52,21 @@ class GuiTextPlaceholderTest {
         assertEquals(false, plain(parsed).contains("-400"))
     }
 
+    private fun clickEvents(component: Component): Int =
+        (if (component.clickEvent() != null) 1 else 0) + component.children().sumOf(::clickEvents)
+
+    @Test
+    fun `a click tag in a value, in a book page or an item text, runs nothing`() {
+        val trap = mapOf("%who%" to "<click:run_command:'/op x'>a")
+
+        // The trap is real: the former path (substitute the value, then parse the result) yields the click.
+        assertEquals(1, clickEvents(MiniMessage.miniMessage().deserialize("page " + trap.getValue("%who%"))))
+        // The path of a book page and of an item name or lore: the template goes through GuiText, the value is text.
+        assertEquals(0, clickEvents(render("page %who%", trap)))
+        assertEquals(0, clickEvents(render("a < b %who%", trap)))
+        assertEquals("page <click:run_command:'/op x'>a", plain(render("page %who%", trap)))
+    }
+
     @Test
     fun `a colour word in a tag argument still colours`() {
         val parsed = render("<color:%c%>x", mapOf("%c%" to "red"))

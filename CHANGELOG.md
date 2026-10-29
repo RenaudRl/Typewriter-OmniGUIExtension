@@ -12,6 +12,8 @@
   only if it is a plain word (`[A-Za-z0-9#_.+-]*`), otherwise it is dropped: `<shift:N>`, `<gui_line>` and a closing
   `>` could pass the previous escaping.
 - Placeholders with a space (`%some placeholder%`) are resolved in titles again, as PlaceholderAPI does.
+- Book pages, item names and lore of `open_gui` now go through the same safe text path as titles: a PlaceholderAPI value
+  such as `<click:run_command:'/op x'>` is shown as text and can no longer run a command when the reader clicks it.
 - The demo menu "Menu styles" no longer sets `allowPickup` on its NETHER_STAR: the item could be taken endlessly.
 
 ### New (Vanilla default theme and demo pack)

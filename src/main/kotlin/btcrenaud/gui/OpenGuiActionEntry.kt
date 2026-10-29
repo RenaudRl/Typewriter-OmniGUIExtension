@@ -158,7 +158,7 @@ class OpenGuiActionEntry(
             val legacyDef = btcrenaud.gui.GuiDefinition(
                 type = GuiType.BOOK,
                 title = componentTitle,
-                bookPages = mainLayout.pages.map { it.get(player, context).parsePlaceholders(player).asMiniCE() }
+                bookPages = mainLayout.pages.map { GuiText.parse(it.get(player, context), player) }
             )
             GuiFactory.open(player, legacyDef)
             return
@@ -393,13 +393,13 @@ object GuiSlotBuilder {
             val meta = stack.itemMeta
             if (meta != null) {
                 nameOverride(data.displayName?.get(player, context))?.let {
-                    val name = it.parsePlaceholders(player).asMiniItem()
+                    val name = GuiText.item(it, player)
                     // A name with no colour of its own takes the configured button colour (gui_config.buttonText); an item
                     // that is rarer than common already carries its vanilla rarity colour, kept unless an override asks otherwise.
                     val rarityColoured = stack.rarity != ItemRarity.COMMON
                     meta.displayName(configuredButtonText().styleName(name, effectiveButtonType, rarityColoured))
                 }
-                data.lore.map { it.get(player, context).parsePlaceholders(player).asMiniItem() }
+                data.lore.map { GuiText.item(it.get(player, context), player) }
                     .takeIf { it.isNotEmpty() }
                     ?.let { meta.lore(it) }
                 stack.itemMeta = meta
@@ -452,9 +452,9 @@ object GuiSlotBuilder {
             val meta = stack.itemMeta
             if (meta != null) {
                 nameOverride(data.displayName?.get(target, context))?.let {
-                    meta.displayName(it.parsePlaceholders(target).asMiniItem())
+                    meta.displayName(GuiText.item(it, target))
                 }
-                data.lore.map { it.get(target, context).parsePlaceholders(target).asMiniItem() }
+                data.lore.map { GuiText.item(it.get(target, context), target) }
                     .takeIf { it.isNotEmpty() }
                     ?.let { meta.lore(it) }
                 stack.itemMeta = meta
