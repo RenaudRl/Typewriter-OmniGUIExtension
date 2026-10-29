@@ -3389,6 +3389,7 @@ public final class btcrenaud/gui/services/ScrollInputService : com/github/retroo
 public final class btcrenaud/gui/services/TitleCompiler {
 	public static final field INSTANCE Lbtcrenaud/gui/services/TitleCompiler;
 	public final fun compile (Lbtcrenaud/gui/api/MenuDefinition;Lbtcrenaud/gui/api/Viewport;)Lnet/kyori/adventure/text/Component;
+	public final fun compile (Lbtcrenaud/gui/api/MenuDefinition;Lbtcrenaud/gui/api/Viewport;Lorg/bukkit/entity/Player;)Lnet/kyori/adventure/text/Component;
 	public static synthetic fun compile$default (Lbtcrenaud/gui/services/TitleCompiler;Lbtcrenaud/gui/api/MenuDefinition;Lbtcrenaud/gui/api/Viewport;ILjava/lang/Object;)Lnet/kyori/adventure/text/Component;
 }
 

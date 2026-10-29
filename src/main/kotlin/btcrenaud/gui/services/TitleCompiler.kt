@@ -1,5 +1,6 @@
 package btcrenaud.gui.services
 
+import btcrenaud.gui.api.GuiText
 import btcrenaud.gui.api.MenuDefinition
 import btcrenaud.gui.api.Viewport
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
@@ -8,6 +9,7 @@ import btcrenaud.gui.viewport.ViewportTitle
 import com.typewritermc.engine.paper.utils.asMiniWithResolvers
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.entity.Player
 
 /**
  * Compiles a GUI title Component from a [MenuDefinition].
@@ -18,9 +20,23 @@ import net.kyori.adventure.text.minimessage.MiniMessage
  */
 object TitleCompiler {
 
-    fun compile(definition: MenuDefinition, viewport: Viewport? = null): Component {
+    fun compile(definition: MenuDefinition, viewport: Viewport? = null): Component =
+        compile(definition, viewport, null)
+
+    /**
+     * [compile] for [viewer]: the PlaceholderAPI placeholders of [MenuDefinition.rawTitle] are resolved for
+     * that player and their RESULT is inserted as plain text, never read again as MiniMessage. A value a
+     * player controls (guild name, nickname) such as `<shift:-400>` or `<font:x>` therefore cannot shift or
+     * restyle the title; the tags of the template itself (`<shift>`, `<gui_line>`, `<gui_viewport>`) stay
+     * interpreted. `null` viewer: same rendering as the two-argument [compile] (no placeholder resolved).
+     *
+     * Extensions must put the RAW template (placeholders unresolved) in [MenuDefinition.rawTitle] and must
+     * not substitute PlaceholderAPI themselves beforehand: a value pre-substituted into the template is
+     * parsed as MiniMessage and re-opens the injection.
+     */
+    fun compile(definition: MenuDefinition, viewport: Viewport?, viewer: Player?): Component {
         val rawTitle = definition.rawTitle ?: return definition.title ?: Component.empty()
-        return compileRaw(rawTitle, viewport, ::parseTitle)
+        return compileRaw(rawTitle, viewport, parserFor(viewer))
     }
 
     /**
@@ -28,12 +44,16 @@ object TitleCompiler {
      * its viewport ([MenuSessionService.ActiveSession.viewportPositions]), hence the frame it shows.
      */
     internal fun compileFor(session: MenuSessionService.ActiveSession): Component {
-        val rawTitle = session.definition.rawTitle ?: return compile(session.definition, session.viewport)
+        val rawTitle = session.definition.rawTitle ?: return compile(session.definition, session.viewport, session.player)
         val positioned = ViewportTitle.withPositions(rawTitle) { key ->
             ViewportFrames[key]?.let { session.viewportPositions[it.name] }
         }
-        return compileRaw(positioned, session.viewport, ::parseTitle)
+        return compileRaw(positioned, session.viewport, parserFor(session.player))
     }
+
+    /** The engine parse; with a [viewer] the placeholders become text first ([GuiText.parse]). */
+    private fun parserFor(viewer: Player?): (String) -> Component =
+        if (viewer == null) ::parseTitle else { template -> GuiText.parse(template, viewer) }
 
     /** True when the title must be followed: the entry asks for it, or a scrolling viewport is in it. */
     internal fun followsTitle(definition: MenuDefinition): Boolean =
