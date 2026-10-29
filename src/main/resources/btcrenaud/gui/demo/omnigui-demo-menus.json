@@ -8,7 +8,7 @@
     "layoutPool": [
       {"case": "simple", "value": {"id": "main", "items": [
         {"x": 0, "y": 0, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GRAY_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
-        {"x": 0, "y": 2, "count": 9, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GRAY_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
+        {"x": 0, "y": 2, "count": 8, "direction": "right", "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "GRAY_STAINED_GLASS_PANE"}}]}}, "displayName": "<dark_gray> ", "lore": []},
         {"x": 2, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "BOOK"}}]}}, "displayName": "<yellow>Menu styles", "lore": ["<gray>Colored names, multi-line lore and", "<gray>a row of repeated filler slots."],
          "interactionList": [{"type": "LEFT_CLICK", "commands": ["gui:open omnigui_demo_styles"], "triggers": [], "closeMenu": false, "executeReturn": false}]},
         {"x": 4, "y": 1, "item": {"case": "custom_item", "value": {"components": [{"case": "material", "value": {"material": "COMPASS"}}]}}, "displayName": "<aqua>Views and navigation", "lore": ["<gray>One menu, three views: the title and", "<gray>the content change in the same window."],

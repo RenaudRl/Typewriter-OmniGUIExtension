@@ -27,7 +27,8 @@ internal class CustomAssetStore(val assetsDir: Path) {
     enum class Reason { TOO_LARGE, NOT_PNG, BAD_DIMENSIONS, INVALID_NAME, NAME_COLLISION, IO_ERROR }
 
     sealed interface Result {
-        data class Stored(val file: Path, val safeName: String) : Result
+        /** [storedBytes]: size written to disk, after sanitising (can be below the size received). */
+        data class Stored(val file: Path, val safeName: String, val storedBytes: Int) : Result
         data class Rejected(val reason: Reason, val detail: String) : Result
     }
 
@@ -78,7 +79,7 @@ internal class CustomAssetStore(val assetsDir: Path) {
             writeAtomically(file, clean)
             origins.setProperty(safeName, name)
             writeOrigins(origins)
-            Result.Stored(file, safeName)
+            Result.Stored(file, safeName, clean.size)
         }.getOrElse { Result.Rejected(Reason.IO_ERROR, "${it.javaClass.simpleName}: ${it.message}") }
     }
 

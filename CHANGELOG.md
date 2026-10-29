@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (bench L7, pass A)
+
+- The demo menu `omnigui_demo_index` no longer logs a "Slot overlap" warning on first display (its second row of
+  panes covered the Close button); the upload log line now reports the size written after sanitising the PNG.
+
 ### Security (review T16)
 
 - `/tw omnigui demo` no longer deletes the entries of the page `omnigui_demo` whose id merely starts with

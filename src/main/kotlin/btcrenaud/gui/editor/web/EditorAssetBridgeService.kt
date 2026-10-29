@@ -151,7 +151,7 @@ internal class EditorAssetBridgeService(
         val store = customAssets ?: return Upload(501, failure("IO_ERROR"))
         return when (val result = store.store(name, bytes)) {
             is CustomAssetStore.Result.Stored -> {
-                log("Stored custom asset ${result.safeName} (${bytes.size} bytes)")
+                log("Stored custom asset ${result.safeName} (${result.storedBytes} bytes stored, ${bytes.size} received)")
                 Upload(200, gson.toJson(JsonObject().apply {
                     addProperty("success", true)
                     addProperty("name", result.safeName)
