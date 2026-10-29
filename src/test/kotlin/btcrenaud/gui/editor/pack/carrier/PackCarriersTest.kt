@@ -51,4 +51,46 @@ class PackCarriersTest {
         assertNull(PackCarriers.create(PackProviderChoice.STANDALONE))
         assertNull(PackCarriers.create(PackProviderChoice.AUTO))
     }
+
+    // The CraftEngine and ItemsAdder API jars are on the test classpath, Nexo's is not (it is read by reflection).
+    private val present = PackCarriersTest::class.java.classLoader
+    private val absent = java.net.URLClassLoader(emptyArray(), null)
+
+    @Test
+    fun `the event classes of a plugin that has them are found, without initializing them`() {
+        assertNull(PackCarriers.missingEventClass(PackProviderChoice.CRAFTENGINE, present))
+        assertNull(PackCarriers.missingEventClass(PackProviderChoice.ITEMSADDER, present))
+    }
+
+    @Test
+    fun `a missing event class is named before any listener is registered`() {
+        assertEquals(NexoCarrier.PRE_PACK_EVENT, PackCarriers.missingEventClass(PackProviderChoice.NEXO, present))
+        assertTrue(
+            PackCarriers.missingEventClass(PackProviderChoice.CRAFTENGINE, absent)!!.endsWith("AsyncResourcePackCacheEvent"),
+            "the first one that cannot be found",
+        )
+    }
+
+    @Test
+    fun `a plugin that lacks an event class falls back to Standalone with a warning, no NoClassDefFoundError`() {
+        assertNull(PackCarriers.create(PackProviderChoice.NEXO, { warnings += it }, present))
+        assertNull(PackCarriers.create(PackProviderChoice.ITEMSADDER, { warnings += it }, absent))
+
+        assertEquals(2, warnings.size)
+        assertTrue("Nexo" in warnings[0] && NexoCarrier.PRE_PACK_EVENT in warnings[0], warnings[0])
+        assertTrue("ItemsAdder" in warnings[1] && "Standalone" in warnings[1], warnings[1])
+    }
+
+    @Test
+    fun `a plugin whose events are all there gets its carrier`() {
+        assertTrue(PackCarriers.create(PackProviderChoice.CRAFTENGINE, { warnings += it }, present) is CraftEngineCarrier)
+        assertTrue(PackCarriers.create(PackProviderChoice.ITEMSADDER, { warnings += it }, present) is ItemsAdderCarrier)
+        assertTrue(warnings.isEmpty())
+    }
+
+    @Test
+    fun `a plugin with no class loader at all falls back with a warning`() {
+        assertNull(PackCarriers.create(PackProviderChoice.CRAFTENGINE, { warnings += it }, null))
+        assertEquals(1, warnings.size)
+    }
 }

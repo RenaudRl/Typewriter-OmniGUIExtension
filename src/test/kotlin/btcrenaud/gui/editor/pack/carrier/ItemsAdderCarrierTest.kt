@@ -111,6 +111,138 @@ class ItemsAdderCarrierTest {
         assertEquals(stamp, carrier().builtFingerprint())
     }
 
+    // ─── Ownership: only what OmniGUI wrote is ever replaced or deleted ───────
+
+    private val warnings = mutableListOf<String>()
+
+    private fun sync(vararg entries: Pair<String, String>) =
+        ItemsAdderCarrier.sync(root, content(*entries).files) { warnings += it }
+
+    @Test
+    fun `the manifest lists what was written and no more`() {
+        sync("assets/gui/font/a.json" to "a", "pack.mcmeta" to "{}")
+
+        val listed = Files.readAllLines(root.resolve(ItemsAdderCarrier.MANIFEST)).toSet()
+        assertEquals(setOf("assets/gui/font/a.json", PackFingerprint.PATH), listed)
+        assertFalse(Files.exists(root.resolve("${ItemsAdderCarrier.MANIFEST}.tmp")), "the temporary file is moved away")
+    }
+
+    @Test
+    fun `a file of someone else that the content wants to write is kept and warned about`() {
+        sync("assets/gui/font/a.json" to "ours")
+        val theirs = root.resolve("assets/other/pack.json").also {
+            Files.createDirectories(it.parent)
+            Files.writeString(it, "theirs")
+        }
+        // The same path appears in the content later, with a file there that the manifest does not list.
+        val collision = root.resolve("assets/gui/font/b.json").also { Files.writeString(it, "theirs too") }
+
+        sync("assets/gui/font/a.json" to "ours", "assets/gui/font/b.json" to "ours")
+
+        assertEquals("theirs too", Files.readString(collision), "never overwritten")
+        assertEquals("theirs", Files.readString(theirs))
+        assertTrue(warnings.any { "b.json" in it }, warnings.toString())
+        assertFalse("assets/gui/font/b.json" in Files.readAllLines(root.resolve(ItemsAdderCarrier.MANIFEST)), "not claimed either")
+    }
+
+    @Test
+    fun `a file of someone else that the content never mentions is never deleted`() {
+        sync("assets/gui/font/a.json" to "ours")
+        val theirs = root.resolve("assets/gui/font/theirs.json").also { Files.writeString(it, "theirs") }
+
+        sync("assets/gui/font/other.json" to "ours")
+
+        assertEquals("theirs", Files.readString(theirs))
+        assertFalse(Files.exists(root.resolve("assets/gui/font/a.json")), "the file OmniGUI wrote and no longer has is deleted")
+    }
+
+    @Test
+    fun `a file OmniGUI wrote and the content no longer has is deleted and leaves the manifest`() {
+        sync("assets/gui/font/a.json" to "a", "assets/gui/font/b.json" to "b")
+
+        assertTrue(sync("assets/gui/font/a.json" to "a"))
+
+        assertFalse(Files.exists(root.resolve("assets/gui/font/b.json")))
+        assertTrue(Files.isRegularFile(root.resolve("assets/gui/font/a.json")))
+        assertFalse("assets/gui/font/b.json" in Files.readAllLines(root.resolve(ItemsAdderCarrier.MANIFEST)))
+    }
+
+    @Test
+    fun `a folder with files and no manifest is refused, not adopted`() {
+        val theirs = root.resolve("assets/mine/x.png").also {
+            Files.createDirectories(it.parent)
+            Files.writeString(it, "theirs")
+        }
+
+        assertFalse(sync("assets/gui/font/a.json" to "ours"))
+
+        assertEquals("theirs", Files.readString(theirs))
+        assertFalse(Files.exists(root.resolve("assets/gui/font/a.json")))
+        assertFalse(Files.exists(root.resolve(ItemsAdderCarrier.MANIFEST)))
+        assertTrue(warnings.any { ItemsAdderCarrier.MANIFEST in it }, warnings.toString())
+    }
+
+    @Test
+    fun `an empty folder is written`() {
+        Files.createDirectories(root)
+
+        assertTrue(sync("assets/gui/font/a.json" to "ours"))
+    }
+
+    @Test
+    fun `a file that is a symbolic link is neither overwritten nor followed`() {
+        sync("assets/gui/font/a.json" to "ours")
+        val outside = data.resolve("outside.txt").also { Files.writeString(it, "outside") }
+        val link = root.resolve("assets/gui/font/a.json")
+        Files.delete(link)
+        if (!tryLink(link, outside)) return // creating a link needs a privilege on Windows: nothing to prove here
+
+        sync("assets/gui/font/a.json" to "changed")
+
+        assertEquals("outside", Files.readString(outside), "the target of the link is untouched")
+        assertTrue(Files.isSymbolicLink(link))
+        assertTrue(warnings.any { "symbolic link" in it }, warnings.toString())
+    }
+
+    @Test
+    fun `a folder that is a symbolic link out of the root is not written through, nor emptied`() {
+        sync("assets/gui/font/a.json" to "ours")
+        val outside = data.resolve("outside-dir").also { Files.createDirectories(it) }
+        Files.writeString(outside.resolve("keep.json"), "keep")
+        val folder = root.resolve("assets/gui/font")
+        folder.toFile().deleteRecursively()
+        if (!tryLink(folder, outside)) return // see above
+
+        sync("assets/gui/font/b.json" to "new")
+
+        assertEquals(listOf("keep.json"), Files.list(outside).use { stream -> stream.map { it.fileName.toString() }.toList() })
+        assertTrue(warnings.any { "b.json" in it }, warnings.toString())
+    }
+
+    @Test
+    fun `a root that is a symbolic link is refused`() {
+        val real = data.resolve("real-root").also { Files.createDirectories(it) }
+        Files.createDirectories(root.parent)
+        if (!tryLink(root, real, junctionOk = false)) return // see above
+
+        assertFalse(sync("assets/gui/font/a.json" to "ours"))
+
+        assertEquals(0, Files.list(real).use { it.count() })
+    }
+
+    /** A symbolic link, or on Windows without the privilege a junction (directories only: it is not a symbolic link, the guard must still see it). */
+    private fun tryLink(link: Path, target: Path, junctionOk: Boolean = true): Boolean = try {
+        Files.createSymbolicLink(link, target)
+        true
+    } catch (_: Exception) {
+        junctionOk && Files.isDirectory(target) && System.getProperty("os.name").startsWith("Windows") && runCatching {
+            ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectErrorStream(true).start().let {
+                it.inputStream.readAllBytes()
+                it.waitFor() == 0
+            }
+        }.getOrDefault(false)
+    }
+
     @Test
     fun `without the ItemsAdder folder nothing is written and nothing is read`() {
         val missing = ItemsAdderCarrier { null }

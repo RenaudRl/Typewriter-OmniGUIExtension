@@ -12,6 +12,7 @@ import btcrenaud.gui.resourcepack.adapters.NexoRPAdapter
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
 import com.typewritermc.core.entries.Query
 import com.typewritermc.engine.paper.logger
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,20 +96,34 @@ object GuiPackService : Listener {
     /** One console command at a time is waiting: later requests ride on it (it merges the latest content). */
     private val rebuildScheduled = AtomicBoolean(false)
 
+    /** The console command waiting for its delay, cancelled by [stop]. */
+    @Volatile
+    private var scheduledRebuild: ScheduledTask? = null
+
+    /**
+     * Set when [stop] cancelled a rebuild command that had not run yet: the next load, which would find the pack
+     * unchanged on disk and think an earlier load asked for it, must ask again.
+     */
+    private val rebuildOwed = AtomicBoolean(false)
+
     /**
      * Builds the pack in the background, starts hosting if configured. Safe to call again: it restarts.
      * The returned job is the first build, which the caller may ignore.
      */
     fun start(plugin: Plugin): Job = start(plugin, ::selectCarrier, ::scheduleConsoleCommand)
 
-    /** [start] with the pack plugin and the console command swapped out, for what runs without a server. */
+    /**
+     * [start] with the pack plugin and the console command swapped out, for what runs without a server;
+     * [adjust] changes the settings read from the configuration.
+     */
     internal fun start(
         plugin: Plugin,
         selectCarrier: (PackSettings) -> PackCarrier?,
         dispatch: (Plugin, String) -> Unit,
+        adjust: (PackSettings) -> PackSettings = { it },
     ): Job {
         stop()
-        val settings = PackSettings.from(configured(), plugin.dataFolder.toPath()) { logger.warning(it) }
+        val settings = adjust(PackSettings.from(configured(), plugin.dataFolder.toPath()) { logger.warning(it) })
         val carrier = selectCarrier(settings)?.let { openCarrier(it, plugin, settings) }
         val host = if (carrier == null && settings.hostingEnabled) startHost(settings) else null
         if (carrier != null && settings.hostingEnabled) {
@@ -135,6 +150,11 @@ object GuiPackService : Listener {
         val current = running ?: return
         running = null
         HandlerList.unregisterAll(this)
+        scheduledRebuild?.let { task ->
+            scheduledRebuild = null
+            if (task.cancel() == ScheduledTask.CancelledState.CANCELLED_BY_CALLER) rebuildOwed.set(true)
+            rebuildScheduled.set(false)
+        }
         current.glyphs.forEach { GuiTitleTags.registry.unregister(it.providerId) }
         current.carrier?.close()
         current.scope.cancel()
@@ -169,7 +189,11 @@ object GuiPackService : Listener {
             val carrier = current.carrier
             if (carrier != null && generated.fingerprint != null) {
                 current.published = generated.fingerprint
-                current.cycle?.published(generated.fingerprint, carrier.builtFingerprint())
+                val built = carrier.builtFingerprint()
+                val owed = rebuildOwed.getAndSet(false)
+                // shortcut: a zip unchanged on disk whose plugin state is unknown (a restart) was already asked for by an
+                // earlier load; if the plugin built without it meanwhile, the admin runs the rebuild command.
+                if (generated.changed || built != null || owed) current.cycle?.published(generated.fingerprint, built)
             }
             if (!current.delivers) return
             val recipients = if (generated.changed) Bukkit.getOnlinePlayers().toList() else emptyList()
@@ -191,6 +215,9 @@ object GuiPackService : Listener {
                 provider.refresh()
             } catch (failure: Exception) {
                 logger.warning("[GUI] ${provider.displayName} glyphs could not be read: $failure")
+            } catch (failure: LinkageError) {
+                // The plugin is enabled but lacks a class the reader was written for (an older version).
+                logger.warning("[GUI] ${provider.displayName} glyphs could not be read: $failure")
             }
         }
     }
@@ -210,31 +237,28 @@ object GuiPackService : Listener {
     /** Runs [command] as the console, on the global region scheduler, once the delay is over; one at a time. */
     private fun scheduleConsoleCommand(plugin: Plugin, command: String) {
         if (!rebuildScheduled.compareAndSet(false, true)) return
-        Bukkit.getGlobalRegionScheduler().runDelayed(plugin, { _ ->
+        scheduledRebuild = Bukkit.getGlobalRegionScheduler().runDelayed(plugin, { _ ->
+            scheduledRebuild = null
             rebuildScheduled.set(false)
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)
         }, REBUILD_DELAY_TICKS)
     }
 
-    /** [carrier] listening to its plugin, or null when it cannot (the plugin lacks the events this was written for). */
+    /** [carrier] listening to its plugin, or null when it cannot (the plugin lacks what this was written for). */
     private fun openCarrier(carrier: PackCarrier, plugin: Plugin, settings: PackSettings): PackCarrier? = try {
         carrier.open(plugin, settings.outputZip) { onBuilt(carrier) }
         carrier
     } catch (failure: LinkageError) {
         logger.warning("[GUI] ${carrier.name} is enabled but its API is not the expected one ($failure): the Standalone pack is used.")
         null
+    } catch (failure: ReflectiveOperationException) {
+        logger.warning("[GUI] ${carrier.name} is enabled but its API is not the expected one ($failure): the Standalone pack is used.")
+        null
     }
 
-    private fun selectCarrier(settings: PackSettings): PackCarrier? {
-        val choice = PackCarriers.resolve(settings.provider, warn = { logger.warning(it) })
-        return try {
-            PackCarriers.create(choice)
-        } catch (failure: LinkageError) {
-            // The plugin is there but lacks the API this was written for (an older version).
-            logger.warning("[GUI] $choice is enabled but its API is not the expected one ($failure): the Standalone pack is used.")
-            null
-        }
-    }
+    /** The carrier of the configured provider; null (Standalone) when none, or when the plugin lacks the events it needs. */
+    private fun selectCarrier(settings: PackSettings): PackCarrier? =
+        PackCarriers.create(PackCarriers.resolve(settings.provider, warn = { logger.warning(it) }), warn = { logger.warning(it) })
 
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {

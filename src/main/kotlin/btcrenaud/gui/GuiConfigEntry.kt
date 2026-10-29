@@ -97,12 +97,13 @@ class GuiConfigEntry(
             "one of those plugins is enabled later."
     )
     val packProvider: PackProviderChoice = PackProviderChoice.AUTO,
-    @Default("true")
+    @Default("false")
     @Help(
         "When the pack of the pack plugin does not hold the current GUI content, run the plugin's own rebuild command once " +
-            "(craftengine reload pack, nexo reload pack, iazip), grouped. Off: the console only says which command to run."
+            "(craftengine reload pack, nexo reload pack, iazip), grouped. A rebuild sends the pack again to every player online, " +
+            "so it is off by default: the console then only says which command to run, and you run it yourself."
     )
-    val packRebuildAutomatically: Boolean = true,
+    val packRebuildAutomatically: Boolean = false,
 ) : ManifestEntry {
     override val name: String get() = "gui_config"
 }

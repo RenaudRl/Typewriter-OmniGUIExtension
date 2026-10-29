@@ -22,7 +22,7 @@
   the automatic choice with a warning. A plugin enabled or disabled later restarts the choice.
 - When the GUI content changed, OmniGUI asks the pack plugin to rebuild (`craftengine reload pack`,
   `nexo reload pack`, `iazip`), once per content and grouped, on the console through the global scheduler;
-  `packRebuildAutomatically` (default on) off only logs the command for the admin. The content carries a
+  `packRebuildAutomatically` is off by default (a rebuild sends the pack again to every player online): the command is then only logged for the admin. A reload that changes nothing never asks again; a pending rebuild is cancelled at stop and asked again at the next load. The content carries a
   stamp, `assets/gui/omnigui.fingerprint`, read back from the pack the plugin built; a pack that still lacks
   the content is reported, never rebuilt in a loop.
 - The glyphs of CraftEngine, Nexo and ItemsAdder are registered for titles. CraftEngine glyphs are measured from

@@ -232,14 +232,15 @@ class GuiPackServiceTest {
     }
 
     @Test
-    fun `the config picks the pack provider automatically and rebuilds the pack plugin by default`() {
+    fun `the config picks the pack provider automatically and never rebuilds the pack plugin by default`() {
         val defaults = btcrenaud.gui.GuiConfigEntry()
         assertEquals(PackProviderChoice.AUTO, defaults.packProvider)
-        assertTrue(defaults.packRebuildAutomatically)
+        assertFalse(defaults.packRebuildAutomatically, "a rebuild sends the pack again to every player online")
+        assertFalse(PackSettings.from(null, dataFolder) {}.rebuildAutomatically)
 
-        val settings = PackSettings.from(btcrenaud.gui.GuiConfigEntry(packProvider = PackProviderChoice.NEXO, packRebuildAutomatically = false), dataFolder) {}
+        val settings = PackSettings.from(btcrenaud.gui.GuiConfigEntry(packProvider = PackProviderChoice.NEXO, packRebuildAutomatically = true), dataFolder) {}
         assertEquals(PackProviderChoice.NEXO, settings.provider)
-        assertFalse(settings.rebuildAutomatically)
+        assertTrue(settings.rebuildAutomatically)
     }
 
     // ─── A pack plugin carries the pack ───────────────────────────────────
@@ -269,8 +270,30 @@ class GuiPackServiceTest {
 
     private val commands = mutableListOf<String>()
 
-    private fun loadWith(carrier: PackCarrier?) = runBlocking {
-        withTimeout(60_000) { GuiPackService.start(plugin(), { carrier }) { _, command -> commands += command }.join() }
+    private fun loadWith(carrier: PackCarrier?, automatic: Boolean = true) = runBlocking {
+        withTimeout(60_000) {
+            GuiPackService.start(plugin(), { carrier }, { _, command -> commands += command }) { it.copy(rebuildAutomatically = automatic) }.join()
+        }
+    }
+
+    @Test
+    fun `with the automatic rebuild off, as by default, the pack plugin is never asked`() {
+        publishPage()
+
+        loadWith(FakeCarrier(), automatic = false)
+
+        assertEquals(emptyList(), commands)
+    }
+
+    @Test
+    fun `a reload that changes nothing does not ask the pack plugin again, even if its state is unknown`() {
+        publishPage()
+        loadWith(FakeCarrier())
+        commands.clear()
+
+        loadWith(FakeCarrier(built = null))
+
+        assertEquals(emptyList(), commands, "the zip is the one already handed over")
     }
 
     @Test
