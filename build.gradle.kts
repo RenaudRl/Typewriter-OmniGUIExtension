@@ -4,6 +4,7 @@ import java.util.zip.ZipFile
 plugins {
     kotlin("jvm") version "2.2.10"
     id("com.typewritermc.module-plugin") version "2.2.0"
+    id("com.gradleup.shadow") version "9.4.1"
     `maven-publish`
 }
 
@@ -20,7 +21,30 @@ repositories {
     maven("https://repo.momirealms.net/releases/")
 }
 
+// Libraries bundled into the jar (and relocated, see shadowJar). Everything else on the runtime classpath stays out.
+val embedded by configurations.creating
+configurations.implementation { extendsFrom(embedded) }
+
+// Provided at runtime by the engine or Paper: bundling them would load a second copy. kotlinx.coroutines in
+// particular is neither bundled nor relocated, because relocating it would also rewrite the extension's own
+// references, including the dispatchers the engine hands over.
+fun ExternalModuleDependency.providedByEngine() {
+    exclude(group = "org.jetbrains.kotlin")
+    exclude(group = "org.jetbrains.kotlinx")
+    exclude(group = "org.jetbrains")
+    exclude(group = "org.intellij")
+    exclude(group = "org.slf4j")
+    // ktor-server-core declares it but no Ktor 2.3.13 class references it (checked on every Ktor jar); it would bring
+    // 25 native libraries into the jar.
+    exclude(group = "org.fusesource.jansi")
+}
+
 dependencies {
+    // Editor server (L5): Ktor CIO + WebSockets, embedded next to the engine's own Ktor/Netty panel.
+    // Same 2.3.13 line as the engine; the packages are relocated so the two copies never meet.
+    embedded("io.ktor:ktor-server-core-jvm:2.3.13") { providedByEngine() }
+    embedded("io.ktor:ktor-server-cio-jvm:2.3.13") { providedByEngine() }
+    embedded("io.ktor:ktor-server-websockets-jvm:2.3.13") { providedByEngine() }
     // The pack plugins are optional at runtime: every class that touches them is loaded only once the plugin is found
     // enabled and its event classes probed (see editor/pack/carrier and the *GlyphReader classes). CraftEngine and
     // ItemsAdder are compile-only and never transitive. Nexo (https://repo.nexomc.com/releases/, 1.28.0) is NOT a
@@ -72,6 +96,21 @@ kotlin {
     jvmToolchain(21)
 }
 
+// The unsuffixed name is the bundled jar, so an accidental copy of build/libs/*.jar deploys the loadable artifact
+// (same swap as the custom GUI extension).
+tasks.jar { archiveClassifier.set("thin") }
+
+tasks.shadowJar {
+    archiveClassifier.set("")
+    configurations.set(listOf(embedded))
+    relocate("io.ktor", "btcrenaud.gui.libs.ktor")
+    // Ktor's HOCON configuration reader; not provided by the engine's classloader.
+    relocate("com.typesafe.config", "btcrenaud.gui.libs.typesafe.config")
+    mergeServiceFiles()
+    // Test fixtures that ktor-server-core 2.3.13 ships by mistake, and its ProGuard hints: not needed at runtime.
+    exclude("custom.config.*", "META-INF/proguard/**")
+}
+
 // Asset guard (L5d): no Mojang asset may enter the public jar. Every non-class entry of the jar and every main resource
 // must be listed in asset-provenance.txt (`jar path | sha256 | author | licence`, `#` comments), and some files are
 // refused whatever the list says. Pure function so the task body stays a thin wrapper.
@@ -107,7 +146,7 @@ fun assetProvenanceViolations(paths: Map<String, () -> ByteArray>, provenance: L
 val verifyAssetProvenance by tasks.registering {
     group = "verification"
     description = "Fails when the jar or the main resources hold a Mojang asset or a file missing from asset-provenance.txt."
-    val jarFile = tasks.jar.flatMap { it.archiveFile }
+    val jarFile = tasks.shadowJar.flatMap { it.archiveFile }
     val resourcesDir = layout.projectDirectory.dir("src/main/resources")
     val provenanceFile = layout.projectDirectory.file("asset-provenance.txt")
     inputs.file(jarFile)
