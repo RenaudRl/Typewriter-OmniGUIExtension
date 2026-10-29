@@ -7,7 +7,9 @@ import btcrenaud.gui.viewport.ViewportFrames
 import com.google.gson.GsonBuilder
 import com.typewritermc.engine.paper.logger
 import java.io.ByteArrayOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
@@ -134,6 +136,27 @@ object StandalonePackGenerator {
     }
 
     /**
+     * Writes [bytes] to [file] beside then moves them, so a reader never sees a half PNG; false when something is
+     * already at [file]. A link counts as "already there" and is not followed: the pack folder is the admin's, and a
+     * link left in place of a texture (even a dangling one) must not make the write land elsewhere.
+     */
+    internal fun writeIfAbsent(file: Path, bytes: ByteArray): Boolean {
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return false
+        val partial = file.resolveSibling("${file.fileName}.tmp")
+        try {
+            Files.write(partial, bytes)
+            try {
+                Files.move(partial, file, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(partial, file, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(partial)
+        }
+        return true
+    }
+
+    /**
      * Ensures the default asset directory contains the base textures of the pack: the Vanilla theme
      * ([VanillaTheme], drawn by code, nothing embedded). A texture already on disk is never rewritten, so the one an
      * admin replaced stays; a server that ran an earlier version keeps the grey placeholders it was given then, until
@@ -146,11 +169,7 @@ object StandalonePackGenerator {
         Files.createDirectories(assetsDir.resolve("custom"))
 
         for ((name, pngBytes) in VanillaTheme.textures()) {
-            val file = generatedDir.resolve("$name.png")
-            if (!Files.isRegularFile(file)) {
-                Files.write(file, pngBytes)
-                logger.info("[GUI] Generated default texture: $name.png")
-            }
+            if (writeIfAbsent(generatedDir.resolve("$name.png"), pngBytes)) logger.info("[GUI] Generated default texture: $name.png")
         }
 
         // Only the web editor reads this width map. The AWT font behind it can be missing on a headless

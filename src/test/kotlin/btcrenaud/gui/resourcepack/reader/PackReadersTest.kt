@@ -341,6 +341,26 @@ class PackReadersTest {
     }
 
     @Test
+    fun `ItemsAdder - a namespace folder that links to another folder of the data folder is refused`() {
+        val icon = PackTestFixtures.png(0x123456)
+        val data = Files.createDirectories(folder.resolve("itemsadder-ns"))
+        val storage = PackTestFixtures.writeFolder(data.resolve("storage"), mapOf("textures/item/ruby.png" to icon))
+        val contents = Files.createDirectories(data.resolve("contents"))
+        val namespace = contents.resolve("myitems")
+        Assume.assumeTrue("this system lets the test create no link", PackTestFixtures.link(namespace, storage))
+        try {
+            // the control: the same files are served from a real namespace folder
+            PackTestFixtures.writeFolder(contents.resolve("real"), mapOf("textures/item/ruby.png" to icon))
+            ItemsAdderContentFiles(contents, data).use {
+                assertContentEquals(icon, it.read("assets/real/textures/item/ruby.png", 1024))
+                assertNull(it.read("assets/myitems/textures/item/ruby.png", 1024), "a namespace folder that is a link")
+            }
+        } finally {
+            Files.deleteIfExists(namespace)
+        }
+    }
+
+    @Test
     fun `data folders that do not exist are no sources`() {
         val missing = folder.resolve("none")
         assertTrue(Files.notExists(missing))

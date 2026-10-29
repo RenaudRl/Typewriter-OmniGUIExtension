@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.zip.ZipFile
 
 /**
@@ -95,12 +96,18 @@ internal class ItemsAdderContentFiles(private val contents: Path, private val co
         val match = ASSET.matchEntire(relative) ?: return null
         val namespace = match.groupValues[1]
         val rest = match.groupValues[2]
-        val folder = PackPathGuard.resolveUnder(contents, namespace) ?: return null
+        val folder = PackPathGuard.resolveUnder(contents, namespace)?.takeUnless(::isLink) ?: return null
+        val raw = folder.resolve("resourcepack").resolve(namespace)
         return DirectoryPackFiles(folder, confinedTo).read(rest, maxBytes)
-            ?: DirectoryPackFiles(folder.resolve("resourcepack").resolve(namespace), confinedTo).read(rest, maxBytes)
+            ?: raw.takeUnless(::isLink)?.let { DirectoryPackFiles(it, confinedTo).read(rest, maxBytes) }
     }
 
     private companion object {
         val ASSET = Regex("^assets/([a-z0-9_.-]+)/(.+)$")
+
+        /** A symbolic link or a junction (a reparse point reads as "other"): staying inside the data folder does not make it acceptable. */
+        fun isLink(folder: Path): Boolean = runCatching {
+            Files.readAttributes(folder, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS).let { it.isSymbolicLink || it.isOther }
+        }.getOrDefault(false)
     }
 }

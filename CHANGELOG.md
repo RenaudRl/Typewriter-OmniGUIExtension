@@ -14,6 +14,11 @@
 - Placeholders with a space (`%some placeholder%`) are resolved in titles again, as PlaceholderAPI does.
 - Book pages, item names and lore of `open_gui` now go through the same safe text path as titles: a PlaceholderAPI value
   such as `<click:run_command:'/op x'>` is shown as text and can no longer run a command when the reader clicks it.
+- The default textures are written to a temporary file then moved, and a link found in place of a texture is no longer
+  followed (nothing is written through it).
+- An ItemsAdder namespace folder that is a link (symbolic link or junction) is refused even when it points inside the
+  data folder, as its documentation said.
+- A failing Typewriter jar logs one warning for its material icons, then stays silent until a read works again.
 - The demo menu "Menu styles" no longer sets `allowPickup` on its NETHER_STAR: the item could be taken endlessly.
 
 ### New (Vanilla default theme and demo pack)

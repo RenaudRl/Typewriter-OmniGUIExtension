@@ -3,6 +3,7 @@ package btcrenaud.gui.editor.web
 import btcrenaud.gui.editor.assets.PngHeader
 import com.typewritermc.engine.paper.logger
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The id of a vanilla material icon as the front writes it in `/materials/<id>.png`: `[a-z0-9_]{1,64}`. Nothing else
@@ -31,7 +32,12 @@ internal value class MaterialIconId private constructor(val value: String) {
  * bounded to [capacity] entries (least recently used out) and never written to disk. [png] blocks on the jar: call it off
  * the Ktor event loop.
  */
-internal class TypewriterIcons(private val loader: ClassLoader?, private val capacity: Int = CACHE_CAPACITY) {
+internal class TypewriterIcons(
+    private val loader: ClassLoader?,
+    private val capacity: Int = CACHE_CAPACITY,
+    private val warn: (String) -> Unit = { logger.warning(it) },
+) {
+    private val readFailureReported = AtomicBoolean(false)
 
     // access-ordered: a read refreshes the entry, so a flood of unknown ids evicts the other unknown ids first
     private val cache = object : LinkedHashMap<MaterialIconId, ByteArray?>(INITIAL_CAPACITY, LOAD_FACTOR, true) {
@@ -53,9 +59,13 @@ internal class TypewriterIcons(private val loader: ClassLoader?, private val cap
             load(id)
         } catch (failure: IOException) {
             // Transient: answered as absent for this request only, never cached as if the icon did not exist.
-            logger.warning("[OmniGUI] The Typewriter icon '${id.value}' could not be read: ${failure.message}")
+            // One warning, then silence until a read works again: a closed jar would log once per icon request.
+            if (readFailureReported.compareAndSet(false, true)) {
+                warn("[OmniGUI] The Typewriter icon '${id.value}' could not be read: ${failure.message} (further read failures are not logged until it reads again.)")
+            }
             return null
         }
+        readFailureReported.set(false) // it reads again: the next failure is news
         synchronized(cache) { cache[id] = loaded }
         return loaded
     }

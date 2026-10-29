@@ -2,11 +2,15 @@ package btcrenaud.gui.editor.assets
 
 import btcrenaud.gui.EngineLoggerStub
 import java.io.ByteArrayInputStream
+import btcrenaud.gui.resourcepack.reader.PackTestFixtures
+import org.junit.Assume
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class VanillaThemeTest {
@@ -94,5 +98,32 @@ class VanillaThemeTest {
         Files.write(replaced, byteArrayOf(1, 2, 3))
         StandalonePackGenerator.ensureDefaultAssets(assets)
         assertContentEquals(byteArrayOf(1, 2, 3), Files.readAllBytes(replaced))
+    }
+
+    @Test
+    fun `a link in place of a texture is left as it is and not followed`() {
+        EngineLoggerStub.install()
+        val assets = Files.createTempDirectory("omnigui-theme")
+        val elsewhere = Files.createTempDirectory("omnigui-elsewhere")
+        Files.createDirectories(assets.resolve("generated"))
+        val link = assets.resolve("generated/button_default.png")
+        Assume.assumeTrue("this system lets the test create no link", PackTestFixtures.link(link, elsewhere))
+
+        StandalonePackGenerator.ensureDefaultAssets(assets)
+
+        assertFalse(Files.isRegularFile(link, LinkOption.NOFOLLOW_LINKS), "the link was not replaced by a file")
+        assertEquals(0, Files.list(elsewhere).use { it.count() }, "nothing was written through the link")
+        assertTrue(Files.isRegularFile(assets.resolve("generated/button_hover.png")), "the other textures are still written")
+    }
+
+    @Test
+    fun `a texture is written whole and leaves no partial file`() {
+        val dir = Files.createTempDirectory("omnigui-theme")
+
+        assertTrue(StandalonePackGenerator.writeIfAbsent(dir.resolve("a.png"), byteArrayOf(1, 2, 3)))
+        assertFalse(StandalonePackGenerator.writeIfAbsent(dir.resolve("a.png"), byteArrayOf(9)))
+
+        assertContentEquals(byteArrayOf(1, 2, 3), Files.readAllBytes(dir.resolve("a.png")))
+        assertEquals(listOf("a.png"), Files.list(dir).use { s -> s.map { it.fileName.toString() }.toList() })
     }
 }

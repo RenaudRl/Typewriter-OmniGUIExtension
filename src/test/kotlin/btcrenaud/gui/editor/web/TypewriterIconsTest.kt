@@ -132,6 +132,24 @@ class TypewriterIconsTest {
         assertEquals(cachedAfterProbe + 1, icons.cachedCount)
     }
 
+    @Test
+    fun `read - a failing jar is reported once, and again only after a read worked in between`() {
+        val loader = CountingLoader.withStone("oak_planks" to CountingLoader.png(), "birch_planks" to CountingLoader.png())
+        val warnings = mutableListOf<String>()
+        val icons = TypewriterIcons(loader, warn = { warnings += it })
+
+        loader.failingStreams = true
+        repeat(5) { assertNull(icons.png(id("oak_planks"))) }
+        assertNull(icons.png(id("birch_planks")))
+        assertEquals(1, warnings.size, "one warning, then silence: $warnings")
+
+        loader.failingStreams = false
+        assertNotNull(icons.png(id("oak_planks")))
+        loader.failingStreams = true
+        assertNull(icons.png(id("birch_planks")))
+        assertEquals(2, warnings.size, "a new failure after a success is news")
+    }
+
     // --- Sonde ---------------------------------------------------------------------------------------------------
 
     @Test
