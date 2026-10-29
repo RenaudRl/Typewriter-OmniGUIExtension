@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useEditorStore } from '../state/editorStore'
 import { menuLabel } from '../model/menuLabel'
+import { menuSlotCount } from '../model/menuSlotCount'
 import { NewMenuDialog } from './NewMenuDialog'
 import { ui } from '../net/text'
 
@@ -62,8 +63,7 @@ export function MenuListPanel() {
                       <span className="menu-name">{label.title}</span>
                       <span className="menu-meta">
                         {label.identifier && <span className="menu-id">{label.identifier}</span>}
-                        {entry.containerType} · {entry.layers.length} layer
-                        {entry.layers.length === 1 ? '' : 's'}
+                        {entry.containerType} · {menuSlotCount(entry.layoutPool)} {ui('emplacements', 'slots')}
                       </span>
                     </button>
                   </li>
