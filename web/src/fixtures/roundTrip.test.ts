@@ -8,8 +8,8 @@ import { parseStates } from '../model/states'
  * pour les extensions du manifeste de parité. Elles ne sont ni écrites à la main ni simplifiées,
  * de sorte qu'un champ que l'éditeur ne sait pas relire apparaisse ici et non en production.
  */
-// `stateCases.json` est une table de cas partagée avec le moteur, pas une entrée de menu.
-const modules = import.meta.glob<Record<string, unknown>>(['./*.json', '!./stateCases.json'], { eager: true, import: 'default' })
+// `stateCases.json` et sa variante à trois valeurs sont des tables de cas partagées avec le moteur, pas des entrées de menu.
+const modules = import.meta.glob<Record<string, unknown>>(['./*.json', '!./stateCases*.json'], { eager: true, import: 'default' })
 
 const fixtures = Object.entries(modules).map(([path, entry]) => ({
   type: path.replace(/^\.\//, '').replace(/\.json$/, ''),

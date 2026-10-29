@@ -86,7 +86,14 @@ class EditorHostTest {
         assertTrue(cookie.startsWith("omnigui_session="), cookie)
         listOf("HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=43200").forEach { assertTrue(it in cookie, "$it in $cookie") }
         assertFalse("Secure" in cookie, "no Secure flag over plain http")
-        assertEquals("""{"status":"ok","api":1,"authenticated":true,"capabilities":["auth.session","assets.upload","menus.test-in-game"]}""", answer.body)
+        assertEquals("""{"status":"ok","api":1,"authenticated":true,"capabilities":["auth.session","assets.upload","menus.test-in-game","states.three-valued"]}""", answer.body)
+    }
+
+    @Test
+    fun `health - announces the three-valued state semantics the front switches on`() {
+        host()
+        val capabilities = http.send("GET", "/api/health").body
+        assertTrue(""""states.three-valued"""" in capabilities, capabilities)
     }
 
     @Test
@@ -957,7 +964,7 @@ class EditorHostTest {
     @Test
     fun `front - health lists exactly what is served, and the legacy routes do not exist`() {
         val host = host()
-        assertEquals("""{"status":"ok","api":1,"authenticated":false,"capabilities":["auth.session","assets.upload","menus.test-in-game"]}""", http.send("GET", "/api/health").body)
+        assertEquals("""{"status":"ok","api":1,"authenticated":false,"capabilities":["auth.session","assets.upload","menus.test-in-game","states.three-valued"]}""", http.send("GET", "/api/health").body)
         val session = login(host)
         val health = http.send("GET", "/api/health", headers = mapOf("Cookie" to "${EditorNames.SESSION_COOKIE}=$session"))
         assertTrue(""""authenticated":true""" in health.body)

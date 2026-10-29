@@ -2,3 +2,5 @@
 # when the front is exported on its own (the repository-level .gitattributes is not part of the export).
 src/fonts/fallback/glyphs.txt text eol=lf
 src/fonts/fallback/omnigui-fallback.json text eol=lf
+# Byte-for-byte copy of OmniGUI's src/test/resources/fixtures/stateCases.json (task webStateCases compares the bytes).
+src/fixtures/stateCases.threeValued.json text eol=lf

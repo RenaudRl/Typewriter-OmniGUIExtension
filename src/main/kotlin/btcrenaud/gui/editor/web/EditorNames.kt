@@ -45,6 +45,9 @@ internal object EditorNames {
     /** The `testMenuInGame` and `fetchOnlinePlayers` requests: open a staged menu on a connected player. */
     const val CAPABILITY_TEST_IN_GAME = "menus.test-in-game"
 
+    /** The state conditions are decided in three values (`StateEvaluator`, `stateCases.json`): the front previews them the same way. */
+    const val CAPABILITY_STATES_THREE_VALUED = "states.three-valued"
+
     /** `GET /materials/{id}.png`: the material icons of Typewriter's panel, present only when its jar really has them. */
     const val CAPABILITY_ICONS_TYPEWRITER = "icons.typewriter"
 }

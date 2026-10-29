@@ -105,7 +105,8 @@
   Every answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: no-referrer`.
 - Routes: `GET /api/health` (`{"status","api","authenticated","capabilities"}`, the capability list being exhaustive:
-  `auth.session`, `assets.upload`, `menus.test-in-game`, and `icons.typewriter` when the icons below are available),
+  `auth.session`, `assets.upload`, `menus.test-in-game`, `states.three-valued` (the front previews state conditions
+  with the engine's three-valued rules), and `icons.typewriter` when the icons below are available),
   `POST|DELETE /api/session`, `GET /ws`, the routes below, and the editor front from `omnigui-editor/` in the jar, read once at start (a minimal page until it is
   bundled). No debug route, and the pack stays on its own port.
 - The host stops at the extension's shutdown and when the Typewriter plugin is disabled, so the port is released at a

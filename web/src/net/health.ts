@@ -13,6 +13,8 @@ export const CAPABILITY_AUTH_SESSION = 'auth.session'
 export const CAPABILITY_ASSETS_UPLOAD = 'assets.upload'
 export const CAPABILITY_TEST_IN_GAME = 'menus.test-in-game'
 export const CAPABILITY_TYPEWRITER_ICONS = 'icons.typewriter'
+/** The host decides state conditions in three values (true, false, undecidable), as `stateCases.json` says. */
+export const CAPABILITY_THREE_VALUED_STATES = 'states.three-valued'
 
 export type EditorProfile =
   | { kind: 'legacy' }

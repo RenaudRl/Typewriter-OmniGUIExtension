@@ -49,7 +49,7 @@ class EditorHostIconsTest {
         host(CountingLoader.withStone())
         val capabilities = http.send("GET", "/api/health").body
 
-        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game","icons.typewriter"]""" in capabilities, capabilities)
+        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game","states.three-valued","icons.typewriter"]""" in capabilities, capabilities)
     }
 
     @Test
@@ -60,7 +60,7 @@ class EditorHostIconsTest {
         val callsAfterProbe = loader.calls
 
         val health = http.send("GET", "/api/health").body
-        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game"]""" in health, health)
+        assertTrue(""""capabilities":["auth.session","assets.upload","menus.test-in-game","states.three-valued"]""" in health, health)
         assertEquals(404, get("/materials/oak_planks.png", session).status)
         assertEquals(404, get("/materials/stone.png", session).status)
         assertEquals(callsAfterProbe, loader.calls, "an unavailable source is never asked")

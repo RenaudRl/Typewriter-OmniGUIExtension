@@ -533,6 +533,7 @@ internal class EditorHost(
             EditorNames.CAPABILITY_AUTH_SESSION,
             EditorNames.CAPABILITY_ASSETS_UPLOAD,
             EditorNames.CAPABILITY_TEST_IN_GAME,
+            EditorNames.CAPABILITY_STATES_THREE_VALUED,
         )
 
         const val MAX_SESSION_BODY_BYTES = 4 * 1024

@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# web/src/fixtures/stateCases.threeValued.json must stay the same bytes (task webStateCases).
+src/test/resources/fixtures/stateCases.json text eol=lf

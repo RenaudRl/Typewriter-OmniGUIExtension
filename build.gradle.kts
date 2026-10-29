@@ -160,6 +160,31 @@ val webEditorBuild by tasks.registering(Exec::class) {
     outputs.dir(webEditorDir.resolve("dist"))
 }
 
+// State semantics shared with the front (L5 T10). The front previews state conditions with the same three-valued rules as
+// StateEvaluator; stateCases.json is the table both sides replay (StateCasesTest here, states.threeValued.test.ts there).
+// The front keeps a copy so it can be tested on its own: a copy that drifts, or a case the front no longer decides like the
+// server, fails `check`.
+val webStateCases by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Replays src/test/resources/fixtures/stateCases.json in the front's vitest and checks its copy is byte-identical."
+    dependsOn(webEditorInstall)
+    val engineCases = layout.projectDirectory.file("src/test/resources/fixtures/stateCases.json").asFile
+    val frontCopy = webEditorDir.resolve("src/fixtures/stateCases.threeValued.json")
+    workingDir = webEditorDir
+    environment("OMNIGUI_STATE_CASES", engineCases.absolutePath)
+    commandLine(npmCommand("exec", "--", "vitest", "run", "src/model/states.threeValued.test.ts"))
+    doFirst {
+        requireWebEditor()
+        if (!engineCases.readBytes().contentEquals(frontCopy.readBytes())) {
+            throw GradleException(
+                "web/src/fixtures/stateCases.threeValued.json differs from src/test/resources/fixtures/stateCases.json: " +
+                    "copy the server table to the front (custom repository), commit it, then run tools/export-editor-web.ps1.",
+            )
+        }
+    }
+}
+tasks.check { dependsOn(webStateCases) }
+
 tasks.processResources {
     dependsOn(webEditorBuild)
     // A previously embedded build would leave stale hashed bundles next to the fresh ones.

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CAPABILITY_THREE_VALUED_STATES, hasCapability, isPublicProfile } from '../net/health'
 
 /**
  * Menu state model, mirroring the backend `MenuStateDefinition` /
@@ -30,7 +31,9 @@ export type LayerOverride = z.infer<typeof LayerOverrideSchema>
 export const FactConditionSchema = z.object({
   type: z.literal('fact'),
   factKey: z.string().catch(''),
-  operator: z.string().catch('EQ'),
+  // Absent or null = EQ. Any other non-text (`7`) is kept as its text: OmniGUI's engine reads it as an
+  // unreadable operator (three-valued), the inherited one still falls back on EQ, as it always did.
+  operator: z.string().catch(({ input }) => (input === undefined || input === null ? 'EQ' : String(input))),
   value: z.number().catch(0),
 })
 export type FactCondition = z.infer<typeof FactConditionSchema>
@@ -136,6 +139,7 @@ export function mergedSlotOverrides(
   states: StatesMap,
   stateId: string | null,
   player?: TestPlayer,
+  semantics: StateSemantics = currentStateSemantics(),
 ): Record<string, LayerOverride> {
   if (!stateId || !states[stateId]) return {}
   const merged = stateChain(states, stateId).reduce<Record<string, LayerOverride>>((acc, state) => {
@@ -146,7 +150,7 @@ export function mergedSlotOverrides(
     for (const raw of states[stateId].subStates) {
       const sub = SubStateSchema.safeParse(raw)
       if (!sub.success || sub.data.conditions.length === 0) continue
-      if (sub.data.conditions.every((condition) => evaluateCondition(condition, player))) {
+      if (sub.data.conditions.every((condition) => evaluateCondition(condition, player, semantics))) {
         Object.assign(merged, sub.data.layerOverrides)
       }
     }
@@ -174,41 +178,81 @@ export interface TestPlayer {
   permissions: string[]
 }
 
+/**
+ * How a condition that cannot be decided counts (unknown fact, unreadable operator, `HAS_PERMISSION`
+ * without a key). `stateCases.json` is the contract of `threeValued`; `legacy` is the inherited BTC
+ * editor, which reads such a condition as the old engine did and which stays untouched.
+ *
+ * - `legacy`: an unknown fact is 0, an unknown operator is `EQ`, a `HAS_PERMISSION` without a key lets
+ *   everyone in; `and`/`or` count an unreadable child as false.
+ * - `threeValued`: those conditions are neither true nor false, `not` does not invert them, and `and`/`or`
+ *   keep Kleene's logic (a false child decides an `and`, a true child an `or`). A condition left
+ *   undecided counts as false.
+ */
+export type StateSemantics = 'legacy' | 'threeValued'
+
+/** `threeValued` only for a host that announces `states.three-valued`; every other profile stays `legacy`. */
+export function currentStateSemantics(): StateSemantics {
+  return isPublicProfile() && hasCapability(CAPABILITY_THREE_VALUED_STATES) ? 'threeValued' : 'legacy'
+}
+
 type Operator = (typeof OPERATORS)[number]
 
 const OPERATOR_SYMBOLS: Readonly<Record<string, Operator>> = {
   '=': 'EQ', '!=': 'NEQ', '>': 'GT', '<': 'LT', '>=': 'GTE', '<=': 'LTE',
 }
 
-/** `StateCondition.Operator.fromKey` : nom sans casse ou symbole ; tout autre texte retombe sur `EQ`. */
-function resolveOperator(key: unknown): Operator {
-  if (typeof key !== 'string') return 'EQ'
-  return OPERATORS.find((operator) => operator === key.toUpperCase()) ?? OPERATOR_SYMBOLS[key] ?? 'EQ'
+/**
+ * `MenuStateLoader` : un opérateur absent, nul ou blanc est `EQ` ; un nom (sans casse) ou un symbole connu
+ * se lit ; tout autre texte, ou une valeur qui n'est pas du texte, est illisible (`undefined`).
+ */
+function readOperator(key: unknown): Operator | undefined {
+  if (key === undefined || key === null) return 'EQ'
+  if (typeof key !== 'string') return undefined
+  if (key.trim() === '') return 'EQ'
+  const named = OPERATORS.find((operator) => operator === key.toUpperCase())
+  return named ?? (Object.hasOwn(OPERATOR_SYMBOLS, key) ? OPERATOR_SYMBOLS[key] : undefined)
 }
 
 function isConditionNode(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+type Answer = boolean | undefined
+
+function allOf(answers: Answer[], semantics: StateSemantics): Answer {
+  if (semantics === 'legacy') return answers.every((answer) => answer === true)
+  if (answers.includes(false)) return false
+  return answers.includes(undefined) ? undefined : true
+}
+
+function anyOf(answers: Answer[], semantics: StateSemantics): Answer {
+  if (semantics === 'legacy') return answers.some((answer) => answer === true)
+  if (answers.includes(true)) return true
+  return answers.includes(undefined) ? undefined : false
+}
+
 /**
  * Évalue une condition comme `StateEvaluator.kt` (le moteur fait foi, table `stateCases.json`).
  *
  * `undefined` : condition illisible (type absent ou inconnu, `not` sans condition lisible). Elle est
- * fausse (fail-closed, `MenuStateLoader`) et `not` ne l'inverse pas ; `and`/`or` la comptent fausse.
+ * fausse (fail-closed, `MenuStateLoader`) et `not` ne l'inverse pas ; `and`/`or` la comptent selon
+ * [semantics] (voir [StateSemantics]).
  */
-function evaluateNode(condition: unknown, player: TestPlayer): boolean | undefined {
+function evaluateNode(condition: unknown, player: TestPlayer, semantics: StateSemantics): Answer {
   if (!isConditionNode(condition)) return undefined
+  const children = () => childrenOf(condition).map((child) => evaluateNode(child, player, semantics))
   switch (condition.type) {
     case 'always':
       return true
     case 'fact':
-      return evaluateFact(condition as FactCondition, player)
+      return evaluateFact(condition as FactCondition, player, semantics)
     case 'and':
-      return childrenOf(condition).every((child) => evaluateNode(child, player) === true)
+      return allOf(children(), semantics)
     case 'or':
-      return childrenOf(condition).some((child) => evaluateNode(child, player) === true)
+      return anyOf(children(), semantics)
     case 'not': {
-      const inner = evaluateNode(condition.condition, player)
+      const inner = evaluateNode(condition.condition, player, semantics)
       return inner === undefined ? undefined : !inner
     }
     default:
@@ -220,18 +264,26 @@ function childrenOf(condition: Record<string, unknown>): unknown[] {
   return Array.isArray(condition.conditions) ? condition.conditions : []
 }
 
-function evaluateCondition(condition: StateCondition, player: TestPlayer): boolean {
-  return evaluateNode(condition, player) === true
+function evaluateCondition(condition: StateCondition, player: TestPlayer, semantics: StateSemantics): boolean {
+  return evaluateNode(condition, player, semantics) === true
 }
 
-function evaluateFact(fact: FactCondition, player: TestPlayer): boolean {
-  const operator = resolveOperator(fact.operator)
+function evaluateFact(fact: FactCondition, player: TestPlayer, semantics: StateSemantics): Answer {
+  const strict = semantics === 'threeValued'
+  const read = readOperator(fact.operator)
+  if (read === undefined && strict) return undefined
+  const operator = read ?? 'EQ'
   // Le moteur lit la valeur en entier (`(value as? Number)?.toInt() ?: 0`) : 2.7 vaut 2, un texte
   // (`"5"`) vaut 0. Les conditions imbriquées (and/or/not) arrivent brutes, sans passer par le schéma.
   const expected = typeof fact.value === 'number' ? Math.trunc(fact.value) : 0
-  // Clé vide : aucune porte (`PermissionGate`), pour tout le monde.
-  if (operator === 'HAS_PERMISSION') return fact.factKey.trim() === '' || player.permissions.includes(fact.factKey)
+  if (operator === 'HAS_PERMISSION') {
+    // Clé vide : l'ancien moteur n'y mettait aucune porte (`PermissionGate`), pour tout le monde ; le nouveau
+    // ne sait pas quoi décider et refuse.
+    if (fact.factKey.trim() === '') return strict ? undefined : true
+    return player.permissions.includes(fact.factKey)
+  }
   const known = Object.hasOwn(player.facts, fact.factKey) ? player.facts[fact.factKey] : undefined
+  if (known === undefined && strict) return undefined
   // CONTAINS : sous-chaîne de la décimale du fact ; un fact inconnu échoue (il ne vaut pas 0 ici).
   if (operator === 'CONTAINS') return known !== undefined && String(known).includes(String(expected))
   // Un fact inconnu vaut 0, comme un fact non renseigné dans Typewriter.
@@ -257,10 +309,14 @@ function evaluateFact(fact: FactCondition, player: TestPlayer): boolean {
  * condition passes, the highest priority wins (ties → first by id). Returns
  * null when none match (base layout shown).
  */
-export function evaluateActiveState(states: StatesMap, player: TestPlayer): string | null {
+export function evaluateActiveState(
+  states: StatesMap,
+  player: TestPlayer,
+  semantics: StateSemantics = currentStateSemantics(),
+): string | null {
   let winner: MenuState | null = null
   for (const state of Object.values(states)) {
-    const passes = state.conditions.every((condition) => evaluateCondition(condition, player))
+    const passes = state.conditions.every((condition) => evaluateCondition(condition, player, semantics))
     if (!passes) continue
     if (!winner || state.priority > winner.priority) winner = state
   }
