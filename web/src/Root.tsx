@@ -6,6 +6,7 @@ import { restoreClientJar } from './clientjar/importClientJar'
 import { resolveEntry, type Entry } from './net/entryGate'
 import { getProfile, onProfileChange, usesSessionAuth } from './net/health'
 import { wsClient } from './net/wsClient'
+import { initMcFont } from './render/mcfont'
 import { useEditorStore } from './state/editorStore'
 
 let entryOnce: Promise<Entry> | null = null
@@ -35,6 +36,11 @@ export default function Root() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    // Only the inherited editor ships a TTF; before the entry resolves the profile is not known yet.
+    if (entry && profile.kind === 'legacy') initMcFont()
+  }, [entry, profile])
 
   useEffect(() => {
     if (profile.kind !== 'public') return

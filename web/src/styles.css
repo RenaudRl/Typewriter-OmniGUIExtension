@@ -281,11 +281,8 @@ code {
 
 /* ─── Canvas WYSIWYG ────────────────────────────────────── */
 
-@font-face {
-  font-family: 'MinecraftPreview';
-  src: url('/fonts/Minecraft.ttf') format('truetype');
-  font-display: swap;
-}
+/* 'MinecraftPreview' is registered at run time by initMcFont (inherited profile only): a CSS @font-face would
+   point the public build at a TTF it does not ship. */
 
 .canvas-column {
   display: flex;

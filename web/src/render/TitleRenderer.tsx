@@ -1,12 +1,15 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { assetPreviewUrl, glyphFor, resolveLayerSrc, type AssetRegistry } from '../assets/assetRegistry'
 import { glyphAdvance } from '../assets/assetSize'
+import { useClientJar } from '../clientjar/clientAssets'
 import { DEFAULT_TITLE_TINT, fontAscent, GLYPH_TINT } from '../compiler/titleFonts'
 import { AssetImage } from './AssetImage'
 import type { ContainerMeta } from '../model/container'
+import { getProfile, onProfileChange } from '../net/health'
 import { charAdvance } from './mcfont'
 import { parseMiniMessage, type TextStyle } from './minimessage'
+import { selectTitleFont, TTF_TITLE_FONT, type BitmapGlyph, type TitleFont } from './titleFont'
 
 /**
  * Renders a menu title MiniMessage string the way the Minecraft client does:
@@ -61,9 +64,12 @@ function isPrivateUse(codepoint: number): boolean {
 }
 
 export function TitleRenderer({ title, registry, meta, drawnByCanvas = NO_ADVANCES, band = 0, bandCount = 0 }: TitleRendererProps) {
+  const clientJar = useClientJar()
+  const profile = useSyncExternalStore(onProfileChange, getProfile)
+  const font = useMemo(() => selectTitleFont(clientJar, profile), [clientJar, profile])
   const { placed: allPlaced, advance } = useMemo(
-    () => layoutTitle(title, registry, drawnByCanvas),
-    [title, registry, drawnByCanvas],
+    () => layoutTitle(title, registry, drawnByCanvas, font),
+    [title, registry, drawnByCanvas, font],
   )
   const placed = allPlaced.filter((item) => Math.min(item.band, bandCount) === band)
 
@@ -89,11 +95,15 @@ export function TitleRenderer({ title, registry, meta, drawnByCanvas = NO_ADVANC
   )
 }
 
-/** Exporté pour les tests : l'aperçu doit relire un titre compilé aux positions de la compilation. */
+/**
+ * Exporté pour les tests : l'aperçu doit relire un titre compilé aux positions de la compilation.
+ * [font] ne change que le dessin des lettres : leurs positions viennent toujours de `charAdvance`.
+ */
 export function layoutTitle(
   title: string,
   registry: AssetRegistry,
   drawnByCanvas: ReadonlyMap<number, number> = NO_ADVANCES,
+  font: TitleFont = TTF_TITLE_FONT,
 ): { placed: Placed[]; advance: number } {
   const tokens = parseMiniMessage(title)
   const placed: Placed[] = []
@@ -166,7 +176,7 @@ export function layoutTitle(
         placed.push({
           key: `t${sequence++}`,
           band,
-          node: <span style={textCss(token.style, cursor + offset, { runWidth, offset })}>{char}</span>,
+          node: letterNode(font, char, token.style, cursor + offset, { runWidth, offset }),
         })
         offset += measurePlain(char, token.style)
       }
@@ -350,6 +360,75 @@ function measurePlain(text: string, style: TextStyle): number {
 interface RunSlice {
   runWidth: number
   offset: number
+}
+
+/** One letter of a text run, drawn from the sheets of [font]; the TTF only in the inherited profile. */
+function letterNode(font: TitleFont, char: string, style: TextStyle, x: number, slice: RunSlice): ReactNode {
+  if (font.source === 'ttf') return <span style={textCss(style, x, slice)}>{char}</span>
+  const glyph = font.glyph(char.codePointAt(0) ?? 0)
+  // No sheet has it: the client's own answer is a box, and a box needs no font.
+  if (!glyph) return <span style={missingGlyphCss(x, style)} />
+  return bitmapLetter(glyph, char, style, x, slice)
+}
+
+/** The strike-through and underline of the client, as 1 px bars below the title origin. */
+const STRIKETHROUGH_Y = 4
+const UNDERLINE_Y = 8
+/** The client shears an italic glyph by a quarter of its height. */
+const ITALIC_SKEW = 'skewX(-14deg)'
+
+function bitmapLetter(glyph: BitmapGlyph, char: string, style: TextStyle, x: number, slice: RunSlice): ReactNode {
+  const top = VANILLA_ASCENT - glyph.ascent
+  const width = glyph.cellWidth * glyph.scale
+  const height = glyph.cellHeight * glyph.scale
+  const boldOffset = style.bold ? 1 : 0
+  const advance = charAdvance(char) + boldOffset
+
+  const paint = (dx: number): CSSProperties => {
+    const sheet = `url("${glyph.sheetUrl}")`
+    const css: CSSProperties = {
+      position: 'absolute',
+      left: dx,
+      top: 0,
+      width,
+      height,
+      backgroundColor: style.color ?? '#3F3F3F', // vanilla title color
+      maskImage: sheet,
+      WebkitMaskImage: sheet,
+      maskRepeat: 'no-repeat',
+      maskSize: `${glyph.sheetWidth * glyph.scale}px ${glyph.sheetHeight * glyph.scale}px`,
+      maskPosition: `${-glyph.x * glyph.scale}px ${-glyph.y * glyph.scale}px`,
+      imageRendering: 'pixelated',
+    }
+    if (style.gradient && style.gradient.length >= 2) {
+      css.backgroundColor = undefined
+      css.backgroundImage = `linear-gradient(90deg, ${style.gradient.join(', ')})`
+      css.backgroundSize = `${slice.runWidth}px 100%`
+      css.backgroundPosition = `${-(slice.offset + dx)}px 0`
+    }
+    return css
+  }
+  const bar = (y: number): CSSProperties => ({ ...paint(0), top: y - top, width: advance, height: 1, maskImage: 'none', WebkitMaskImage: 'none' })
+
+  return (
+    <span
+      className="title-glyph"
+      style={{
+        position: 'absolute',
+        left: x,
+        top,
+        width: width + boldOffset,
+        height,
+        transform: style.italic ? ITALIC_SKEW : undefined,
+        transformOrigin: `0 ${VANILLA_ASCENT - top}px`,
+      }}
+    >
+      <span style={paint(0)} />
+      {style.bold && <span style={paint(boldOffset)} />}
+      {style.strikethrough && <span style={bar(STRIKETHROUGH_Y)} />}
+      {style.underline && <span style={bar(UNDERLINE_Y)} />}
+    </span>
+  )
 }
 
 function textCss(style: TextStyle, x: number, slice: RunSlice): CSSProperties {

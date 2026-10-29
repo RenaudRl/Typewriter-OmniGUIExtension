@@ -1,3 +1,4 @@
+import { isPublicProfile } from '../net/health'
 import { VANILLA_ADVANCES } from './vanillaAdvances'
 
 /**
@@ -8,16 +9,24 @@ import { VANILLA_ADVANCES } from './vanillaAdvances'
  * of the bundled Minecraft.ttf only covers what the sheet does not declare: the TTF is an
  * approximation, and the hand-typed table it replaced gave `"`, `(`, `)`, `*` one pixel too many
  * (F3.3, 27/09) — every `<shift>` compiled after such a character was off by as much.
+ *
+ * The TTF exists in the inherited BTC editor only; the public profile draws titles from bitmap sheets
+ * (see `titleFont.ts`) and never loads a font.
  */
 
 const DEFAULT_ADVANCE = 6
 
 let canvasCtx: CanvasRenderingContext2D | null = null
 let fontReady = false
+let fontRequested = false
 
-/** Starts loading the bundled Minecraft.ttf; measurements upgrade once ready. */
+/**
+ * Starts loading the bundled Minecraft.ttf; measurements upgrade once ready. Call it once the profile is
+ * known: a public profile ships no TTF and registers no `FontFace`.
+ */
 export function initMcFont(): void {
-  if (typeof document === 'undefined') return
+  if (typeof document === 'undefined' || fontRequested || isPublicProfile()) return
+  fontRequested = true
   const face = new FontFace('MinecraftPreview', 'url(./fonts/Minecraft.ttf)')
   face
     .load()
