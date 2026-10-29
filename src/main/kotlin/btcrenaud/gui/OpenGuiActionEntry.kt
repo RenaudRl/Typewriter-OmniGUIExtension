@@ -261,6 +261,7 @@ class OpenGuiActionEntry(
                         btcrenaud.gui.api.MenuViewSupport.isExtendedRoot(effectiveMainLayoutId)
                 )
                 it.titleFollow = btcrenaud.gui.api.TitleFollow.plan(autoRefreshTicks, autoRefreshTitle, autoRefreshTitleMinTicks, ::build)
+                it.titleResendMinTicks = btcrenaud.gui.api.TitleFollow.pacingTicks(autoRefreshTicks, autoRefreshTitleMinTicks)
             }
             return definition
         }

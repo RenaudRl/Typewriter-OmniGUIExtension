@@ -37,4 +37,12 @@ class MenuDefinitionAutoRefreshTest {
     fun `a menu with no auto-refresh follows nothing, whatever the field says`() {
         assertNull(TitleFollow.plan(autoRefreshTicks = 0, autoRefreshTitle = true, minTicks = 10, rebuild = rebuild))
     }
+
+    @Test
+    fun `an auto-refreshing menu is paced even when it does not follow its title (viewport title)`() {
+        // autoRefreshTitle off: no TitleFollow, yet a <gui_viewport> title is resent by the refresh.
+        assertNull(TitleFollow.plan(autoRefreshTicks = 20, autoRefreshTitle = false, minTicks = 10, rebuild = rebuild))
+        assertEquals(10L, TitleFollow.pacingTicks(autoRefreshTicks = 20, minTicks = 10))
+        assertEquals(0L, TitleFollow.pacingTicks(autoRefreshTicks = 0, minTicks = 10))
+    }
 }

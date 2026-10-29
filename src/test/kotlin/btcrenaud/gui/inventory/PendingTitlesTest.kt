@@ -76,15 +76,23 @@ class PendingTitlesTest {
     }
 
     @Test
-    fun `a window whose id is not known yet takes the first packet`() {
-        assertTrue(titles.retitle(player, plain) { })
+    fun `a window not identified yet is not retitled, so its opening cannot eat the title and leave the setTitle packet legacy`() {
+        // Same tick as an opening: the OPEN_WINDOW of the menu is not encoded yet, no id has been seen.
+        var sent = false
+        assertFalse(titles.retitle(player, fonted) { sent = true }, "refused: the caller retries at its next render")
+        assertFalse(sent, "no setTitle, so no legacy packet")
+        assertEquals(0, titles.pending(player))
 
-        assertEquals(plain, titles.onOpenWindow(player, 3))
-        assertNull(titles.onOpenWindow(player, 3))
+        // The opening goes out and carries no parked title; the retry then works and its packet is rewritten.
+        val server = Server()
+        server.openWindow(7)
+        assertTrue(titles.retitle(player, fonted, server.setTitle(7)))
+        assertEquals(listOf(null, fonted), server.written)
     }
 
     @Test
     fun `a send that fails leaves nothing parked and reports the failure`() {
+        Server().openWindow(5)
         assertFailsWith<IllegalStateException> {
             titles.retitle(player, plain) { error("window with an immutable title") }
         }
@@ -106,6 +114,7 @@ class PendingTitlesTest {
 
     @Test
     fun `disarming forgets what was parked`() {
+        Server().openWindow(5)
         titles.retitle(player, plain) { }
 
         titles.disarm()
@@ -129,6 +138,7 @@ class PendingTitlesTest {
     // The player leaves before the packet is written: their next menu must not inherit the title.
     @Test
     fun `a disconnect before the packet clears the parked titles`() {
+        Server().openWindow(5)
         titles.retitle(player, plain) { }
 
         titles.forget(player)
@@ -139,6 +149,7 @@ class PendingTitlesTest {
 
     @Test
     fun `a title whose packet never went out is dropped once it is too old`() {
+        Server().openWindow(5)
         titles.retitle(player, plain) { }
 
         now += PendingTitles.MAX_AGE_NANOS + TimeUnit.MILLISECONDS.toNanos(1)
@@ -149,6 +160,7 @@ class PendingTitlesTest {
 
     @Test
     fun `a title still within its age is kept`() {
+        Server().openWindow(5)
         titles.retitle(player, plain) { }
 
         now += PendingTitles.MAX_AGE_NANOS - 1
@@ -158,6 +170,7 @@ class PendingTitlesTest {
 
     @Test
     fun `a player who is not receiving packets cannot pile up resends`() {
+        Server().openWindow(5)
         repeat(PendingTitles.MAX_PENDING_PER_PLAYER) { assertTrue(titles.retitle(player, plain) { }) }
         var sent = false
 
@@ -170,6 +183,8 @@ class PendingTitlesTest {
     @Test
     fun `titles of two players do not mix`() {
         val other = UUID.randomUUID()
+        titles.onOpenWindow(player, 1)
+        titles.onOpenWindow(other, 1)
         titles.retitle(player, plain) { }
         titles.retitle(other, Component.text("Other")) { }
 

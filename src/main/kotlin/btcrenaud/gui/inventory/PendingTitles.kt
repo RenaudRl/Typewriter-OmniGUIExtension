@@ -28,12 +28,12 @@ import java.util.concurrent.TimeUnit
  */
 internal class PendingTitles(private val nanoTime: () -> Long = System::nanoTime) {
 
-    private class Entry(val containerId: Int?, val title: Component, val parkedAt: Long)
+    private class Entry(val containerId: Int, val title: Component, val parkedAt: Long)
 
     private class PlayerState {
         val queue = ArrayDeque<Entry>()
 
-        /** Id of the window the client has open, as last seen in an OPEN_WINDOW; `null` = unknown. */
+        /** Id of the window the client has open, as last seen in an OPEN_WINDOW; `null` = unknown (none seen, or closed). */
         var containerId: Int? = null
     }
 
@@ -58,7 +58,8 @@ internal class PendingTitles(private val nanoTime: () -> Long = System::nanoTime
      * (`view.setTitle`).
      *
      * @return false, and [send] is NOT run, when the listener is not armed (the legacy text would show
-     *   instead of the title) or when [MAX_PENDING_PER_PLAYER] resends are already waiting (the player
+     *   instead of the title), when no OPEN_WINDOW has been seen yet for the player (the window to retitle
+     *   is not identified) or when [MAX_PENDING_PER_PLAYER] resends are already waiting (the player
      *   is not receiving packets; sending more would only pile up). The caller then keeps the old title
      *   as shown and retries later.
      * @throws Throwable what [send] throws, after removing the entry it parked: the next menu opened
@@ -71,7 +72,10 @@ internal class PendingTitles(private val nanoTime: () -> Long = System::nanoTime
         synchronized(state) {
             purgeExpired(state)
             if (state.queue.size >= MAX_PENDING_PER_PLAYER) return false
-            entry = Entry(state.containerId, title, nanoTime())
+            // Unknown window: its opening packet may still be waiting to be encoded, and would take this entry,
+            // leaving the packet of the setTitle itself with the legacy text. The next render retries.
+            val containerId = state.containerId ?: return false
+            entry = Entry(containerId, title, nanoTime())
             state.queue.addLast(entry)
         }
         try {
@@ -87,14 +91,14 @@ internal class PendingTitles(private val nanoTime: () -> Long = System::nanoTime
      * An OPEN_WINDOW for [playerId] with container id [containerId] is being encoded. Returns the title
      * to write into it, or `null` to leave the packet as it is. Records [containerId] as the open window.
      *
-     * An entry parked while the open window was unknown (container id null) matches any packet.
+     * Only entries of the window the client has open are parked ([retitle] refuses while it is unknown).
      */
     fun onOpenWindow(playerId: UUID, containerId: Int): Component? {
         val state = players.computeIfAbsent(playerId) { PlayerState() }
         synchronized(state) {
             state.containerId = containerId
             purgeExpired(state)
-            val match = state.queue.firstOrNull { it.containerId == null || it.containerId == containerId } ?: return null
+            val match = state.queue.firstOrNull { it.containerId == containerId } ?: return null
             state.queue.remove(match)
             return match.title
         }

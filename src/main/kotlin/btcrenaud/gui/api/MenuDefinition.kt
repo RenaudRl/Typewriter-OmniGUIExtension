@@ -60,7 +60,12 @@ data class MenuDefinition(
 
     internal val rebuild: (() -> MenuDefinition)? get() = titleFollow?.rebuild
 
-    internal val titleResendMinTicks: Long get() = titleFollow?.minTicks ?: 0
+    /**
+     * Minimum ticks between two title resends of an auto-refresh repaint. Independent of [titleFollow]: a
+     * title carrying `<gui_viewport>` is resent by the auto-refresh even when the menu does not follow its
+     * title, and a variable placeholder in it would otherwise be resent every tick. 0 = no pacing.
+     */
+    internal var titleResendMinTicks: Long = 0
 }
 
 /**
@@ -77,6 +82,12 @@ internal class TitleFollow(val minTicks: Long, val rebuild: () -> MenuDefinition
          */
         fun plan(autoRefreshTicks: Long, autoRefreshTitle: Boolean, minTicks: Long, rebuild: () -> MenuDefinition): TitleFollow? =
             if (autoRefreshTicks > 0 && autoRefreshTitle) TitleFollow(minTicks, rebuild) else null
+
+        /**
+         * The pacing of an auto-refresh repaint: [minTicks] for any auto-refreshing menu ([autoRefreshTicks]
+         * above 0), whether or not it follows its title; 0 for a menu that does not auto-refresh.
+         */
+        fun pacingTicks(autoRefreshTicks: Long, minTicks: Long): Long = if (autoRefreshTicks > 0) minTicks else 0
     }
 }
 data class MenuAudioConfig(

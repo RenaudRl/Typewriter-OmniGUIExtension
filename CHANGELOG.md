@@ -30,7 +30,9 @@
   re-resolved, and a changed title is resent at most every `autoRefreshTitleMinTicks` ticks. Scroll, page and
   forced state are kept. Instance state of a rebuilt layout restarts with it: for example the
   once-per-cause warnings of `LeaderboardLayout` (`reportedFailures`) are repeated after each rebuild.
-  A menu with `autoRefreshTitle` off keeps the older refresh (items re-resolved through their providers).
+  A menu with `autoRefreshTitle` off keeps the older refresh (items re-resolved through their providers);
+  a `<gui_viewport>` title it carries is resent at most every `autoRefreshTitleMinTicks` ticks too, except
+  right after a `gui:viewport` scroll, which is immediate.
 - When the resource pack is rebuilt (load, reload, published page), open menus whose title shows a viewport
   are repainted so they pick up the new frames.
 
