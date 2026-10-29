@@ -91,6 +91,24 @@ class TitleResendTest {
     }
 
     @Test
+    fun `the auto-refresh waits for the minimum interval since the last resend`() {
+        val tick = 50_000_000L
+        assertFalse(TitleCompiler.withinMinInterval(null, minTicks = 10), "nothing sent yet: send")
+        assertTrue(TitleCompiler.withinMinInterval(9 * tick, minTicks = 10))
+        assertFalse(TitleCompiler.withinMinInterval(10 * tick, minTicks = 10))
+        assertFalse(TitleCompiler.withinMinInterval(0, minTicks = 0), "interval 0: never waits")
+    }
+
+    @Test
+    fun `a typed window we know nothing about is not assumed to show the compiled title`() {
+        // lastTitle stays null for such a window: the first followed render sends, and only a send that left is remembered.
+        val window = Window(leaves = false)
+
+        assertNull(TitleCompiler.resendIfChanged(true, null, plain, window::send))
+        assertEquals(1, window.sent.size)
+    }
+
+    @Test
     fun `a view change compares the Component we sent, not the legacy text of the window`() {
         // Our window: the Component we sent is authoritative, the legacy text is not even read.
         assertTrue(GuiFactory.titleNeedsSending(plain, shownLegacy = "Four", title = otherFont))

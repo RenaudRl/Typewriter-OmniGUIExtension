@@ -90,6 +90,16 @@ object TitleCompiler {
         return if (send(current)) current else last
     }
 
+    /**
+     * True when a resend must wait: the last one left [sinceLastSentNanos] ago (`null` = never) and
+     * [minTicks] have not passed yet. Only the auto-refresh asks: a scroll is the player's own action and
+     * is never delayed.
+     */
+    internal fun withinMinInterval(sinceLastSentNanos: Long?, minTicks: Long): Boolean =
+        sinceLastSentNanos != null && sinceLastSentNanos < minTicks * NANOS_PER_TICK
+
+    private const val NANOS_PER_TICK = 50_000_000L
+
     /** Re-parsing at render time ensures the tag resolvers are active. */
     private fun parseTitle(miniMessage: String): Component =
         miniMessage.asMiniWithResolvers(*GuiTitleTags.resolvers().toTypedArray())

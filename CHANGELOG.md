@@ -19,14 +19,18 @@
 
 ### New (live title)
 
-- An open menu now keeps its compiled title in step without reopening the inventory: a view change, a
-  `gui:viewport` scroll, or (new `open_gui` field `autoRefreshTitle`, default on, with `autoRefreshTicks`
-  above 0) a placeholder or timer in the title resends it, and only when it really changed. The title is
-  sent as the compiled Component, so its fonts, `<shift>` and images survive; the former update went
-  through legacy text and dropped them. Needs PacketEvents (already required by Typewriter): without it the
-  title is left as opened rather than sent as legacy text.
-- With `autoRefreshTicks` above 0 the menu is rebuilt at each refresh, so names, lore and placeholders are
-  re-resolved instead of repainted from the opening; scroll, page and forced state are kept.
+- An open menu now keeps its compiled title in step without reopening the inventory: a view change or a
+  `gui:viewport` scroll resends it, and only when it really changed. The title is sent as the compiled
+  Component, so its fonts, `<shift>` and images survive; the former update went through legacy text and
+  dropped them. Needs PacketEvents (already required by Typewriter): without it the title is left as
+  opened (logged at startup) rather than sent as legacy text.
+- New `open_gui` fields `autoRefreshTitle` (default OFF, so existing menus behave as before) and
+  `autoRefreshTitleMinTicks` (default 10, minimum 1). With `autoRefreshTicks` above 0 and `autoRefreshTitle`
+  on, the menu is rebuilt at each refresh, so names, lore and placeholders (a timer in the title) are
+  re-resolved, and a changed title is resent at most every `autoRefreshTitleMinTicks` ticks. Scroll, page and
+  forced state are kept. Instance state of a rebuilt layout restarts with it: for example the
+  once-per-cause warnings of `LeaderboardLayout` (`reportedFailures`) are repeated after each rebuild.
+  A menu with `autoRefreshTitle` off keeps the older refresh (items re-resolved through their providers).
 - When the resource pack is rebuilt (load, reload, published page), open menus whose title shows a viewport
   are repainted so they pick up the new frames.
 

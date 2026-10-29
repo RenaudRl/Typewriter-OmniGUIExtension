@@ -1,5 +1,6 @@
 package btcrenaud.gui
 
+import com.typewritermc.engine.paper.logger
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Player
@@ -137,20 +138,32 @@ object GuiFactory {
      * Sends [title] to the already-open window of [player], unconditionally: the caller decided that the
      * title changed (see `TitleCompiler.differs`). Call it from the player's thread.
      *
-     * @return true when the title went out; false when it could not (no packet listener, or a window
-     *   type whose title is immutable), in which case the caller must not remember it as shown.
+     * @return true when the title went out; false when it could not (no packet listener, a window type
+     *   whose title is immutable), in which case the caller must not remember it as shown. A window that
+     *   refused once is logged once and not tried again: it would fail the same way at every tick.
      */
-    internal fun retitle(player: Player, title: net.kyori.adventure.text.Component): Boolean =
-        runCatching {
-            val view = player.openInventory
+    internal fun retitle(player: Player, title: net.kyori.adventure.text.Component): Boolean {
+        val view = runCatching { player.openInventory }.getOrNull() ?: return false
+        val top = view.topInventory
+        if (top in refusedTitles) return false
+        return try {
             // The legacy text only serves Paper: the packet carries the Component.
             @Suppress("DEPRECATION")
             val sent = btcrenaud.gui.inventory.LiveTitlePacketService.retitle(player.uniqueId, title) {
                 view.setTitle(legacyTitle(title))
             }
-            if (sent) (view.topInventory.holder as? GuiInventoryHolder)?.let { it.shownTitle = title }
+            if (sent) (top.holder as? GuiInventoryHolder)?.let { it.shownTitle = title }
             sent
-        }.getOrDefault(false)
+        } catch (failure: Exception) {
+            refusedTitles.add(top)
+            logger.warning("[GUI] The title of ${player.name}'s open window cannot be changed, it stays as opened: $failure")
+            false
+        }
+    }
+
+    /** Windows whose title change failed: weak, so entries vanish with the inventory. */
+    private val refusedTitles: MutableSet<Inventory> =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap()))
 
     private fun legacyTitle(title: net.kyori.adventure.text.Component): String =
         net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().serialize(title)

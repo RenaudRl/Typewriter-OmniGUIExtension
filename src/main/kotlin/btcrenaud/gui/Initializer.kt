@@ -62,7 +62,12 @@ object Initializer : Initializable {
 
         MenuSessionService.initialize(plugin)
         ExtendedInventoryPacketService.initialize()
-        LiveTitlePacketService.initialize()
+        if (!LiveTitlePacketService.initialize()) {
+            logger.info(
+                "[GUI] PacketEvents is not available: open menus keep the title they were opened with " +
+                    "(a changed title is not sent as legacy text, which would lose its fonts).",
+            )
+        }
         DragAndDropService.initialize(plugin)
         ScrollInputService.initialize(plugin)
 

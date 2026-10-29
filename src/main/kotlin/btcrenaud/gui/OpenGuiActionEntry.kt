@@ -4,6 +4,7 @@ import com.typewritermc.core.entries.Ref
 import com.typewritermc.core.extension.annotations.Colored
 import com.typewritermc.core.extension.annotations.Default
 import com.typewritermc.core.extension.annotations.Entry
+import com.typewritermc.core.extension.annotations.Min
 import com.typewritermc.core.extension.annotations.MultiLine
 import com.typewritermc.core.extension.annotations.Placeholder
 import com.typewritermc.core.extension.annotations.Tags
@@ -91,9 +92,13 @@ class OpenGuiActionEntry(
     val pushHistoryOnViewSwitch: Boolean = false,
     @Help("When true, the player's own inventory (27 slots + 9 hotbar) is merged into the menu display. Purely visual — items stay in the real inventory. Only applicable to CUSTOM guiType with 6 rows.")
     val extendToPlayerInventory: Boolean = false,
-    @Help("With autoRefreshTicks above 0: also recompute the window title at each refresh (placeholders, timers) and resend it to the player when it changed. Turn off to keep the title read at opening only.")
-    @Default("true")
-    val autoRefreshTitle: Boolean = true,
+    @Help("With autoRefreshTicks above 0: also rebuild the menu at each refresh so the window title (placeholders, timers) is recomputed, and resend it to the player when it changed. Off by default: the title is then read at opening only and the refresh only repaints the items. A title that shows a scrolling viewport follows its viewport whatever this says.")
+    @Default("false")
+    val autoRefreshTitle: Boolean = false,
+    @Help("Least number of ticks between two title resends caused by the auto-refresh, for one player. A resend reopens the window on the client and resyncs its content, so a timer that changes every refresh should not resend each time. 20 ticks = 1 second. Only used when autoRefreshTitle is on.")
+    @Default("10")
+    @Min(1)
+    val autoRefreshTitleMinTicks: Long = 10,
 ) : ActionEntry {
     override fun ActionTrigger.execute() {
         openFor(player, context, targetViewId = null, pushHistory = true)
@@ -255,10 +260,7 @@ class OpenGuiActionEntry(
                     extendToPlayerInventory ||
                         btcrenaud.gui.api.MenuViewSupport.isExtendedRoot(effectiveMainLayoutId)
                 )
-                if (autoRefreshTicks > 0) {
-                    it.rebuild = ::build
-                    it.followsTitle = autoRefreshTitle
-                }
+                it.titleFollow = btcrenaud.gui.api.TitleFollow.plan(autoRefreshTicks, autoRefreshTitle, autoRefreshTitleMinTicks, ::build)
             }
             return definition
         }
