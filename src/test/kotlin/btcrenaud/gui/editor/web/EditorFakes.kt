@@ -154,6 +154,7 @@ internal class EditorFixture(
     lockTimeoutMillis: Long = EntryBridgeService.LOCK_TIMEOUT_MILLIS,
     icons: TypewriterIcons = TypewriterIcons.absent(),
     packItems: PackItemIcons = PackItemIcons.absent(),
+    vanilla: VanillaOverrides = VanillaOverrides.absent(),
 ) {
     init {
         EngineLoggerStub.install()
@@ -181,13 +182,13 @@ internal class EditorFixture(
     var access: EditorAccess.Verdict = EditorAccess.Verdict.GRANTED
     /** How many permission checks the host actually made. */
     val accessChecks = java.util.concurrent.atomic.AtomicInteger()
-    val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub, audit = { audits += it })
+    val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub, audit = { audits += it }, vanilla = vanilla)
     val api = EditorApi(dispatcher, hub, assets, pack, log = { audits += it }, access = object : EditorAccess {
         override suspend fun check(playerId: java.util.UUID): EditorAccess.Verdict {
             accessChecks.incrementAndGet()
             return access
         }
-    }, icons = icons, packItems = packItems)
+    }, icons = icons, packItems = packItems, vanilla = vanilla)
 
     /**
      * What the engine's `extensionJson` would hold: OmniGUI's `open_gui`, a fact, an extension menu that declares the

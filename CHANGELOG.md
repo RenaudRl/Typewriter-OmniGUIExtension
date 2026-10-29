@@ -60,6 +60,23 @@
   its extension id (or provider class) instead of being swallowed; the others are unaffected. The registration
   contract for extensions is documented on `ButtonTypeRegistry`. No API change.
 
+### New (editor: vanilla menu textures)
+
+- The editor paints a menu's container background (`assets/minecraft/textures/gui/container/*.png`, `gui/book.png`) with
+  the texture the server's resource pack replaces it with, instead of the Mojang one. `fetchVanillaOverrides` (it
+  always answered "nothing repainted") now answers `{"overrides":{"generic_54.png":"gui/container/generic_54",…},"success":true}`:
+  only the keys a pack replaces; an absent key makes the front fall back to the client jar, then to its embedded copy.
+  New route `GET /vanilla-textures?path=<path>` serves that PNG. No capability is announced: the front asks
+  unconditionally and treats an empty answer as "nothing replaced".
+- Sources, first usable PNG wins: the pack OmniGUI sends itself (its Standalone zip, only while OmniGUI sends it; when
+  CraftEngine, Nexo or ItemsAdder carries the GUI content, their pack is what players get), then CraftEngine, Nexo,
+  ItemsAdder through the readers of the item icons (same confinement, links refused, zip entries read by exact name).
+  Only the path the client reads (`gui/container/<name>`) counts: the pre-1.20.2 `gui/<name>` repaints nothing in game.
+- Same guards as `/item-textures`: session cookie (401), foreign Origin (403), Host (421); `path` is compared whole with
+  a fixed list of 17 paths (no path is ever resolved from it), else a bare 404; a PNG with a valid signature and a header
+  within 1024 x 1024, at most 256 KiB; `Cache-Control: private`, `nosniff`, no CORS; at most 4 lookups at once per session
+  (429), counted apart from the item icons so a page of icons cannot refuse the menu background.
+
 ### New (editor: pack item icons)
 
 - New route `GET /item-textures?id=<namespace:path>` of the web editor: the 2D icon (PNG) of a custom item of
@@ -197,7 +214,7 @@
   `fetchGlyphWidths`, `fetchStatus`, `deleteAsset`, `fetchMenuList`, `createMenu`, `updateMenu`, `patchMenu` (JSON Patch
   with `test` guards, so two editors never overwrite each other), `deleteMenu`, `publish`, `fetchEntryTypes`,
   `fetchEntrySchemas`, `fetchEntriesByType`, `fetchAllEntries`, `fetchVocabulary`, `fetchMenuStates`, `fetchMenu`,
-  `migrateMenu`, `fetchButtonTypes`, `fetchVanillaOverrides` (always "nothing repainted"), `fetchOnlinePlayers`,
+  `migrateMenu`, `fetchButtonTypes`, `fetchVanillaOverrides` (see "editor: vanilla menu textures"), `fetchOnlinePlayers`,
   `testMenuInGame`. Not carried over: `exportPack` (the pack is built by the extension), `fetchPerfStats`, and
   `uploadAsset`, which became a route of its own. A request that is not JSON, nests deeper than 64 levels (checked in
   a stream before any tree is built), has no type or an unknown one gets an error answer, never an exception.

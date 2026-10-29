@@ -709,6 +709,24 @@ class GuiPackServiceTest {
     }
 
     @Test
+    fun `the pack OmniGUI sends is the one the editor reads for the vanilla textures, unless a pack plugin carries it`() {
+        publishPage()
+
+        assertNull(GuiPackService.sentPackZip(), "nothing is running yet")
+
+        load()
+        val zip = assertNotNull(GuiPackService.sentPackZip())
+        assertTrue(Files.isRegularFile(zip), "the build wrote the zip the players are sent: $zip")
+        assertEquals(PackSettings.from(null, dataFolder) { fail(it) }.outputZip, zip)
+
+        loadWith(FakeCarrier())
+        assertNull(GuiPackService.sentPackZip(), "the plugin's pack is what players get")
+
+        GuiPackService.stop()
+        assertNull(GuiPackService.sentPackZip())
+    }
+
+    @Test
     fun `with the automatic rebuild off, as by default, the pack plugin is never asked`() {
         publishPage()
 

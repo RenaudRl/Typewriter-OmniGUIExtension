@@ -269,6 +269,12 @@ object GuiPackService : Listener {
             ?: StandalonePackGenerator.standaloneRegistry(current.settings.assetsDir).getGlyphTexture(id)
     }
 
+    /**
+     * The zip OmniGUI itself builds for the players, or null when no load runs or a pack plugin carries the GUI content (the
+     * plugin's pack is what players get then). Not a read of the disk: the file may not exist yet.
+     */
+    internal fun sentPackZip(): java.nio.file.Path? = running?.takeIf { it.carrier == null }?.settings?.outputZip
+
     /** Where the player of an id is found; replaced in tests, which have no server. */
     @Volatile
     internal var playerLookup: (UUID) -> Player? = Bukkit::getPlayer

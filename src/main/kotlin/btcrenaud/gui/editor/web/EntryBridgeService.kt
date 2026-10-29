@@ -501,13 +501,6 @@ internal class EntryBridgeService(
     }
 
     /**
-     * Vanilla textures the server's resource pack redefines. Not carried over: the public registry has no listing of
-     * the pack's overrides, so the answer is always "this server repaints nothing" and the editor keeps the vanilla
-     * textures of its preview (which is correct for a server that overrides none).
-     */
-    fun handleFetchVanillaOverrides(): String = """{"overrides":{},"success":true}"""
-
-    /**
      * Flat list of all staged entries (id, name, type, pageId), for the editor's trigger/fact/reference pickers.
      * `filterContains` narrows to entries whose `type` contains any of the given substrings; absent or empty, it
      * narrows nothing. Payload: `{filterContains?: [..]}`.
