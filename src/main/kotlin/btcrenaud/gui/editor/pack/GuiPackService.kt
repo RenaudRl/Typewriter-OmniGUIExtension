@@ -5,6 +5,8 @@ import btcrenaud.gui.editor.assets.StandalonePackGenerator
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
 import com.typewritermc.core.entries.Query
+import com.typewritermc.core.interaction.InteractionContext
+import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
 import com.typewritermc.engine.paper.logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,8 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.plugin.Plugin
 import java.io.IOException
+import java.net.URI
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -31,6 +35,11 @@ import java.util.concurrent.ConcurrentHashMap
  * [start] runs at every load and reload of the extension (Typewriter reloads re-initialize it, and
  * publishing a page reloads Typewriter): the pack is rebuilt then, off the game threads, from the
  * published pages. A reload also replaces the viewport frames, which live in memory only.
+ *
+ * Every load gets its own, new host. When the rebuild of a load fails, the pack already on disk (the
+ * one the previous load wrote) is published to that host and keeps being served, with its SHA-1; only
+ * when there is none is nothing served. A build that a newer load has superseded writes and publishes
+ * nothing.
  *
  * L3 hook: the Standalone pack is built from a registry that also sees every provider registered in
  * [GuiTitleTags.registry]. The CraftEngine, Nexo and ItemsAdder providers will not call
@@ -60,26 +69,51 @@ object GuiPackService : Listener {
         /** Players who joined before the first build ended: they get the pack when it does. */
         val waiting: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
-        val delivers: Boolean get() = host != null && settings.sendOnJoin && settings.packUri != null
+        /** The pack can be sent at all: it is hosted and players know where to download it. */
+        val canDeliver: Boolean get() = host != null && settings.packUri != null
+
+        /** It is sent without being asked: at join, and to everyone when it changes. */
+        val deliversOnJoin: Boolean get() = canDeliver && settings.sendOnJoin
+
+        @Volatile
+        var warnedUnavailable = false
     }
+
+    /** A pack as players were last told to download it. */
+    private data class Announced(val sha1: String, val uri: URI)
 
     @Volatile
     private var running: Running? = null
 
     /**
+     * What the players online were last sent, kept across loads: a load whose pack is byte for byte the
+     * previous one only needs to send it when it was not announced yet (hosting just turned on).
+     */
+    @Volatile
+    private var announced: Announced? = null
+
+    /** The prompt of a pack sent with no player action behind it (join, rebuild) has no context to read. */
+    private val noContext = InteractionContext(emptyMap())
+
+    /**
      * Builds the pack in the background, starts hosting if configured. Safe to call again: it restarts.
      * The returned job is the first build, which the caller may ignore.
      */
-    fun start(plugin: Plugin): Job {
+    fun start(plugin: Plugin): Job = start(plugin) { configured() }
+
+    /** [start] with the configuration given, so a test needs no Typewriter. */
+    @Synchronized
+    internal fun start(plugin: Plugin, config: () -> GuiConfigEntry?): Job {
         stop()
-        val settings = PackSettings.from(configured(), plugin.dataFolder.toPath()) { logger.warning(it) }
+        val settings = PackSettings.from(config(), plugin.dataFolder.toPath()) { logger.warning(it) }
         val host = if (settings.hostingEnabled) startHost(settings) else null
         val current = Running(plugin, settings, host, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         running = current
-        if (current.delivers) Bukkit.getPluginManager().registerEvents(this, plugin)
+        if (current.deliversOnJoin) Bukkit.getPluginManager().registerEvents(this, plugin)
         return current.scope.launch { rebuild(current) }
     }
 
+    @Synchronized
     fun stop() {
         val current = running ?: return
         running = null
@@ -89,17 +123,41 @@ object GuiPackService : Listener {
         current.waiting.clear()
     }
 
+    /** The port the running host listens on, or null when nothing is hosted. */
+    internal fun hostPort(): Int? = running?.host?.port
+
+    /** Whether the pack can be sent to a player now: hosted, and players know where to download it. */
+    internal fun canDeliver(): Boolean = running?.canDeliver == true
+
     /**
-     * Generates the pack with [settings] and hands it to [host]. Null when the generation failed (the
-     * previous pack stays hosted). The same registry rule as [start], without the server around it.
+     * Sends the pack to [player] (the `send_gui_pack` action), with the prompt resolved for them. It is
+     * a no-op, with one warning per load, when the pack is not hosted or has no public address; and when
+     * the first build is still running, the pack goes out when it ends.
      */
-    internal fun generate(settings: PackSettings, host: PackHostServer?): StandalonePackGenerator.Generated? {
+    fun sendPack(player: Player, context: InteractionContext) {
+        val current = running ?: return
+        if (!current.canDeliver) {
+            if (!current.warnedUnavailable) {
+                current.warnedUnavailable = true
+                logger.warning("[GUI] A send_gui_pack action ran, but the pack is not hosted or GuiConfigEntry.packPublicUrl is not set: nothing is sent.")
+            }
+            return
+        }
+        whenBuilt(current, player) { sendLater(current, player, context) }
+    }
+
+    /**
+     * Generates the pack with [settings] and hands it to [host]. Null when the generation failed or when
+     * [isCurrent] turned false (a newer load took over): nothing is published then, and a failure leaves
+     * the pack on disk as it was. The same registry rule as [start], without the server around it.
+     */
+    internal fun generate(settings: PackSettings, host: PackHostServer?, isCurrent: () -> Boolean = { true }): StandalonePackGenerator.Generated? {
         val registry = ResourcePackRegistry().also { merged ->
             StandalonePackGenerator.standaloneRegistry(settings.assetsDir).getAllProviders().forEach(merged::register)
             GuiTitleTags.registry.getAllProviders().forEach(merged::register)
         }
         val generated = StandalonePackGenerator.generate(
-            settings.assetsDir, settings.outputZip, registry, settings.pagesDir, settings.description,
+            settings.assetsDir, settings.outputZip, registry, settings.pagesDir, settings.description, isCurrent,
         ) ?: return null
         host?.publish(generated.zip)
         return generated
@@ -107,59 +165,87 @@ object GuiPackService : Listener {
 
     private fun rebuild(current: Running) {
         try {
-            val generated = generate(current.settings, current.host) ?: return
+            val generated = generate(current.settings, current.host) { running === current } ?: previousPack(current) ?: return
             // A reload that came in during the build owns the next one.
             if (running !== current) return
-            current.sha1 = PackHostServer.sha1Hex(generated.zip)
-            if (!current.delivers) return
-            val recipients = if (generated.changed) Bukkit.getOnlinePlayers().toList() else emptyList()
-            // Joined players who were waiting for the pack, then everyone online when it changed.
-            (recipients.map { it.uniqueId }.toSet() + current.waiting).forEach { id ->
-                current.waiting.remove(id)
-                Bukkit.getPlayer(id)?.let { sendLater(current, it) }
-            }
+            val sha1 = PackHostServer.sha1Hex(generated.zip)
+            current.sha1 = sha1
+            if (!current.deliversOnJoin) return
+            val uri = current.settings.packUri ?: return
+
+            // Everyone online when the pack changed, or when it was never announced (hosting just turned on)...
+            val version = Announced(sha1, uri)
+            val everyone = if (generated.changed || announced != version) Bukkit.getOnlinePlayers().map { it.uniqueId } else emptyList()
+            announced = version
+            // ...and the joiners who waited, each of them only if no join handler took them first.
+            val joiners = current.waiting.filter(current.waiting::remove)
+            (everyone.toSet() + joiners).forEach { id -> Bukkit.getPlayer(id)?.let { sendLater(current, it, noContext) } }
         } finally {
             current.building = false
         }
+    }
+
+    /**
+     * The generation failed: the pack the previous load left on disk, published to this load's host, or
+     * null when there is none. Not [StandalonePackGenerator.Generated.changed]: players already have it.
+     */
+    private fun previousPack(current: Running): StandalonePackGenerator.Generated? {
+        if (running !== current) return null
+        val file = current.settings.outputZip
+        val zip = try {
+            if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
+        } catch (failure: IOException) {
+            logger.warning("[GUI] The previous resource pack could not be read: $failure")
+            null
+        } ?: return null
+        current.host?.publish(zip)
+        logger.warning("[GUI] The resource pack could not be rebuilt: the one already on disk stays hosted.")
+        return StandalonePackGenerator.Generated(zip, changed = false)
     }
 
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
         val current = running ?: return
         val player = event.player
+        whenBuilt(current, player) { send(current, player, noContext) }
+    }
+
+    /** Runs [send] once the pack of [current] is known: now, or when the first build ends. */
+    private fun whenBuilt(current: Running, player: Player, send: () -> Unit) {
         if (current.sha1 == null) {
             if (!current.building) return
             // Add first, then look again: a build that ends in between would otherwise miss this player.
             current.waiting += player.uniqueId
             if (current.sha1 == null || !current.waiting.remove(player.uniqueId)) return
         }
-        send(current, player)
+        send()
     }
 
-    private fun sendLater(current: Running, player: Player) {
-        player.scheduler.run(current.plugin, { _ -> send(current, player) }, null)
+    private fun sendLater(current: Running, player: Player, context: InteractionContext) {
+        player.scheduler.run(current.plugin, { _ -> send(current, player, context) }, null)
     }
 
-    private fun send(current: Running, player: Player) {
+    private fun send(current: Running, player: Player, context: InteractionContext) {
         val uri = current.settings.packUri ?: return
         val sha1 = current.sha1 ?: return
         if (!player.isOnline) return
         try {
-            player.sendResourcePacks(PackDelivery.request(uri, sha1, current.settings.prompt, current.settings.required))
+            val prompt = current.settings.prompt.get(player, context).parsePlaceholders(player)
+            player.sendResourcePacks(PackDelivery.request(uri, sha1, prompt, current.settings.required))
         } catch (failure: Exception) {
             logger.warning("[GUI] Could not send the resource pack to ${player.name}: $failure")
         }
     }
 
     private fun startHost(settings: PackSettings): PackHostServer? = try {
-        PackHostServer.start(settings.bindAddress, settings.port).also {
+        PackHostServer.start(settings.bindAddress, settings.port, settings.hostLimits).also {
             logger.info("[GUI] Resource pack hosting listens on ${settings.bindAddress}:${it.port}.")
         }
     } catch (failure: IOException) {
         logger.warning("[GUI] Resource pack hosting could not start on ${settings.bindAddress}:${settings.port}: $failure")
         null
     } catch (failure: IllegalArgumentException) {
-        // A port outside 0..65535 or an unusable address: the pack is still built and written.
+        // A port outside 0..65535 or an address that is not an IP: the pack is still built and written.
         logger.warning("[GUI] Resource pack hosting could not start on ${settings.bindAddress}:${settings.port}: $failure")
         null
     }

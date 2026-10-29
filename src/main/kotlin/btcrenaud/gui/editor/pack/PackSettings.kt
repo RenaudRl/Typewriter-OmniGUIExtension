@@ -2,6 +2,7 @@ package btcrenaud.gui.editor.pack
 
 import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.resourcepack.PackPathGuard
+import com.typewritermc.engine.paper.entry.entries.Var
 import java.net.URI
 import java.nio.file.Path
 
@@ -9,8 +10,10 @@ import java.nio.file.Path
  * What [GuiPackService] needs, read once from [GuiConfigEntry]: the folders resolved against the
  * Typewriter data folder, and the hosting and delivery choices checked.
  *
- * A value that cannot be honoured (a path outside the data folder, an address that is not an
- * http(s) URL) never stops the pack: the default replaces it and [warn] says so.
+ * A value that cannot be honoured (a path outside `gui/` in the data folder, an output that is not a
+ * `.zip`, an address that is not a plain http(s) URL) never stops the pack: the default replaces it and
+ * [warn] says so. The two paths are confined to `<data folder>/gui/` because the output file is
+ * overwritten at every load: it must never be able to designate a page or the Typewriter configuration.
  */
 data class PackSettings(
     val assetsDir: Path,
@@ -23,27 +26,56 @@ data class PackSettings(
     /** Where players download the pack (`<public address>/pack.zip`), or null when it is not to be sent. */
     val packUri: URI?,
     val sendOnJoin: Boolean,
-    val prompt: String,
+    /** MiniMessage, resolved for each player it is shown to. */
+    val prompt: Var<String>,
     val required: Boolean,
+    val hostLimits: PackHostServer.Limits = PackHostServer.Limits(),
 ) {
     companion object {
         /** Name of the hosted pack, in the URL players download it from. */
         const val PACK_PATH = "/pack.zip"
 
+        /** Folder of the data folder that holds everything the pack feature reads and writes on its own. */
+        private const val GUI_FOLDER = "gui"
+
+        private const val ZIP_SUFFIX = ".zip"
+
         /** [config] (null: the defaults) with its folders resolved against [dataFolder]. */
         fun from(config: GuiConfigEntry?, dataFolder: Path, warn: (String) -> Unit): PackSettings {
             val settings = config ?: GuiConfigEntry()
             val defaults = GuiConfigEntry()
+            val guiRoot = dataFolder.toAbsolutePath().normalize().resolve(GUI_FOLDER)
 
-            fun folder(setting: String, value: String, default: String): Path =
-                PackPathGuard.resolveUnder(dataFolder, value) ?: run {
-                    warn("[GUI] GuiConfigEntry.$setting '$value' is not a path inside the Typewriter data folder: using '$default'.")
-                    PackPathGuard.resolveUnder(dataFolder, default) ?: error("default $setting '$default' is not inside the data folder")
+            fun confined(setting: String, value: String, default: String, expected: String, accept: (Path) -> Boolean): Path {
+                val resolved = PackPathGuard.resolveUnder(dataFolder, value)
+                    ?.takeIf { it != guiRoot && it.startsWith(guiRoot) && accept(it) }
+                if (resolved != null) return resolved
+                warn("[GUI] GuiConfigEntry.$setting '$value' is not $expected: using '$default'.")
+                return PackPathGuard.resolveUnder(dataFolder, default) ?: error("default $setting '$default' is not inside the data folder")
+            }
+
+            var assets = confined(
+                "packAssetsFolder", settings.packAssetsFolder, defaults.packAssetsFolder,
+                "a folder inside '$GUI_FOLDER/' of the Typewriter data folder",
+            ) { true }
+            var output = confined(
+                "packOutputFile", settings.packOutputFile, defaults.packOutputFile,
+                "a $ZIP_SUFFIX file inside '$GUI_FOLDER/' of the Typewriter data folder",
+            ) { it.fileName.toString().endsWith(ZIP_SUFFIX, ignoreCase = true) }
+
+            // The output is rewritten, the assets are read: neither may sit inside the other.
+            if (overlap(assets, output)) {
+                warn("[GUI] GuiConfigEntry.packOutputFile and packAssetsFolder overlap: using the default output file.")
+                output = PackPathGuard.resolveUnder(dataFolder, defaults.packOutputFile) ?: error("default output outside the data folder")
+                if (overlap(assets, output)) {
+                    warn("[GUI] GuiConfigEntry.packAssetsFolder contains the default output file: using the default assets folder.")
+                    assets = PackPathGuard.resolveUnder(dataFolder, defaults.packAssetsFolder) ?: error("default assets outside the data folder")
                 }
+            }
 
             return PackSettings(
-                assetsDir = folder("packAssetsFolder", settings.packAssetsFolder, defaults.packAssetsFolder),
-                outputZip = folder("packOutputFile", settings.packOutputFile, defaults.packOutputFile),
+                assetsDir = assets,
+                outputZip = output,
                 pagesDir = dataFolder.resolve("pages"),
                 description = settings.packDescription,
                 hostingEnabled = settings.packHostingEnabled,
@@ -53,18 +85,35 @@ data class PackSettings(
                 sendOnJoin = settings.packSendOnJoin,
                 prompt = settings.packPrompt,
                 required = settings.packRequired,
+                // The bounds of the editor fields, applied again: a hand-edited page can hold any number.
+                hostLimits = PackHostServer.Limits(
+                    maxConnections = settings.packHostingMaxConnections.coerceIn(1, 1024),
+                    maxConnectionsPerIp = settings.packHostingMaxConnectionsPerIp.coerceIn(1, 1024),
+                    exchangeTimeoutMillis = settings.packHostingExchangeTimeoutSeconds.coerceIn(5, 3600) * 1000L,
+                ),
             )
         }
 
-        /** The pack URL under [publicUrl], or null when it is blank or not an http(s) address. */
+        private fun overlap(assets: Path, output: Path): Boolean = output.startsWith(assets) || assets.startsWith(output)
+
+        /**
+         * The pack URL under [publicUrl], or null when it is blank or not a plain http(s) address: no
+         * credentials, no query, no fragment (they would end up in logs, or be cut by the added path).
+         * The result is assembled from its parts, never by gluing strings.
+         */
         fun packUri(publicUrl: String, warn: (String) -> Unit): URI? {
-            val trimmed = publicUrl.trim().trimEnd('/')
-            if (trimmed.isEmpty()) return null
-            val uri = runCatching { URI("$trimmed$PACK_PATH") }.getOrNull()
-            if (uri == null || uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrEmpty()) {
+            val text = publicUrl.trim()
+            if (text.isEmpty()) return null
+            val parsed = runCatching { URI(text) }.getOrNull()
+            val uri = parsed?.takeIf {
+                it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrEmpty() &&
+                    it.rawUserInfo == null && it.rawQuery == null && it.rawFragment == null
+            }?.let {
+                runCatching { URI(it.scheme.lowercase(), null, it.host, it.port, it.path.orEmpty().trimEnd('/') + PACK_PATH, null, null) }.getOrNull()
+            }
+            if (uri == null) {
                 // The value is not echoed: an address may carry credentials.
-                warn("[GUI] GuiConfigEntry.packPublicUrl is not an http(s) address: the pack will not be sent to players.")
-                return null
+                warn("[GUI] GuiConfigEntry.packPublicUrl is not a plain http(s) address (no user:password, query or fragment): the pack will not be sent to players.")
             }
             return uri
         }

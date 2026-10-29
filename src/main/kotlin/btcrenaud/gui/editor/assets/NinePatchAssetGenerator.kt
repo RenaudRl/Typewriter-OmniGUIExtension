@@ -39,7 +39,10 @@ object NinePatchAssetGenerator {
 
     /**
      * Writes `ninepatch/<key>.png` under [assetsDir] for every `ninepatch` layer of the entries of the
-     * pages in [pagesDir] (their `_visual_layers`). Returns how many textures were written.
+     * pages in [pagesDir] (their `_visual_layers`), and removes the bitmaps no layer asks for any more
+     * (they would ship in the pack as dead textures). Returns how many textures were written.
+     *
+     * Nothing is removed when a page could not be read: its layers are unknown, so is what is orphaned.
      */
     fun generate(
         assetsDir: Path,
@@ -50,28 +53,56 @@ object NinePatchAssetGenerator {
         val outputDir = assetsDir.resolve("ninepatch")
         Files.createDirectories(outputDir)
         var generated = 0
-        if (!Files.isDirectory(pagesDir)) return generated
+        val wanted = HashSet<String>()
+        var pagesKnown = true
 
-        runCatching {
-            Files.list(pagesDir).use { stream ->
-                stream.filter { it.fileName.toString().endsWith(".json") }.forEach { pageFile ->
-                    // One page at a time: a faulty page is reported and skipped, the others are still generated.
-                    runCatching { generated += generatePage(pageFile, outputDir, registry, warn) }
-                        .onFailure {
-                            if (it is Error) throw it
-                            warn("[GUI-Editor] Nine-patch generation skipped page ${pageFile.fileName}: $it")
-                        }
+        if (Files.isDirectory(pagesDir)) {
+            runCatching {
+                Files.list(pagesDir).use { stream ->
+                    stream.filter { it.fileName.toString().endsWith(".json") }.forEach { pageFile ->
+                        // One page at a time: a faulty page is reported and skipped, the others are still generated.
+                        runCatching { generated += generatePage(pageFile, outputDir, registry, wanted, warn) }
+                            .onFailure {
+                                if (it is Error) throw it
+                                pagesKnown = false
+                                warn("[GUI-Editor] Nine-patch generation skipped page ${pageFile.fileName}: $it")
+                            }
+                    }
                 }
+            }.onFailure {
+                // OOM and linkage errors are not page faults: let them reach the caller.
+                if (it is Error) throw it
+                pagesKnown = false
+                warn("[GUI-Editor] Nine-patch generation failed: ${it.message}")
             }
-        }.onFailure {
-            // OOM and linkage errors are not page faults: let them reach the caller.
-            if (it is Error) throw it
-            warn("[GUI-Editor] Nine-patch generation failed: ${it.message}")
         }
+        if (pagesKnown) removeOrphans(outputDir, wanted, warn)
         return generated
     }
 
-    private fun generatePage(pageFile: Path, outputDir: Path, registry: ResourcePackRegistry, warn: (String) -> Unit): Int {
+    /** The derived bitmaps of [outputDir] that are not in [wanted] (file names); other files are not ours and stay. */
+    private fun removeOrphans(outputDir: Path, wanted: Set<String>, warn: (String) -> Unit) {
+        runCatching {
+            Files.list(outputDir).use { stream ->
+                stream.filter { Files.isRegularFile(it) && DERIVED_NAME.matches(it.fileName.toString()) && it.fileName.toString() !in wanted }
+                    .toList()
+            }.forEach(Files::delete)
+        }.onFailure {
+            if (it is Error) throw it
+            warn("[GUI-Editor] Could not remove the unused nine-patch bitmaps: ${it.message}")
+        }
+    }
+
+    /** Name of a derived bitmap: the 8 hexadecimal digits of [key] and `.png`. */
+    private val DERIVED_NAME = Regex("[0-9a-f]{8}\\.png")
+
+    private fun generatePage(
+        pageFile: Path,
+        outputDir: Path,
+        registry: ResourcePackRegistry,
+        wanted: MutableSet<String>,
+        warn: (String) -> Unit,
+    ): Int {
         val page = Files.newBufferedReader(pageFile, StandardCharsets.UTF_8).use { JsonParser.parseReader(it) }
             .takeIf { it.isJsonObject }?.asJsonObject ?: return 0
         val entries = page.get("entries")?.takeIf { it.isJsonArray }?.asJsonArray ?: return 0
@@ -80,6 +111,8 @@ object NinePatchAssetGenerator {
             val entryId = entry.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: "?"
             val layers = entry.get("_visual_layers")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
             walkLayers(layers) { layer ->
+                // Wanted even if this run cannot draw it: a bitmap kept from an earlier run beats none.
+                wanted += "${key(layer)}.png"
                 val written = runCatching { generateLayer(layer, entryId, outputDir, registry, warn) }
                     .onFailure {
                         if (it is Error) throw it

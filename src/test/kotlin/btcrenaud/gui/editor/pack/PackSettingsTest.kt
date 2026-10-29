@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.pack
 
 import btcrenaud.gui.GuiConfigEntry
+import com.typewritermc.engine.paper.entry.entries.ConstVar
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import java.net.URI
@@ -32,10 +33,69 @@ class PackSettingsTest {
 
     @Test
     fun `the configured folders are used`() {
-        val settings = settings(GuiConfigEntry(packAssetsFolder = "mine/assets", packOutputFile = "mine/out/pack.zip"))
+        val settings = settings(GuiConfigEntry(packAssetsFolder = "gui/mine/assets", packOutputFile = "gui/mine/out/pack.ZIP"))
 
-        assertEquals(data.resolve("mine/assets"), settings.assetsDir)
-        assertEquals(data.resolve("mine/out/pack.zip"), settings.outputZip)
+        assertEquals(data.resolve("gui/mine/assets"), settings.assetsDir)
+        assertEquals(data.resolve("gui/mine/out/pack.ZIP"), settings.outputZip)
+        assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
+    @Test
+    fun `a path inside the data folder but outside gui is refused, so a page or the configuration cannot be overwritten`() {
+        for (outside in listOf("pages/menu.json", "pages/menu.zip", "config.yml", "config.zip", "plugins", "mine/assets", "guix/assets", "gui", "gui/", "gui/../pages/x.zip")) {
+            warnings.clear()
+            val settings = settings(GuiConfigEntry(packAssetsFolder = outside, packOutputFile = outside))
+
+            assertEquals(data.resolve("gui/assets"), settings.assetsDir, outside)
+            assertEquals(data.resolve("gui/packs/gui-pack.zip"), settings.outputZip, outside)
+            assertEquals(2, warnings.size, "$outside: $warnings")
+        }
+    }
+
+    @Test
+    fun `the output must be a zip file`() {
+        for (notZip in listOf("gui/packs/gui-pack", "gui/packs/gui-pack.json", "gui/packs/gui-pack.zip.tmp", "gui/packs/.zipx", "gui/packs/zip")) {
+            warnings.clear()
+            val settings = settings(GuiConfigEntry(packOutputFile = notZip))
+
+            assertEquals(data.resolve("gui/packs/gui-pack.zip"), settings.outputZip, notZip)
+            assertEquals(1, warnings.size, "$notZip: $warnings")
+        }
+    }
+
+    @Test
+    fun `an output inside the assets folder, or an assets folder holding the output, is refused`() {
+        val inside = settings(GuiConfigEntry(packAssetsFolder = "gui/assets", packOutputFile = "gui/assets/generated/out.zip"))
+        assertEquals(data.resolve("gui/assets"), inside.assetsDir)
+        assertEquals(data.resolve("gui/packs/gui-pack.zip"), inside.outputZip)
+        assertEquals(1, warnings.size, warnings.toString())
+
+        warnings.clear()
+        val holding = settings(GuiConfigEntry(packAssetsFolder = "gui/packs", packOutputFile = "gui/packs/mine/out.zip"))
+        assertEquals(data.resolve("gui/assets"), holding.assetsDir, "the default output sits in gui/packs too: the assets folder falls back as well")
+        assertEquals(data.resolve("gui/packs/gui-pack.zip"), holding.outputZip)
+        assertEquals(2, warnings.size, warnings.toString())
+
+        warnings.clear()
+        val sameName = settings(GuiConfigEntry(packAssetsFolder = "gui/out.zip", packOutputFile = "gui/out.zip"))
+        assertEquals(data.resolve("gui/packs/gui-pack.zip"), sameName.outputZip)
+        assertEquals(1, warnings.size, warnings.toString())
+    }
+
+    @Test
+    fun `the host limits come from the configuration, kept inside the editor bounds`() {
+        assertEquals(PackHostServer.Limits(), settings(null).hostLimits, "the config defaults are the server defaults")
+
+        val custom = settings(GuiConfigEntry(packHostingMaxConnections = 10, packHostingMaxConnectionsPerIp = 3, packHostingExchangeTimeoutSeconds = 30)).hostLimits
+        assertEquals(PackHostServer.Limits(maxConnections = 10, maxConnectionsPerIp = 3, exchangeTimeoutMillis = 30_000), custom)
+
+        val wild = settings(GuiConfigEntry(packHostingMaxConnections = Int.MAX_VALUE, packHostingMaxConnectionsPerIp = -4, packHostingExchangeTimeoutSeconds = 0)).hostLimits
+        assertEquals(PackHostServer.Limits(maxConnections = 1024, maxConnectionsPerIp = 1, exchangeTimeoutMillis = 5_000), wild)
+    }
+
+    @Test
+    fun `the prompt is a variable, empty by default`() {
+        assertEquals(ConstVar(""), settings(null).prompt)
     }
 
     @Test
@@ -55,6 +115,28 @@ class PackSettingsTest {
         assertEquals(URI("http://play.example.com:8083/pack.zip"), settings(GuiConfigEntry(packPublicUrl = "http://play.example.com:8083")).packUri)
         assertEquals(URI("https://cdn.example.com/pack.zip"), settings(GuiConfigEntry(packPublicUrl = " https://cdn.example.com/ ")).packUri)
         assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
+    @Test
+    fun `the address is rebuilt from its parts, with the path prefix kept`() {
+        assertEquals(URI("https://cdn.example.com/packs/gui/pack.zip"), settings(GuiConfigEntry(packPublicUrl = "HTTPS://cdn.example.com/packs/gui//")).packUri)
+        assertEquals(URI("http://[::1]:8083/pack.zip"), settings(GuiConfigEntry(packPublicUrl = "http://[::1]:8083")).packUri)
+        assertEquals(URI("http://127.0.0.1/pack.zip"), settings(GuiConfigEntry(packPublicUrl = "http://127.0.0.1")).packUri)
+        assertTrue(warnings.isEmpty(), warnings.toString())
+    }
+
+    @Test
+    fun `an address with credentials, a query or a fragment is refused without echoing it`() {
+        for (bad in listOf(
+            "http://user:secret@play.example.com", "http://user@play.example.com:8083", "https://:token@host.example.com",
+            "http://play.example.com/?token=abc", "http://play.example.com?x", "http://play.example.com/?",
+            "http://play.example.com/#frag", "http://play.example.com#", "http://play.example.com/base?x=1#y",
+        )) {
+            warnings.clear()
+            assertNull(settings(GuiConfigEntry(packPublicUrl = bad)).packUri, bad)
+            assertEquals(1, warnings.size, bad)
+            assertTrue(!warnings.single().contains("secret") && !warnings.single().contains("token") && !warnings.single().contains(bad), warnings.single())
+        }
     }
 
     @Test

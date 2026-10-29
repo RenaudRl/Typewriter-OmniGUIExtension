@@ -54,7 +54,13 @@ object StandalonePackGenerator {
     /** The zip as it is now on disk, and whether this run changed the file (false: the previous generation was identical). */
     class Generated(val zip: ByteArray, val changed: Boolean)
 
-    /** [generatePack], returning the zip, or null on failure. */
+    /**
+     * [generatePack], returning the zip, or null on failure.
+     *
+     * [isCurrent] is asked once the lock is held, before anything is written and again before the frames
+     * are published: a caller that waited for the lock while a newer generation ran (a reload came in)
+     * must neither overwrite its zip nor replace its frames. Null is returned then too.
+     */
     @Synchronized
     fun generate(
         assetsDir: Path,
@@ -62,15 +68,19 @@ object StandalonePackGenerator {
         registry: ResourcePackRegistry,
         pagesDir: Path,
         description: String,
+        isCurrent: () -> Boolean = { true },
     ): Generated? {
         try {
+            if (!isCurrent()) return null
             ensureDefaultAssets(assetsDir)
             removeObsoleteSpaceTextures(assetsDir.resolve("font"))
 
             val content = GuiPackAssembler.assemble(assetsDir, pagesDir, registry, description)
             val zip = zipBytes(content)
+            if (!isCurrent()) return null
             val changed = writeIfChanged(outputZip, zip)
             // Not before: titles must never ask for frames that the written pack does not carry.
+            if (!isCurrent()) return null
             ViewportFrames.replace(content.frames)
 
             logger.info("[GUI] Resource pack generated: $outputZip (${content.files.size} files, ${zip.size} bytes)")
@@ -99,7 +109,8 @@ object StandalonePackGenerator {
 
     /** Written beside then moved: a reader (the host, a plugin watching the file) never sees a half zip. */
     private fun writeIfChanged(target: Path, bytes: ByteArray): Boolean {
-        if (Files.isRegularFile(target) && Files.readAllBytes(target).contentEquals(bytes)) return false
+        // Size first: a different pack is usually a different length, and the file is then not read at all.
+        if (Files.isRegularFile(target) && Files.size(target) == bytes.size.toLong() && Files.readAllBytes(target).contentEquals(bytes)) return false
         target.toAbsolutePath().parent?.let(Files::createDirectories)
         val partial = target.resolveSibling("${target.fileName}.tmp")
         try {

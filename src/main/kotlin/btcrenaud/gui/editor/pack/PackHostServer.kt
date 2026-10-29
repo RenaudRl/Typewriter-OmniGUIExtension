@@ -1,13 +1,22 @@
 package btcrenaud.gui.editor.pack
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import java.io.IOException
+import java.io.InputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.Semaphore
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Serves the generated resource pack, and nothing else, over HTTP: `GET`/`HEAD` of `/pack.zip` and
@@ -15,24 +24,74 @@ import java.util.concurrent.Executors
  * has its own server and its own port).
  *
  * The files served are two in-memory values set by [publish]; no part of the request is ever turned
- * into a path, so there is nothing to traverse. Every other path is a 404, every other method a 405.
- * Requests are not logged.
+ * into a path, so there is nothing to traverse. The request target must be exactly one of the two
+ * routes: any other is a 404, any other method a 405, and a pack not yet published a 503, all
+ * without a body. Requests are not logged.
  *
- * Built on the JDK's `com.sun.net.httpserver`, so the Standalone pack needs no web framework. It does
- * not limit the number of connections: put a reverse proxy in front of an exposed server.
+ * It is a small hand-written server instead of the JDK's `com.sun.net.httpserver` because the latter
+ * cannot bound what a client holds open, and the process is a Paper server whose file descriptors
+ * the players share. Here:
+ * - one thread accepts; a pool of at most [Limits.maxConnections] threads serves; one more connection
+ *   (or one more from the same address, see [Limits.maxConnectionsPerIp]) gets a 503 and is closed;
+ * - a request is at most [MAX_REQUEST_BYTES] long and must be complete within [Limits.headerTimeoutMillis];
+ * - no exchange outlives [Limits.exchangeTimeoutMillis]: a watchdog closes its socket, which also frees
+ *   a worker stuck writing to a client that does not read;
+ * - one request per connection (`Connection: close`).
+ *
+ * Even so, it is no web server: put a reverse proxy in front of an exposed port.
  */
 class PackHostServer private constructor(
-    private val server: HttpServer,
-    private val executor: ExecutorService,
+    private val listener: ServerSocket,
+    private val limits: Limits,
 ) : AutoCloseable {
+
+    /**
+     * What a client may hold. [headerTimeoutMillis] is the time to deliver the whole request, the
+     * stricter bound inside [exchangeTimeoutMillis]; [readTimeoutMillis] is the longest silence
+     * tolerated between two bytes.
+     */
+    data class Limits(
+        val maxConnections: Int = 64,
+        val maxConnectionsPerIp: Int = 8,
+        val exchangeTimeoutMillis: Long = 120_000,
+        val headerTimeoutMillis: Long = 10_000,
+        val readTimeoutMillis: Int = 5_000,
+    ) {
+        init {
+            require(maxConnections >= 1 && maxConnectionsPerIp >= 1) { "connection limits must be at least 1" }
+            require(exchangeTimeoutMillis >= 1 && headerTimeoutMillis >= 1 && readTimeoutMillis >= 1) { "timeouts must be positive" }
+        }
+    }
 
     private class Hosted(val zip: ByteArray, val sha1: String)
 
     @Volatile
     private var hosted: Hosted? = null
 
+    @Volatile
+    private var closed = false
+
+    private val slots = Semaphore(limits.maxConnections)
+    private val perAddress = ConcurrentHashMap<InetAddress, Int>()
+    private val open: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+
+    private val workers = ThreadPoolExecutor(
+        limits.maxConnections, limits.maxConnections, IDLE_WORKER_SECONDS, TimeUnit.SECONDS,
+        // Never holds more than the permits allow: a task is only submitted once it owns a permit.
+        LinkedBlockingQueue(), daemonThreads("OmniGUI-PackHost-Worker"),
+    ).apply { allowCoreThreadTimeOut(true) }
+
+    private val watchdog = ScheduledThreadPoolExecutor(1, daemonThreads("OmniGUI-PackHost-Watchdog")).apply {
+        removeOnCancelPolicy = true
+    }
+
+    private val acceptor = daemonThreads("OmniGUI-PackHost-Accept").newThread(::acceptLoop)
+
     /** The port the server really listens on (the one asked for, unless that was 0). */
-    val port: Int get() = server.address.port
+    val port: Int get() = listener.localPort
+
+    /** Connections being served right now (those over the limit are not counted: they are refused at once). */
+    internal val activeConnections: Int get() = limits.maxConnections - slots.availablePermits()
 
     /** Serves [zip] from now on; the previous pack is served until this call returns. */
     fun publish(zip: ByteArray) {
@@ -43,70 +102,276 @@ class PackHostServer private constructor(
     fun sha1(): String? = hosted?.sha1
 
     override fun close() {
-        server.stop(0)
-        executor.shutdownNow()
+        closed = true
+        listener.close()
+        watchdog.shutdownNow()
+        workers.shutdownNow()
+        open.forEach(::closeQuietly)
     }
 
-    private fun handle(exchange: HttpExchange) {
-        exchange.use {
-            val head = exchange.requestMethod == "HEAD"
-            if (!head && exchange.requestMethod != "GET") {
-                exchange.responseHeaders.add("Allow", "GET, HEAD")
-                exchange.sendResponseHeaders(405, -1)
-                return
+    private fun acceptLoop() {
+        while (!closed) {
+            val socket = try {
+                listener.accept()
+            } catch (_: IOException) {
+                // Closed by [close], or out of descriptors: wait a little rather than spin on the failure.
+                if (closed) return
+                Thread.sleep(ACCEPT_FAILURE_PAUSE_MILLIS)
+                continue
             }
-            // rawPath: a percent-encoded or dotted path matches nothing and falls to the 404.
-            val route = when (exchange.requestURI.rawPath) {
-                PackSettings.PACK_PATH -> "application/zip"
-                SHA1_PATH -> "text/plain; charset=utf-8"
-                else -> {
-                    exchange.sendResponseHeaders(404, -1)
-                    return
-                }
+            admit(socket)
+        }
+    }
+
+    /** One accepted connection holding a permit, and the two timers that cut it off. */
+    private inner class Exchange(val socket: Socket) {
+        val address: InetAddress = socket.inetAddress
+
+        private val exchangeDeadline: ScheduledFuture<*> =
+            watchdog.schedule({ closeQuietly(socket) }, limits.exchangeTimeoutMillis, TimeUnit.MILLISECONDS)
+        private val headerDeadline: ScheduledFuture<*> = watchdog.schedule(
+            { closeQuietly(socket) }, minOf(limits.headerTimeoutMillis, limits.exchangeTimeoutMillis), TimeUnit.MILLISECONDS,
+        )
+
+        /** The request has arrived: only the exchange deadline is left. */
+        fun requestReceived() {
+            headerDeadline.cancel(false)
+        }
+
+        /** Releases everything the connection held; called once, whatever happened. */
+        fun finish() {
+            headerDeadline.cancel(false)
+            exchangeDeadline.cancel(false)
+            release(socket)
+        }
+    }
+
+    /** Takes the connection if the limits allow, answers 503 and closes it otherwise. */
+    private fun admit(socket: Socket) {
+        if (!slots.tryAcquire()) return refuse(socket)
+        if (!countAddress(socket.inetAddress)) {
+            slots.release()
+            return refuse(socket)
+        }
+        open += socket
+        try {
+            val exchange = Exchange(socket)
+            try {
+                workers.execute { serve(exchange) }
+            } catch (failure: RejectedExecutionException) {
+                exchange.finish()
             }
-            val current = hosted
-            if (current == null) {
-                exchange.sendResponseHeaders(503, -1)
-                return
+        } catch (_: RejectedExecutionException) {
+            // Closed while accepting: the watchdog is gone before the exchange exists.
+            release(socket)
+        }
+    }
+
+    /** Gives back the permit and the per-address count of [socket], and closes it. */
+    private fun release(socket: Socket) {
+        closeQuietly(socket)
+        open -= socket
+        perAddress.computeIfPresent(socket.inetAddress) { _, count -> if (count <= 1) null else count - 1 }
+        slots.release()
+    }
+
+    private fun countAddress(address: InetAddress): Boolean {
+        var admitted = false
+        perAddress.compute(address) { _, count ->
+            val now = count ?: 0
+            if (now < limits.maxConnectionsPerIp) {
+                admitted = true
+                now + 1
+            } else {
+                now
             }
-            val body = if (route == "application/zip") current.zip else current.sha1.toByteArray(Charsets.US_ASCII)
-            exchange.responseHeaders.add("Content-Type", route)
-            exchange.responseHeaders.add("Cache-Control", "no-cache")
-            if (head) {
-                exchange.responseHeaders.add("Content-Length", body.size.toString())
-                exchange.sendResponseHeaders(200, -1)
-                return
+        }
+        return admitted
+    }
+
+    private fun serve(exchange: Exchange) {
+        val socket = exchange.socket
+        try {
+            socket.soTimeout = limits.readTimeoutMillis
+            socket.tcpNoDelay = true
+            val request = readRequestLine(socket.getInputStream())
+            exchange.requestReceived()
+            val answer = answer(request)
+            socket.getOutputStream().write(answer.head)
+            // Written apart from the head: the pack is not copied for every download.
+            answer.body?.let { socket.getOutputStream().write(it) }
+            socket.getOutputStream().flush()
+            lingerRead(socket)
+        } catch (_: IOException) {
+            // A client that dropped, stalled, or was cut off by the watchdog: its business, not an error of ours.
+        } finally {
+            exchange.finish()
+        }
+    }
+
+    /**
+     * What was asked, from the first line of the request, or why it was refused. The rest of the
+     * headers is read to find the end of the request but never interpreted.
+     */
+    private sealed interface Request {
+        data class Line(val method: String, val target: String) : Request
+        data object Malformed : Request
+        data object TooLarge : Request
+    }
+
+    private fun readRequestLine(input: InputStream): Request {
+        val buffer = ByteArray(MAX_REQUEST_BYTES)
+        var length = 0
+        while (true) {
+            if (length == buffer.size) return Request.TooLarge
+            val read = input.read(buffer, length, buffer.size - length)
+            if (read < 0) return Request.Malformed
+            length += read
+            if (endOfHead(buffer, length - read, length)) break
+        }
+        val head = String(buffer, 0, length, Charsets.ISO_8859_1)
+        val line = head.substringBefore('\n').trimEnd('\r')
+        val parts = line.split(' ')
+        if (parts.size != 3 || parts.any { it.isEmpty() } || !parts[2].startsWith("HTTP/1.") || line.any { it < ' ' }) return Request.Malformed
+        return Request.Line(parts[0], parts[1])
+    }
+
+    /** Whether the head is complete, looking only at the bytes from [from] on: the earlier ones were checked. */
+    private fun endOfHead(buffer: ByteArray, from: Int, length: Int): Boolean {
+        for (i in maxOf(from, 3) until length) {
+            if (buffer[i] == LF && buffer[i - 1] == CR && buffer[i - 2] == LF && buffer[i - 3] == CR) return true
+        }
+        // A bare line feed ends the head for clients that do not send carriage returns.
+        for (i in maxOf(from, 1) until length) {
+            if (buffer[i] == LF && buffer[i - 1] == LF) return true
+        }
+        return false
+    }
+
+    /** Status line and headers, then the body when there is one. */
+    private class Answer(val head: ByteArray, val body: ByteArray? = null)
+
+    private fun answer(request: Request): Answer {
+        val line = when (request) {
+            Request.Malformed -> return status(400, "Bad Request")
+            Request.TooLarge -> return status(431, "Request Header Fields Too Large")
+            is Request.Line -> request
+        }
+        val head = line.method == "HEAD"
+        if (!head && line.method != "GET") return status(405, "Method Not Allowed", "Allow: GET, HEAD")
+        val type = when (line.target) {
+            PackSettings.PACK_PATH -> "application/zip"
+            SHA1_PATH -> "text/plain; charset=utf-8"
+            else -> return status(404, "Not Found")
+        }
+        val current = hosted ?: return status(503, "Service Unavailable")
+        val body = if (line.target == PackSettings.PACK_PATH) current.zip else current.sha1.toByteArray(Charsets.US_ASCII)
+        val header = "HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
+            .toByteArray(Charsets.ISO_8859_1)
+        return Answer(header, body.takeUnless { head })
+    }
+
+    /** A response with no body. */
+    private fun status(code: Int, reason: String, extra: String? = null): Answer = Answer(buildString {
+        append("HTTP/1.1 $code $reason\r\n")
+        if (extra != null) append(extra).append("\r\n")
+        append("Content-Length: 0\r\nConnection: close\r\n\r\n")
+    }.toByteArray(Charsets.ISO_8859_1))
+
+    /**
+     * Ends the exchange without a reset: closing a socket that still has unread input (a body we did
+     * not want) sends an RST that can wipe the response out of the client's buffers before it reads it.
+     */
+    private fun lingerRead(socket: Socket) {
+        socket.shutdownOutput()
+        socket.soTimeout = LINGER_MILLIS
+        val scrap = ByteArray(LINGER_BYTES)
+        var drained = 0
+        try {
+            while (drained < LINGER_BYTES) {
+                val read = socket.getInputStream().read(scrap, 0, LINGER_BYTES - drained)
+                if (read < 0) return
+                drained += read
             }
-            exchange.sendResponseHeaders(200, body.size.toLong())
-            exchange.responseBody.write(body)
+        } catch (_: SocketTimeoutException) {
+        }
+    }
+
+    /** Refusal of a connection over the limits: sent from the accepting thread, so it must never block. */
+    private fun refuse(socket: Socket) {
+        try {
+            // A few dozen bytes into the empty send buffer of a new connection: this does not wait on the client.
+            socket.getOutputStream().write(status(503, "Service Unavailable").head)
+        } catch (_: IOException) {
+        } finally {
+            closeQuietly(socket)
+        }
+    }
+
+    private fun closeQuietly(socket: Socket) {
+        try {
+            socket.close()
+        } catch (_: IOException) {
         }
     }
 
     companion object {
         const val SHA1_PATH = "/pack.sha1"
 
+        /** Largest request (line and headers) read, in bytes; a longer one is refused with a 431. */
+        const val MAX_REQUEST_BYTES = 8 * 1024
+
+        private const val CR = '\r'.code.toByte()
+        private const val LF = '\n'.code.toByte()
+        private const val IDLE_WORKER_SECONDS = 10L
+        private const val ACCEPT_FAILURE_PAUSE_MILLIS = 100L
+        private const val LINGER_MILLIS = 250
+        private const val LINGER_BYTES = 8 * 1024
+
         /**
          * Starts a server on [bindAddress]:[port] (0 picks a free port).
-         * Throws [IOException] when the address cannot be bound; the caller reports it and goes on without hosting.
+         *
+         * [bindAddress] must be an IP address, never a name: nothing is looked up at startup.
+         * Throws [IllegalArgumentException] for anything else, and [IOException] when the address cannot be
+         * bound; the caller reports it and goes on without hosting.
          */
-        fun start(bindAddress: String, port: Int): PackHostServer {
-            val address = InetSocketAddress(InetAddress.getByName(bindAddress), port)
-            val server = HttpServer.create(address, 0)
-            val executor = Executors.newVirtualThreadPerTaskExecutor()
-            val host = PackHostServer(server, executor)
-            server.executor = executor
-            server.createContext("/") { exchange ->
-                // A dropped client connection is the client's business, not an error of ours.
-                try {
-                    host.handle(exchange)
-                } catch (_: IOException) {
-                }
+        fun start(bindAddress: String, port: Int, limits: Limits = Limits()): PackHostServer {
+            val address = InetSocketAddress(literalAddress(bindAddress), port)
+            val listener = ServerSocket()
+            try {
+                listener.bind(address, limits.maxConnections)
+            } catch (failure: IOException) {
+                listener.close()
+                throw failure
             }
-            server.start()
+            val host = PackHostServer(listener, limits)
+            host.acceptor.start()
             return host
         }
 
         fun sha1Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+
+        /** [text] as an address, parsed without any name lookup: an IPv4 dotted quad or an IPv6 literal. */
+        internal fun literalAddress(text: String): InetAddress {
+            val candidate = text.trim().removeSurrounding("[", "]")
+            val ipv4 = Regex("(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})").matchEntire(candidate)
+            val ipv4Valid = ipv4 != null && ipv4.groupValues.drop(1).all { it.toInt() <= 255 }
+            val ipv6Valid = ':' in candidate && candidate.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }
+            require(ipv4Valid || ipv6Valid) { "the pack server address must be an IP address, not a name" }
+            // With only literal characters, getByName parses and never asks a resolver.
+            return try {
+                InetAddress.getByName(candidate)
+            } catch (failure: java.net.UnknownHostException) {
+                throw IllegalArgumentException("the pack server address is not a valid IP address", failure)
+            }
+        }
+
+        private fun daemonThreads(prefix: String): java.util.concurrent.ThreadFactory {
+            val count = AtomicInteger()
+            return java.util.concurrent.ThreadFactory { task ->
+                Thread(task, "$prefix-${count.incrementAndGet()}").apply { isDaemon = true }
+            }
+        }
     }
 }

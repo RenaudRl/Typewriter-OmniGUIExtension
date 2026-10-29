@@ -1,7 +1,10 @@
 package btcrenaud.gui.editor.pack
 
 import btcrenaud.gui.EngineLoggerStub
+import btcrenaud.gui.GuiConfigEntry
+import btcrenaud.gui.GuiConstants
 import btcrenaud.gui.editor.assets.NinePatchAssetGenerator
+import btcrenaud.gui.editor.assets.StandalonePackGenerator
 import btcrenaud.gui.viewport.FrameSet
 import btcrenaud.gui.viewport.ViewportFrames
 import com.google.gson.JsonArray
@@ -11,21 +14,36 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.bukkit.plugin.Plugin
 import java.awt.image.BufferedImage
+import org.bukkit.entity.Player
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.lang.reflect.Proxy
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipInputStream
 import javax.imageio.ImageIO
+import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * The load of the extension, end to end on a temporary Typewriter data folder: published pages in,
@@ -55,8 +73,8 @@ class GuiPackServiceTest {
         addProperty("height", 12)
     }
 
-    /** One page: a compiled title glyph, a `<gui_line>` title, a nine-patch layer and a three-frame viewport. */
-    private fun publishPage() {
+    /** One page: a compiled title glyph, a `<gui_line>` title, a nine-patch layer (unless [ninePatch] is off) and a three-frame viewport. */
+    private fun publishPage(ninePatch: Boolean = true) {
         val entry = JsonObject().apply {
             addProperty("id", "menu_a")
             add("title", JsonParser.parseString("\"<gui_line:7:left:100:minecraft:default>Hello\""))
@@ -68,7 +86,7 @@ class GuiPackServiceTest {
                     addProperty("height", 8)
                 })
             })
-            add("_visual_layers", JsonArray().apply { add(nineLayer()) })
+            if (ninePatch) add("_visual_layers", JsonArray().apply { add(nineLayer()) })
             add("_compiled_viewports", JsonArray().apply {
                 add(JsonObject().apply {
                     addProperty("key", viewportKey)
@@ -105,7 +123,22 @@ class GuiPackServiceTest {
         if (method.name == "getDataFolder") dataFolder.toFile() else error("unexpected call to Plugin.${method.name}")
     } as Plugin
 
-    private fun load() = runBlocking { withTimeout(60_000) { GuiPackService.start(plugin()).join() } }
+    private fun load(config: GuiConfigEntry? = null) =
+        runBlocking { withTimeout(60_000) { GuiPackService.start(plugin()) { config }.join() } }
+
+    /** Hosting on a loopback port, nothing sent to anyone (no public address). */
+    private fun hostedOn(port: Int) = GuiConfigEntry(packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = port)
+
+    private fun freePort(): Int = ServerSocket(0).use { it.localPort }
+
+    private fun listening(port: Int): Boolean = try {
+        Socket("127.0.0.1", port).use { true }
+    } catch (_: IOException) {
+        false
+    }
+
+    private fun get(port: Int, path: String): HttpResponse<ByteArray> =
+        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).build(), HttpResponse.BodyHandlers.ofByteArray())
 
     private fun zipOf(file: Path): Map<String, ByteArray> {
         val entries = LinkedHashMap<String, ByteArray>()
@@ -220,6 +253,259 @@ class GuiPackServiceTest {
 
             assertEquals(PackHostServer.sha1Hex(generated.zip), host.sha1())
         }
+    }
+
+    @Test
+    fun `a second start replaces the first, and stop frees the port`() {
+        publishPage()
+        val port = freePort()
+
+        load(hostedOn(port))
+        assertEquals(port, GuiPackService.hostPort())
+        val served = get(port, "/pack.zip")
+        assertEquals(200, served.statusCode())
+        assertContentEquals(Files.readAllBytes(packFile), served.body(), "the host serves the pack written on disk")
+        assertEquals(PackHostServer.sha1Hex(served.body()), String(get(port, "/pack.sha1").body(), Charsets.US_ASCII))
+
+        // The same port again: it can only be bound if the first start's host is gone.
+        load(hostedOn(port))
+        assertEquals(port, GuiPackService.hostPort(), "the second start hosts on the port the first one released")
+        assertEquals(200, get(port, "/pack.zip").statusCode())
+
+        GuiPackService.stop()
+        assertNull(GuiPackService.hostPort())
+        assertFalse(listening(port), "nothing listens after stop")
+        ServerSocket(port).close()
+    }
+
+    @Test
+    fun `without hosting enabled nothing listens`() {
+        load(GuiConfigEntry(packHostingBindAddress = "127.0.0.1", packHostingPort = freePort()))
+
+        assertNull(GuiPackService.hostPort())
+    }
+
+    @Test
+    fun `a host name as the listen address is refused, the pack is still built`() {
+        load(GuiConfigEntry(packHostingEnabled = true, packHostingBindAddress = "localhost", packHostingPort = freePort()))
+
+        assertNull(GuiPackService.hostPort())
+        assertTrue("pack.mcmeta" in zipOf(packFile))
+    }
+
+    @Test
+    fun `a rebuild that fails keeps serving the pack the previous load wrote, with its hash`() {
+        publishPage()
+        val port = freePort()
+        load(hostedOn(port))
+        val written = Files.readAllBytes(packFile)
+
+        // A file where the assets folder should be: the next generation fails before it writes anything.
+        dataFolder.resolve("gui/assets").toFile().deleteRecursively()
+        Files.writeString(dataFolder.resolve("gui/assets"), "not a folder")
+        load(hostedOn(port))
+
+        val served = get(port, "/pack.zip")
+        assertEquals(200, served.statusCode(), "the new host serves the pack of the failed load")
+        assertContentEquals(written, served.body())
+        assertEquals(PackHostServer.sha1Hex(written), String(get(port, "/pack.sha1").body(), Charsets.US_ASCII))
+        assertContentEquals(written, Files.readAllBytes(packFile), "the file on disk is untouched")
+    }
+
+    @Test
+    fun `a failed first build with no pack on disk serves nothing`() {
+        Files.createDirectories(dataFolder.resolve("gui"))
+        Files.writeString(dataFolder.resolve("gui/assets"), "not a folder")
+        val port = freePort()
+
+        load(hostedOn(port))
+
+        assertEquals(503, get(port, "/pack.zip").statusCode())
+    }
+
+    private fun settings() = PackSettings.from(null, dataFolder) {}
+
+    @Test
+    fun `a build that is no longer current writes nothing and publishes nothing`() {
+        publishPage()
+
+        assertNull(GuiPackService.generate(settings(), null) { false })
+
+        assertFalse(Files.exists(packFile), "no zip")
+        assertNull(ViewportFrames[viewportKey], "no frames")
+        assertFalse(Files.exists(dataFolder.resolve("gui/assets/generated")), "not even the asset folders were touched")
+    }
+
+    @Test
+    fun `a build that becomes stale before the zip is written leaves no zip and no frames`() {
+        publishPage()
+        var asked = 0
+
+        assertNull(GuiPackService.generate(settings(), null) { ++asked < 2 })
+
+        assertEquals(2, asked, "asked at the start, then again before writing")
+        assertFalse(Files.exists(packFile))
+        assertNull(ViewportFrames[viewportKey])
+    }
+
+    @Test
+    fun `a build that becomes stale after the zip is written does not replace the frames`() {
+        publishPage()
+        var asked = 0
+
+        assertNull(GuiPackService.generate(settings(), null) { ++asked < 3 })
+
+        assertEquals(3, asked, "asked a third time before the frames are replaced")
+        assertNull(ViewportFrames[viewportKey], "the frames of the superseded build are not published")
+    }
+
+    @Test
+    fun `a build that waited for the lock while a newer one ran does nothing when it gets it`() {
+        publishPage()
+        val current = AtomicBoolean(true)
+        val result = AtomicReference<StandalonePackGenerator.Generated?>()
+
+        val waiter = synchronized(StandalonePackGenerator) {
+            val waiter = thread(isDaemon = true) { result.set(GuiPackService.generate(settings(), null) { current.get() }) }
+            val deadline = System.nanoTime() + 20_000_000_000L
+            while (waiter.state != Thread.State.BLOCKED) {
+                if (System.nanoTime() > deadline) fail("the build never reached the lock: ${waiter.state}")
+                Thread.sleep(10)
+            }
+            // A reload arrives while it waits: it is superseded by the time the lock is free.
+            current.set(false)
+            waiter
+        }
+        waiter.join(30_000)
+
+        assertFalse(waiter.isAlive)
+        assertNull(result.get())
+        assertFalse(Files.exists(packFile))
+        assertNull(ViewportFrames[viewportKey])
+    }
+
+    @Test
+    fun `an unreadable assets path fails the generation without throwing, and the pack on disk stays`() {
+        publishPage()
+        load()
+        val before = Files.readAllBytes(packFile)
+        dataFolder.resolve("gui/assets").toFile().deleteRecursively()
+        Files.writeString(dataFolder.resolve("gui/assets"), "not a folder")
+
+        assertNull(GuiPackService.generate(settings(), null))
+
+        assertContentEquals(before, Files.readAllBytes(packFile))
+    }
+
+    @Test
+    fun `pack mcmeta declares 1_21_4 up to the highest verified format, for old and new clients`() {
+        load()
+
+        val pack = JsonParser.parseString(String(zipOf(packFile).getValue("pack.mcmeta"), Charsets.UTF_8)).asJsonObject.getAsJsonObject("pack")
+        assertEquals(46, GuiConstants.PACK_FORMAT)
+        assertEquals(GuiConstants.PACK_FORMAT, pack["pack_format"].asInt, "before 1.21.9 the clients read pack_format")
+        val supported = pack.getAsJsonObject("supported_formats")
+        assertEquals(GuiConstants.PACK_FORMAT, supported["min_inclusive"].asInt)
+        assertEquals(GuiConstants.PACK_MAX_FORMAT, supported["max_inclusive"].asInt)
+        assertEquals(GuiConstants.PACK_FORMAT, pack["min_format"].asInt, "from 1.21.9 the clients read min_format and max_format")
+        assertEquals(GuiConstants.PACK_MAX_FORMAT, pack["max_format"].asInt)
+        assertTrue(GuiConstants.PACK_MAX_FORMAT >= 97, "26.3 is resource pack format 97.1")
+        assertEquals("OmniGUI resource pack", pack["description"].asString)
+    }
+
+    @Test
+    fun `a nine-patch bitmap that no layer asks for any more is removed, and does not ship`() {
+        publishPage()
+        load()
+        val bitmap = dataFolder.resolve("gui/assets/ninepatch/${NinePatchAssetGenerator.key(nineLayer())}.png")
+        val handMade = dataFolder.resolve("gui/assets/ninepatch/notes.txt").also { Files.writeString(it, "mine") }
+        assertTrue(Files.isRegularFile(bitmap))
+        assertTrue("assets/minecraft/textures/gui/ninepatch/${bitmap.fileName}" in zipOf(packFile))
+
+        publishPage(ninePatch = false)
+        load()
+
+        assertFalse(Files.exists(bitmap), "the orphan is deleted")
+        assertFalse("assets/minecraft/textures/gui/ninepatch/${bitmap.fileName}" in zipOf(packFile))
+        assertTrue(Files.isRegularFile(handMade), "a file that is not a derived bitmap is left alone")
+    }
+
+    @Test
+    fun `an unreadable page keeps the nine-patch bitmaps, since its layers are unknown`() {
+        publishPage()
+        load()
+        val bitmap = dataFolder.resolve("gui/assets/ninepatch/${NinePatchAssetGenerator.key(nineLayer())}.png")
+        Files.writeString(dataFolder.resolve("pages/menu.json"), "{ not json")
+
+        load()
+
+        assertTrue(Files.isRegularFile(bitmap))
+    }
+
+    @Test
+    fun `a pack png that is a link leaving the assets folder is not added to the pack`() {
+        load()
+        val outside = dataFolder.resolve("secret.png").also { ImageIO.write(BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "PNG", it.toFile()) }
+        val link = dataFolder.resolve("gui/assets/pack.png")
+        try {
+            Files.createSymbolicLink(link, outside)
+        } catch (_: IOException) {
+            println("symbolic links are not allowed here: the link case is not exercised")
+            return
+        } catch (_: UnsupportedOperationException) {
+            return
+        }
+
+        load()
+
+        assertFalse("pack.png" in zipOf(packFile), "the file behind the link is not shipped")
+    }
+
+    @Test
+    fun `a regular pack png is shipped`() {
+        load()
+        ImageIO.write(BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "PNG", dataFolder.resolve("gui/assets/pack.png").toFile())
+
+        load()
+
+        assertTrue("pack.png" in zipOf(packFile))
+    }
+
+    @Test
+    fun `a pack on disk that differs, in content or in length, is rewritten`() {
+        publishPage()
+        load()
+        val good = Files.readAllBytes(packFile)
+
+        // Same length, one byte different: the cheap size test alone would call it unchanged.
+        Files.write(packFile, good.copyOf().also { it[it.lastIndex] = (it.last() + 1).toByte() })
+        load()
+        assertContentEquals(good, Files.readAllBytes(packFile), "same size, other bytes")
+
+        Files.write(packFile, good.copyOf(good.size - 1))
+        load()
+        assertContentEquals(good, Files.readAllBytes(packFile), "other size")
+    }
+
+    // A Player cannot be faked here (the Adventure classes it needs are not on the test classpath):
+    // what the send action decides on is whether the pack can be delivered at all.
+    @Test
+    fun `the pack can be sent to players only when it is hosted and has a public address`() {
+        load()
+        assertFalse(GuiPackService.canDeliver(), "defaults: nothing hosted")
+
+        load(hostedOn(freePort()))
+        assertFalse(GuiPackService.canDeliver(), "hosted, but players do not know where to download it")
+
+        load(GuiConfigEntry(packPublicUrl = "http://play.example.com:8083"))
+        assertFalse(GuiPackService.canDeliver(), "an address, but nothing hosted")
+
+        // sendOnJoin off: no join listener is registered (that needs a server), the action alone sends.
+        load(GuiConfigEntry(
+            packHostingEnabled = true, packHostingBindAddress = "127.0.0.1", packHostingPort = freePort(),
+            packPublicUrl = "http://play.example.com:8083", packSendOnJoin = false,
+        ))
+        assertTrue(GuiPackService.canDeliver())
     }
 
     @Test

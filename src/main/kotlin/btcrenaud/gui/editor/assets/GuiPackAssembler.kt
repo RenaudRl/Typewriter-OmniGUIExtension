@@ -98,7 +98,7 @@ object GuiPackAssembler {
         // Nine-patches first: a viewport element may be one of them (`ninepatch/<key>.png`).
         NinePatchAssetGenerator.generate(assetsDir, registry, pagesDir, warn)
 
-        val viewports = ViewportPack.build(published.viewports, { viewportSource(assetsDir, registry, it) }, warn)
+        val viewports = ViewportPack.build(published.viewports, { viewportSource(assetsDir, registry, it, warn) }, warn)
         val fontSet = GuiFontSet.build(
             customProviders = customProviders(assetsDir.resolve("font"), warn),
             compiled = published.compiled,
@@ -109,7 +109,7 @@ object GuiPackAssembler {
 
         val files = TreeMap<String, ByteArray>()
         files["pack.mcmeta"] = packMcmeta(description)
-        readIfRegular(assetsDir.resolve("pack.png"))?.let { files["pack.png"] = it }
+        readIfRegular(assetsDir, assetsDir.resolve("pack.png"), warn)?.let { files["pack.png"] = it }
         for ((font, providers) in fontSet.fonts + viewports.fonts) {
             files[GuiFonts.zipPath(font)] = fontJson(providers)
         }
@@ -153,10 +153,10 @@ object GuiPackAssembler {
     }
 
     /** Bytes of a viewport element: a registry asset, or a nine-patch bitmap just derived on disk. */
-    private fun viewportSource(assetsDir: Path, registry: ResourcePackRegistry, source: ViewportSource): ByteArray? = when (source) {
+    private fun viewportSource(assetsDir: Path, registry: ResourcePackRegistry, source: ViewportSource, warn: (String) -> Unit): ByteArray? = when (source) {
         is ViewportSource.Asset -> registry.getGlyphTexture(source.id)
         // `ViewportSpec` only admits 8 hexadecimal digits: never a path.
-        is ViewportSource.NinePatch -> readIfRegular(assetsDir.resolve("ninepatch").resolve("${source.key}.png"))
+        is ViewportSource.NinePatch -> assetsDir.resolve("ninepatch").let { readIfRegular(it, it.resolve("${source.key}.png"), warn) }
     }
 
     private fun lineFonts(lines: List<GuiLineSpec>, alphabetOf: (Key) -> TextAlphabet?): List<GuiFontSet.LineFont> {
@@ -198,11 +198,30 @@ object GuiPackAssembler {
         }
     }
 
-    private fun readIfRegular(file: Path): ByteArray? = if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
+    /** [file] when it is a regular file that stays under [root] once links are resolved; a link must not carry a file from elsewhere into the pack. */
+    private fun readIfRegular(root: Path, file: Path, warn: (String) -> Unit): ByteArray? {
+        if (!Files.isRegularFile(file)) return null
+        if (!PackPathGuard.staysUnder(root, file)) {
+            warn("[GUI] ${file.fileName} leaves $root through a link: not added to the pack.")
+            return null
+        }
+        return Files.readAllBytes(file)
+    }
 
-    private fun packMcmeta(description: String): ByteArray = JsonObject().apply {
+    /**
+     * Format range per https://minecraft.wiki/w/Pack.mcmeta: a pack that supports resource formats
+     * below 65 (clients before 1.21.9) must carry `pack_format` and `supported_formats`; clients from
+     * 1.21.9 on read `min_format` / `max_format` instead and ignore those two.
+     */
+    internal fun packMcmeta(description: String): ByteArray = JsonObject().apply {
         add("pack", JsonObject().apply {
             addProperty("pack_format", GuiConstants.PACK_FORMAT)
+            add("supported_formats", JsonObject().apply {
+                addProperty("min_inclusive", GuiConstants.PACK_FORMAT)
+                addProperty("max_inclusive", GuiConstants.PACK_MAX_FORMAT)
+            })
+            addProperty("min_format", GuiConstants.PACK_FORMAT)
+            addProperty("max_format", GuiConstants.PACK_MAX_FORMAT)
             addProperty("description", description)
         })
     }.let { gson.toJson(it).toByteArray(StandardCharsets.UTF_8) }

@@ -2,11 +2,16 @@ package btcrenaud.gui
 
 import com.typewritermc.core.books.pages.Colors
 import com.typewritermc.core.extension.annotations.Entry
+import com.typewritermc.core.extension.annotations.Colored
 import com.typewritermc.core.extension.annotations.Default
 import com.typewritermc.core.extension.annotations.Help
 import com.typewritermc.core.extension.annotations.Max
 import com.typewritermc.core.extension.annotations.Min
+import com.typewritermc.core.extension.annotations.MultiLine
+import com.typewritermc.core.extension.annotations.Placeholder
 import com.typewritermc.engine.paper.entry.ManifestEntry
+import com.typewritermc.engine.paper.entry.entries.ConstVar
+import com.typewritermc.engine.paper.entry.entries.Var
 
 /**
  * Global configuration entry for the GUI extension.
@@ -46,13 +51,14 @@ class GuiConfigEntry(
     @Help(
         "Folder, relative to the Typewriter data folder, that holds what the resource pack is built from: generated/ and custom/ " +
             "(textures), font/ (hand-made font providers) and an optional pack.png. Created on first load. " +
-            "A path that leaves the data folder is refused and the default is used."
+            "It must be a folder inside gui/ and must not contain the output file. Anything else is refused and the default is used."
     )
     val packAssetsFolder: String = "gui/assets",
     @Default("\"gui/packs/gui-pack.zip\"")
     @Help(
         "File, relative to the Typewriter data folder, where the resource pack is written at every load and reload " +
-            "(rewritten only when its content changes). A path that leaves the data folder is refused and the default is used."
+            "(rewritten only when its content changes). It must end with .zip, sit inside gui/ and outside the assets folder. " +
+            "Anything else is refused and the default is used."
     )
     val packOutputFile: String = "gui/packs/gui-pack.zip",
     @Default("\"OmniGUI resource pack\"")
@@ -66,7 +72,12 @@ class GuiConfigEntry(
     )
     val packHostingEnabled: Boolean = false,
     @Default("\"0.0.0.0\"")
-    @Help("Address the pack server listens on. 0.0.0.0 accepts every network interface; 127.0.0.1 only the local machine (behind a reverse proxy).")
+    @Help(
+        "IP address (not a host name) the pack server listens on. The server is small and limits what a client may " +
+            "hold open, but it is no replacement for a web server: for a public server put a reverse proxy (nginx, Caddy) " +
+            "in front of it, set this to 127.0.0.1 and point the public address at the proxy. " +
+            "0.0.0.0 accepts every network interface and exposes the port directly."
+    )
     val packHostingBindAddress: String = "0.0.0.0",
     @Min(1)
     @Max(65535)
@@ -76,18 +87,46 @@ class GuiConfigEntry(
     @Default("\"\"")
     @Help(
         "Address players download the pack from, as they reach it from outside, for example http://play.example.com:8083 " +
-            "(no path: /pack.zip is added). Empty: the pack is hosted but never sent to players."
+            "(an http or https address, optionally with a path prefix; /pack.zip is added; no user:password, no ?query, no #fragment). " +
+            "Empty: the pack is hosted but never sent to players."
     )
     val packPublicUrl: String = "",
     @Default("true")
-    @Help("Send the hosted pack to every player who joins, and to the players online when the pack changes. Needs the pack server and a public address.")
+    @Help(
+        "Send the hosted pack to every player who joins, and to the players online when the pack changes. Needs the pack server and a public address. " +
+            "Turn it off to choose when the pack is sent with a send_gui_pack action instead."
+    )
     val packSendOnJoin: Boolean = true,
-    @Default("\"\"")
-    @Help("Message shown with the download prompt, in MiniMessage. Empty: no message.")
-    val packPrompt: String = "",
+    @Help("Message shown with the download prompt, in MiniMessage, resolved for each player (PlaceholderAPI and variables work). Empty: no message.")
+    @Placeholder @Colored @MultiLine
+    val packPrompt: Var<String> = ConstVar(""),
     @Default("false")
     @Help("Require the pack: a player who declines it is kicked by the client.")
     val packRequired: Boolean = false,
+    @Min(1)
+    @Max(1024)
+    @Default("64")
+    @Help(
+        "Most connections the pack server serves at the same time. A connection above it is answered 503 and closed. " +
+            "Each one uses a thread and a file descriptor of the server process."
+    )
+    val packHostingMaxConnections: Int = 64,
+    @Min(1)
+    @Max(1024)
+    @Default("8")
+    @Help(
+        "Most simultaneous connections from one IP address. Behind a reverse proxy on this machine every player comes from " +
+            "the proxy's address: set it to the same value as the maximum connections."
+    )
+    val packHostingMaxConnectionsPerIp: Int = 8,
+    @Min(5)
+    @Max(3600)
+    @Default("120")
+    @Help(
+        "Seconds a download may last, from the connection to the last byte; a slower client is cut off. " +
+            "Raise it when the pack is large and players are slow. The request itself (the headers) must arrive in 10 seconds."
+    )
+    val packHostingExchangeTimeoutSeconds: Int = 120,
 ) : ManifestEntry {
     override val name: String get() = "gui_config"
 }
