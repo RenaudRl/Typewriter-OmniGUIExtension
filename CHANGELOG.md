@@ -137,6 +137,14 @@
 - The editor's server-side work never calls Bukkit from a Ktor thread: pack availability, the vocabulary and the
   online players are read on the global scheduler, and `testMenuInGame` opens the menu on the player's own scheduler.
 
+### Security (editor requests)
+
+- A slot repetition is bounded: `count` x `repeatY` above 1024 (`SlotRepetition.MAX_POSITIONS`) is not repeated, the
+  slot keeps its single origin cell and nothing is allocated for it (`count: 200000000` used to exhaust the server's
+  memory, at render, in the editor validation and in the migration). The editor validation reports it as the
+  blocking error `slot.repetition.tooMany`. New public API: `SlotRepetition.MAX_POSITIONS`,
+  `SlotRepetition.exceedsMaxPositions`.
+
 ### New (editor front)
 
 - The web editor front now lives in `web/` (Vite/React/TypeScript) and the jar serves its build from `omnigui-editor/`.

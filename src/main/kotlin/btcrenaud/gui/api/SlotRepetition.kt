@@ -26,10 +26,25 @@ object SlotRepetition {
     /** The only recognised directions; order matches the `Direction` enum. */
     val DIRECTIONS: List<String> = listOf("right", "left", "down", "up")
 
-    /** Positions occupied by an item, in draw order. */
+    /**
+     * The most positions one item may expand to. A whole inventory with the player's own is 90 cells, and a frame may
+     * declare a larger scrolled grid; anything past this bound is a typo or a hostile payload (`count = 200000000`
+     * once asked for a 1.6 GB list), never a menu.
+     */
+    const val MAX_POSITIONS: Int = 1024
+
+    /** True when [count] × [repeatY] (each coerced to at least 1) exceeds [MAX_POSITIONS]; [expand] then refuses to repeat. */
+    fun exceedsMaxPositions(count: Int, repeatY: Int): Boolean =
+        count.coerceAtLeast(1).toLong() * repeatY.coerceAtLeast(1).toLong() > MAX_POSITIONS
+
+    /**
+     * Positions occupied by an item, in draw order. A repetition over [MAX_POSITIONS] (see [exceedsMaxPositions]) is
+     * refused: the item keeps its single origin cell, as with an unknown direction, and nothing is allocated for it.
+     */
     fun expand(x: Int, y: Int, direction: String?, count: Int, gap: Int, repeatY: Int): List<Pair<Int, Int>> {
         val dir = direction?.takeIf { it.isNotBlank() } ?: return listOf(x to y)
         if (dir !in DIRECTIONS) return listOf(x to y)
+        if (exceedsMaxPositions(count, repeatY)) return listOf(x to y)
 
         val rows = repeatY.coerceAtLeast(1)
         val cols = count.coerceAtLeast(1)

@@ -939,6 +939,15 @@ object MenuValidationService {
                         "(expected: ${btcrenaud.gui.api.SlotRepetition.DIRECTIONS.joinToString(", ")}).",
                     editorId = editorId, path = itemPath,
                 )
+            } else if (direction != null &&
+                btcrenaud.gui.api.SlotRepetition.exceedsMaxPositions(itemInt(item, "count", 1), itemInt(item, "repeatY", 1))
+            ) {
+                issues += Issue(
+                    Severity.ERROR, "slot.repetition.tooMany",
+                    "Layout '${layout.id}': 'count' x 'repeatY' exceeds " +
+                        "${btcrenaud.gui.api.SlotRepetition.MAX_POSITIONS} positions, so the slot is not repeated.",
+                    editorId = editorId, path = itemPath,
+                )
             }
 
             val conditional = isConditional(item)

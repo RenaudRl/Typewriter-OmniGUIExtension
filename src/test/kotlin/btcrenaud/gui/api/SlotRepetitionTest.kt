@@ -78,6 +78,17 @@ class SlotRepetitionTest {
     }
 
     @Test
+    fun `a repetition past the bound is refused without allocating it`() {
+        // 2e8 positions would be a 1.6 GB list: the test heap would die before the assertion if expand allocated it.
+        assertEquals(listOf(4 to 1), SlotRepetition.expand(4, 1, "right", count = 200_000_000, gap = 1, repeatY = 1))
+        // The product is computed in Long: 100000 x 100000 must not wrap to a small Int.
+        assertEquals(listOf(0 to 0), SlotRepetition.expand(0, 0, "down", count = 100_000, gap = 1, repeatY = 100_000))
+        assertTrue(SlotRepetition.exceedsMaxPositions(count = 200_000_000, repeatY = 1))
+        assertFalse(SlotRepetition.exceedsMaxPositions(count = 32, repeatY = 32))
+        assertEquals(SlotRepetition.MAX_POSITIONS, SlotRepetition.expand(0, 0, "right", count = 32, gap = 1, repeatY = 32).size)
+    }
+
+    @Test
     fun `repetition settings without a direction are reported`() {
         assertTrue(SlotRepetition.hasOrphanRepetition(null, count = 4, gap = 1, repeatY = 1))
         assertTrue(SlotRepetition.hasOrphanRepetition(null, count = 1, gap = 2, repeatY = 1))

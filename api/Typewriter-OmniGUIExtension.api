@@ -1655,6 +1655,8 @@ public final class btcrenaud/gui/api/SlotOverlay {
 
 public final class btcrenaud/gui/api/SlotRepetition {
 	public static final field INSTANCE Lbtcrenaud/gui/api/SlotRepetition;
+	public static final field MAX_POSITIONS I
+	public final fun exceedsMaxPositions (II)Z
 	public final fun expand (IILjava/lang/String;III)Ljava/util/List;
 	public final fun getDIRECTIONS ()Ljava/util/List;
 	public final fun hasOrphanRepetition (Ljava/lang/String;III)Z
