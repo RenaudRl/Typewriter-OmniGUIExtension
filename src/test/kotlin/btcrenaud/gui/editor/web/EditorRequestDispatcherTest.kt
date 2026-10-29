@@ -1,5 +1,7 @@
 package btcrenaud.gui.editor.web
 
+import btcrenaud.gui.resourcepack.reader.PackFiles
+import btcrenaud.gui.resourcepack.reader.PackTestFixtures
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
@@ -267,6 +269,21 @@ class EditorRequestDispatcherTest {
         val data = f.ask("fetchVanillaOverrides").data()
         assertTrue(data.get("success").asBoolean)
         assertEquals(0, data.getAsJsonObject("overrides").size())
+    }
+
+    @Test
+    fun `fetchVanillaOverrides answers the textures the pack replaces, in the envelope the front reads`() {
+        val png = PackTestFixtures.png()
+        val pack = object : PackFiles {
+            override fun read(relative: String, maxBytes: Int): ByteArray? =
+                png.takeIf { relative == "assets/minecraft/textures/gui/container/hopper.png" }
+        }
+        val replaced = EditorFixture(vanilla = VanillaOverrides(listOf(VanillaOverrides.Source("Pack") { pack })))
+
+        val reply = replaced.ask("fetchVanillaOverrides")
+
+        assertTrue(reply.get("ok").asBoolean)
+        assertEquals("""{"overrides":{"hopper.png":"gui/container/hopper"},"success":true}""", reply.get("data").toString())
     }
 
     // --- Test on a real player ------------------------------------------------------------------------------------
