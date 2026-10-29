@@ -23,6 +23,9 @@
   PlaceholderAPI value (guild name, nickname) is inserted as text and can no longer inject `<shift>`, `<font>`,
   `<gui_line>` or `<gui_viewport>`. Extensions must pass the raw template in `rawTitle` and stop pre-substituting
   PlaceholderAPI. Open sessions already render this way; the two-argument `compile` is unchanged.
+- `open_gui`: the menu title no longer pre-substitutes PlaceholderAPI. `MenuDefinition.rawTitle` now holds the raw
+  template and the fallback `title` is parsed with `GuiText.parse`, so a nickname or guild name can no longer inject
+  `<shift>`, `<font>`, `<gui_line>` or `<gui_viewport>` into the title (book and merchant titles included).
 
 ### New (editor: pack item icons)
 
