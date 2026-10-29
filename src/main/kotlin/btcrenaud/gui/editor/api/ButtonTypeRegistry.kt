@@ -1,6 +1,8 @@
 package btcrenaud.gui.editor.api
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.logging.Level
+import java.util.logging.Logger
 
 /**
  * Declarative registry of the button types contributed by extensions
@@ -13,24 +15,68 @@ import java.util.concurrent.ConcurrentHashMap
  * [GuiButtonTypeProvider] as a Koin `@Singleton`, and the GUI extension's
  * initializer registers their contributions here. Extensions may also call
  * [register] directly from their own initializer.
+ *
+ * ## Contract for an extension that contributes button types
+ *
+ * - **When**: register from the extension's own `initialize()`, or expose a [GuiButtonTypeProvider] Koin singleton
+ *   (the GUI extension sweeps the providers at its start and once more one tick later, because initializers run in an
+ *   order nobody controls). Either way, call [unregister] from `shutdown()` so a reload leaves no contribution that
+ *   belongs to a closed class loader.
+ * - **Uniqueness**: a contribution is keyed by [ButtonTypeContribution.extensionId]; registering the same id again
+ *   replaces the previous one (so registering twice is harmless). Pick an id no other extension uses. The
+ *   [ButtonTypeContribution.prefix] must be unique too: a prefix shared by two contributions is judged against both,
+ *   and a type listed by either is accepted. Prefixes are written into saved menus, so they never change once released.
+ * - **freeForm**: set it when the prefix accepts ids nobody can list in advance (config-driven names). The `types`
+ *   are then suggestions only and an id under that prefix is never reported as unknown. Without it, every id the
+ *   extension resolves at runtime must be in `types`.
+ * - **strictButtonTypes**: declaring types is what lets the validator call a type unknown, and only under a prefix
+ *   that some extension described ([isKnownButtonType]); an extension that declares nothing is never judged. An id
+ *   missing from `types` is a warning, or a blocking error once
+ *   [btcrenaud.gui.editor.validation.MenuValidationService.strictButtonTypes] is on. Declare the complete list before
+ *   an installation turns that switch on.
+ * - **Failures**: an `appliesTo` that throws never takes the others down: the contribution is treated as not
+ *   applicable and the failure is logged at SEVERE with its extension id (once per registration).
  */
 object ButtonTypeRegistry {
 
+    private val log = Logger.getLogger(ButtonTypeRegistry::class.java.name)
+
     private val contributions = ConcurrentHashMap<String, ButtonTypeContribution>()
+
+    /** Extension ids whose failing `appliesTo` was already logged: a menu is judged once per slot, so once is enough. */
+    private val reportedFailures = ConcurrentHashMap.newKeySet<String>()
 
     fun register(contribution: ButtonTypeContribution) {
         contributions[contribution.extensionId] = contribution
+        reportedFailures.remove(contribution.extensionId)
     }
 
     fun unregister(extensionId: String) {
         contributions.remove(extensionId)
+        reportedFailures.remove(extensionId)
     }
 
     fun all(): List<ButtonTypeContribution> = contributions.values.toList()
 
     /** All contributions whose [ButtonTypeContribution.appliesTo] accepts the menu. */
     fun contributionsFor(context: MenuEditContext): List<ButtonTypeContribution> =
-        contributions.values.filter { runCatching { it.appliesTo(context) }.getOrDefault(false) }
+        contributions.values.filter { applies(it, context) }
+
+    private fun applies(contribution: ButtonTypeContribution, context: MenuEditContext): Boolean =
+        try {
+            contribution.appliesTo(context)
+        } catch (failure: Throwable) {
+            if (failure is VirtualMachineError) throw failure
+            if (reportedFailures.add(contribution.extensionId)) {
+                log.log(
+                    Level.SEVERE,
+                    "[GUI] The button types of extension '${contribution.extensionId}' were skipped: " +
+                        "its appliesTo threw ${failure.javaClass.simpleName}: ${failure.message}",
+                    failure,
+                )
+            }
+            false
+        }
 
     /**
      * Whether [buttonType] is a known type for [context].

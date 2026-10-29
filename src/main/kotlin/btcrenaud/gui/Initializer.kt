@@ -1,6 +1,8 @@
 package btcrenaud.gui
 
 import btcrenaud.gui.services.*
+import btcrenaud.gui.api.MenuViewSupport
+import btcrenaud.gui.editor.api.ButtonTypeContribution
 import btcrenaud.gui.editor.api.ButtonTypeRegistry
 import btcrenaud.gui.editor.api.GuiButtonTypeProvider
 import btcrenaud.gui.editor.api.GuiStateProvider
@@ -18,6 +20,7 @@ import com.typewritermc.engine.paper.logger
 import org.bukkit.Bukkit
 import org.bukkit.plugin.Plugin
 import org.koin.java.KoinJavaComponent
+import java.util.logging.Level
 import btcrenaud.gui.migration.OpenGuiPageMigrator
 import btcrenaud.gui.resourcepack.font.TextAlphabets
 import btcrenaud.gui.entries.GuiLeaderboardEntry
@@ -99,7 +102,11 @@ object Initializer : Initializable {
                 GuiStateRegistry.register(provider)
                 logger.info("[GUI] Registered state provider: ${provider.providerId}")
             }
-        } catch (_: Exception) { }
+        } catch (exception: Exception) {
+            logger.log(Level.SEVERE, "[GUI] Collecting the state providers of the extensions was interrupted", exception)
+        }
+
+        registerViewTabButtonType()
 
         // Button types are declared by the extensions that handle them (Koin singletons), so the
         // validation pass below can tell an unknown type from one it simply cannot judge.
@@ -126,11 +133,53 @@ object Initializer : Initializable {
      */
     private fun collectButtonTypeProviders() {
         try {
-            KoinJavaComponent.getKoin().getAll<GuiButtonTypeProvider>().forEach { provider ->
-                provider.contributions().forEach { ButtonTypeRegistry.register(it) }
-            }
-        } catch (_: Exception) { }
+            registerContributionsOf(KoinJavaComponent.getKoin().getAll<GuiButtonTypeProvider>())
+        } catch (exception: Exception) {
+            logger.log(
+                Level.SEVERE,
+                "[GUI] Collecting the button types of the extensions was interrupted: valid types will be seen as unknown",
+                exception,
+            )
+        }
     }
+
+    /**
+     * Registers what each provider contributes. A provider that throws is reported (its class is the only
+     * identity it has before it answers) and skipped: the others still register.
+     */
+    internal fun registerContributionsOf(providers: Collection<GuiButtonTypeProvider>) {
+        providers.forEach { provider ->
+            try {
+                provider.contributions().forEach { ButtonTypeRegistry.register(it) }
+            } catch (exception: Exception) {
+                logger.log(
+                    Level.SEVERE,
+                    "[GUI] The button types of provider '${provider.javaClass.name}' could not be collected " +
+                        "and were skipped",
+                    exception,
+                )
+            }
+        }
+    }
+
+    /**
+     * `view:<id>` belongs to the base, not to an extension: any menu that carries views may place one.
+     * Free-form, since the view ids are the menu's own.
+     */
+    internal fun registerViewTabButtonType() {
+        ButtonTypeRegistry.register(
+            ButtonTypeContribution(
+                extensionId = VIEW_TABS_EXTENSION_ID,
+                displayName = "View tabs",
+                prefix = MenuViewSupport.VIEW_TAB_PREFIX,
+                types = emptyList(),
+                freeForm = true,
+            )
+        )
+    }
+
+    /** Id of the view-tab contribution; part of the registry contract, so it never changes once released. */
+    internal const val VIEW_TABS_EXTENSION_ID = "GUI-Views"
 
     override suspend fun shutdown() {
         // First: releases the editor port before anything it may call is stopped (also stopped when Typewriter is disabled).
@@ -145,5 +194,6 @@ object Initializer : Initializable {
         ScrollInputService.shutdown()
         TextAlphabets.shutdown()
         GuiPackService.stop()
+        ButtonTypeRegistry.unregister(VIEW_TABS_EXTENSION_ID)
     }
 }

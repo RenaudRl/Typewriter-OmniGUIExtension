@@ -27,6 +27,15 @@
   template and the fallback `title` is parsed with `GuiText.parse`, so a nickname or guild name can no longer inject
   `<shift>`, `<font>`, `<gui_line>` or `<gui_viewport>` into the title (book and merchant titles included).
 
+### New (editor: button types)
+
+- OmniGUI registers the `view:` button-type contribution itself (extension id `GUI-Views`, prefix `view:`, free-form):
+  any menu that carries views offers its view tabs in the editor and `view:<id>` is a known type, without an
+  extension having to declare it. `strictButtonTypes` is unchanged (off).
+- A button-type contribution that throws (`appliesTo`, or a provider's `contributions()`) is now logged at SEVERE with
+  its extension id (or provider class) instead of being swallowed; the others are unaffected. The registration
+  contract for extensions is documented on `ButtonTypeRegistry`. No API change.
+
 ### New (editor: pack item icons)
 
 - New route `GET /item-textures?id=<namespace:path>` of the web editor: the 2D icon (PNG) of a custom item of
