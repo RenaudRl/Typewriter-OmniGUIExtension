@@ -407,6 +407,40 @@ class EditorHostTest {
         }
     }
 
+    private fun loginAs(host: EditorHost): String =
+        assertNotNull(http.post("/api/session", """{"code":"${codeOf(host.issueLink(EditorFixture.PLAYER))}"}""").sessionCookie)
+
+    @Test
+    fun `permission - a player who lost the editor permission loses the socket and the session at the next request`() {
+        val host = host()
+        val session = loginAs(host)
+        val (_, socket) = http.openSocket(http.ownOrigin, session)
+        socket.use {
+            fixture.access = EditorAccess.Verdict.REVOKED
+            RawHttp.writeText(it, """{"id":"a","type":"fetchStatus"}""")
+            val (opcode, payload) = RawHttp.readFrame(it)
+            assertEquals(RawHttp.OPCODE_CLOSE, opcode)
+            assertEquals(1008, RawHttp.closeCode(payload))
+        }
+        assertFalse(sessions.isValid(session))
+    }
+
+    @Test
+    fun `permission - the image routes refuse a revoked player with 401, and answer 503 while the check cannot run`() {
+        val host = host()
+        val session = loginAs(host)
+        fixture.access = EditorAccess.Verdict.UNKNOWN
+        assertEquals(503, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+        assertTrue(sessions.isValid(session), "an unanswered check keeps the session")
+        fixture.access = EditorAccess.Verdict.REVOKED
+        assertEquals(401, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+        assertFalse(sessions.isValid(session))
+        assertEquals(0, fixture.provider.textureLookups.get())
+        // A token session names no player: nothing to revoke.
+        val token = assertNotNull(http.post("/api/session", """{"token":"$TOKEN"}""").sessionCookie)
+        assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(token)).status)
+    }
+
     // --- Force brute --------------------------------------------------------------------------------------------
 
     @Test
@@ -692,6 +726,17 @@ class EditorHostTest {
         assertEquals("/assets/custom/my_icon", json.get("previewUrl").asString)
         assertTrue(java.nio.file.Files.isRegularFile(fixture.assetsDir.resolve("custom/my_icon.png")))
         assertEquals(200, http.send("GET", "/assets/custom/my_icon", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `upload - leaves an audit line naming the image and the player, and a revoked player uploads nothing`() {
+        val session = loginAs(host())
+        assertEquals(200, upload(session, "audited", png(2, 2)).status)
+        assertTrue("Editor audit: upload entry=audited by=${EditorFixture.PLAYER} result=ok" in fixture.audits, fixture.audits.toString())
+
+        fixture.access = EditorAccess.Verdict.REVOKED
+        assertEquals(401, upload(session, "late", png(2, 2)).status)
+        assertFalse(java.nio.file.Files.exists(fixture.assetsDir.resolve("custom/late.png")))
     }
 
     @Test

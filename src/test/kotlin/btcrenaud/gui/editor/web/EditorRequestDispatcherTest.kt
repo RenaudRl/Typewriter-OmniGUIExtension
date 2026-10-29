@@ -258,13 +258,37 @@ class EditorRequestDispatcherTest {
     }
 
     @Test
-    fun `testMenuInGame opens the menu on the player, and refuses a request without both ids`() {
-        val ok = f.ask("testMenuInGame", """{"entryId":"m1","playerId":"p1"}""")
+    fun `testMenuInGame opens the menu on the session's own player, and on nobody else`() {
+        val ok = f.ask("testMenuInGame", """{"entryId":"m1"}""", caller = EditorFixture.BOUND)
 
         assertTrue(ok.data().get("success").asBoolean)
-        assertEquals(listOf("m1" to "p1"), f.inGame.opened.toList())
-        assertFalse(f.ask("testMenuInGame", """{"entryId":"m1"}""").data().get("success").asBoolean)
+        assertEquals(listOf("m1" to EditorFixture.PLAYER.toString()), f.inGame.opened.toList())
+        val other = f.ask("testMenuInGame", """{"entryId":"m1","playerId":"00000000-0000-0000-0000-0000000000b2"}""", caller = EditorFixture.BOUND)
+        assertEquals("not_session_owner", other.data().get("error").asString)
+        val token = f.ask("testMenuInGame", """{"entryId":"m1","playerId":"${EditorFixture.PLAYER}"}""")
+        assertEquals("not_session_owner", token.data().get("error").asString)
+        assertEquals("missingEntry", f.ask("testMenuInGame", "{}", caller = EditorFixture.BOUND).data().get("error").asString)
         assertEquals(1, f.inGame.opened.size)
+    }
+
+    @Test
+    fun `every write and every test leaves one audit line naming the entry and who asked, never a read`() {
+        f.ask("fetchMenuList")
+        f.ask("updateMenu", """{"pageId":"main","menuData":{"id":"m1","type":"open_gui","title":"changed"}}""", caller = EditorFixture.BOUND)
+        f.ask("deleteMenu", """{"pageId":"main","entryId":"fact1"}""")
+        f.ask("testMenuInGame", """{"entryId":"m1"}""")
+        f.ask("createMenu", """{"pageId":"main","menuData":{"id":"x\ny","type":"open_gui"}}""")
+
+        assertEquals(
+            listOf(
+                "Editor audit: updateMenu entry=m1 by=${EditorFixture.PLAYER} result=ok",
+                "Editor audit: deleteMenu entry=fact1 by=token result=refused",
+                "Editor audit: testMenuInGame entry=m1 by=token result=refused",
+                // The line break the client put in the id is gone: no forged line.
+                "Editor audit: createMenu entry=xy by=token result=refused",
+            ),
+            f.audits.toList(),
+        )
     }
 
     // --- Publish --------------------------------------------------------------------------------------------------
@@ -294,7 +318,7 @@ class EditorRequestDispatcherTest {
 
         runBlocking {
             val request = launch(Dispatchers.IO) {
-                f.dispatcher.handle("""{"id":"p","type":"publish"}""") { reply ->
+                f.dispatcher.handle("""{"id":"p","type":"publish"}""", EditorCaller.TOKEN) { reply ->
                     sent.complete(reply)
                     writing.await() // the socket takes its time to write
                 }
@@ -443,7 +467,7 @@ class EditorRequestDispatcherTest {
     fun `a handler that throws answers Internal error and leaks nothing`() {
         f.inGame.failure = IllegalStateException("secret path C:/server/keys")
 
-        val reply = f.ask("testMenuInGame", """{"entryId":"m1","playerId":"p1"}""")
+        val reply = f.ask("testMenuInGame", """{"entryId":"m1"}""", caller = EditorFixture.BOUND)
 
         assertFalse(reply.ok())
         assertEquals("Internal error", reply.get("error").asString)

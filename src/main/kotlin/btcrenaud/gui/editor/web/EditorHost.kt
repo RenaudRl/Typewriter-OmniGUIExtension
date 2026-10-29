@@ -42,6 +42,7 @@ import java.net.JarURLConnection
 import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
@@ -122,7 +123,42 @@ internal class EditorHost(
      * The one-time link `<public-url>/#code=<code>`. The code travels in the fragment, which a browser never sends:
      * it reaches no proxy log and no Referer, and a link-preview robot that GETs the URL cannot consume it.
      */
-    fun issueLink(): String = "${settings.publicBase}/#${EditorNames.LINK_CODE_KEY}=${sessions.issueCode()}"
+    fun issueLink(playerId: UUID? = null): String =
+        "${settings.publicBase}/#${EditorNames.LINK_CODE_KEY}=${sessions.issueCode(playerId)}"
+
+    /**
+     * Who the session of [sessionId] acts for, once its player was checked to still hold the editor permission. An
+     * invalid session, or a player online without the permission (whose session is closed here), is refused as REVOKED.
+     */
+    private suspend fun admit(sessionId: String?): Admission {
+        val caller = sessions.callerOf(sessionId) ?: return Admission.Refused(EditorAccess.Verdict.REVOKED)
+        val player = caller.playerId ?: return Admission.Admitted(caller)
+        return when (val verdict = api.access.check(player)) {
+            EditorAccess.Verdict.GRANTED -> Admission.Admitted(caller)
+            EditorAccess.Verdict.REVOKED -> {
+                sessions.close(sessionId)
+                Admission.Refused(verdict)
+            }
+            EditorAccess.Verdict.UNKNOWN -> Admission.Refused(verdict)
+        }
+    }
+
+    private sealed interface Admission {
+        data class Admitted(val caller: EditorCaller) : Admission
+
+        /** [verdict] REVOKED: no session (any more); UNKNOWN: the server did not answer, the session is kept. */
+        data class Refused(val verdict: EditorAccess.Verdict) : Admission
+    }
+
+    /** The caller of an HTTP route, or null once the refusal was answered: 401 without a session, 503 when unknown. */
+    private suspend fun admitted(call: ApplicationCall): EditorCaller? = when (val admission = admit(call.sessionId())) {
+        is Admission.Admitted -> admission.caller
+        is Admission.Refused -> {
+            val status = if (admission.verdict == EditorAccess.Verdict.UNKNOWN) HttpStatusCode.ServiceUnavailable else HttpStatusCode.Unauthorized
+            call.respondError(status)
+            null
+        }
+    }
 
     private fun Application.module(front: Map<String, ByteArray>) {
         install(WebSockets) {
@@ -175,12 +211,20 @@ internal class EditorHost(
                 val socketId = api.hub.register(this)
                 try {
                     for (frame in incoming) {
-                        // A session closed (DELETE) or expired while the socket is open ends the socket at its next frame.
-                        if (!sessions.isValid(sessionId)) {
-                            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session closed"))
-                            break
-                        }
                         if (frame !is Frame.Text) continue
+                        // A session closed (DELETE), expired, or whose player lost the permission ends the socket at its
+                        // next request; a permission the server could not check in time ends it too, the session kept.
+                        val caller = when (val admission = admit(sessionId)) {
+                            is Admission.Admitted -> admission.caller
+                            is Admission.Refused -> {
+                                if (admission.verdict == EditorAccess.Verdict.UNKNOWN) {
+                                    close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "permission check timed out"))
+                                } else {
+                                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session closed"))
+                                }
+                                break
+                            }
+                        }
                         // Ktor hands over a fragmented message whole, and cuts it at MAX_MESSAGE_BYTES (1009) while it
                         // is being assembled; a fragment that still says "more to come" is never read as text.
                         if (!frame.fin) {
@@ -193,7 +237,7 @@ internal class EditorHost(
                             close(CloseReason(CloseReason.Codes.NOT_CONSISTENT, "not UTF-8"))
                             break
                         }
-                        api.dispatcher.handle(text) { reply ->
+                        api.dispatcher.handle(text, caller) { reply ->
                             send(Frame.Text(reply))
                             flush()
                         }
@@ -312,7 +356,7 @@ internal class EditorHost(
 
     /** `GET /textures?id=<asset id>`: the PNG of a pack glyph, for the editor's previews. */
     private suspend fun serveTexture(call: ApplicationCall) {
-        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        admitted(call) ?: return
         if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
         val id = call.request.queryParameters["id"]
         // Validated before anything is looked up: no provider and no file is asked about an id that cannot be one.
@@ -323,7 +367,7 @@ internal class EditorHost(
 
     /** `GET /assets/custom/<name>`: the PNG of a custom image imported from the editor. */
     private suspend fun serveCustomAsset(call: ApplicationCall) {
-        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        admitted(call) ?: return
         if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
         val name = call.parameters["name"]
         if (name == null || !EditorAssetBridgeService.CUSTOM_NAME.matches(name)) return call.respondError(HttpStatusCode.NotFound)
@@ -357,7 +401,7 @@ internal class EditorHost(
     private suspend fun uploadCustomAsset(call: ApplicationCall) {
         call.response.header(HttpHeaders.CacheControl, NO_STORE)
         // Cookie first: a client without a session never makes the host read a byte of its body.
-        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        val caller = admitted(call) ?: return
         val id = call.parameters["id"]
         if (id == null || !UPLOAD_ID.matches(id)) return call.respondCode(HttpStatusCode.BadRequest, "INVALID_NAME")
         val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
@@ -385,7 +429,7 @@ internal class EditorHost(
             rest.release()
             return call.respondCode(HttpStatusCode.PayloadTooLarge, "TOO_LARGE")
         }
-        val upload = api.storeCustomAsset(id, head + rest.readBytes())
+        val upload = api.storeCustomAsset(id, head + rest.readBytes(), caller)
         call.respondText(upload.json, ContentType.Application.Json, HttpStatusCode.fromValue(upload.status))
     }
 

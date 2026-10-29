@@ -146,7 +146,7 @@ class EditorMenuScopeTest {
     fun `entry lookups answer references only, never the content of an entry`() {
         val byType = f.ask("fetchEntriesByType", """{"type":"open_gui"}""").data().getAsJsonArray("data")
         val all = f.ask("fetchAllEntries").data().getAsJsonArray("data")
-        for (ref in byType + all) assertEquals(setOf("id", "name", "type", "pageId"), ref.asJsonObject.keySet())
+        for (ref in byType + all) assertEquals(setOf("id", "name", "type"), ref.asJsonObject.keySet())
         assertTrue(all.any { it.asJsonObject.get("id").asString == "cmd1" })
     }
 }

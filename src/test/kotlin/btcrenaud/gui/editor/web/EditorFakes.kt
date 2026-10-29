@@ -162,8 +162,16 @@ internal class EditorFixture(
     )
     val assets = EditorAssetBridgeService(customAssets) { emptyList() }
     val vocabulary = EditorVocabularyService(GlobalThread.Inline) { """{"success":true,"materials":["STONE"]}""" }
-    val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub)
-    val api = EditorApi(dispatcher, hub, assets, pack, log = {})
+    /** Every audit line written, socket and upload alike (the upload's store also logs here). */
+    val audits: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** What the permission check answers for any bound player; a test flips it to revoke the editor. */
+    @Volatile
+    var access: EditorAccess.Verdict = EditorAccess.Verdict.GRANTED
+    val dispatcher = EditorRequestDispatcher(pack, bridge, assets, vocabulary, inGame, hub, audit = { audits += it })
+    val api = EditorApi(dispatcher, hub, assets, pack, log = { audits += it }, access = object : EditorAccess {
+        override suspend fun check(playerId: java.util.UUID) = access
+    })
 
     /**
      * What the engine's `extensionJson` would hold: OmniGUI's `open_gui`, a fact, an extension menu that declares the
@@ -213,8 +221,15 @@ internal class EditorFixture(
         extra()
     }
 
-    /** One request through the dispatcher; the reply envelope. */
-    fun ask(type: String, payload: String = "{}", id: String = "r1"): JsonObject = kotlinx.coroutines.runBlocking {
-        JsonParser.parseString(dispatcher.dispatch("""{"id":"$id","type":"$type","payload":$payload}""")).asJsonObject
+    /** One request through the dispatcher for [caller] (a token session by default); the reply envelope. */
+    fun ask(type: String, payload: String = "{}", id: String = "r1", caller: EditorCaller = EditorCaller.TOKEN): JsonObject =
+        kotlinx.coroutines.runBlocking {
+            JsonParser.parseString(dispatcher.dispatch("""{"id":"$id","type":"$type","payload":$payload}""", caller)).asJsonObject
+        }
+
+    companion object {
+        /** The player a bound session acts for in the tests. */
+        val PLAYER: java.util.UUID = java.util.UUID.fromString("00000000-0000-0000-0000-0000000000a1")
+        val BOUND = EditorCaller(PLAYER)
     }
 }

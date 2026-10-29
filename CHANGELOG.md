@@ -154,12 +154,27 @@
   `invalidId`, `idTaken`; nothing is written.
 - `createMenu` requires an `id` matching `^[a-z0-9_]+$` and used by no entry of any page (a UUID with dashes is
   refused). Entries are looked up by their staging `id` only, no longer by an `entryId` field.
-- `fetchEntriesByType` answers references only (`id`, `name`, `type`, `pageId`), like `fetchAllEntries`, instead of
-  whole entries.
+- `fetchEntriesByType` and `fetchAllEntries` answer references only (`id`, `name`, `type`), instead of whole entries
+  (and no longer the `pageId`).
 - The menu written by `createMenu`, `updateMenu` and `patchMenu` is measured as it will be stored (iteratively): deeper
   than 64 levels answers `{"error":"tooDeep"}`, larger than 1 MiB serialized `{"error":"tooLarge"}`, and nothing is
   written. Several patches of legal size could add up past the 255 levels Typewriter reads, and the page was lost at
   the next load.
+- **`typewriter.omnigui.editor` amounts to console access**: a menu button can run console commands, so whoever edits
+  menus can run any command. Give the permission (and the token) to trusted administrators only; the help of
+  `gui_editor.yml` now says so.
+- A session opened by the one-time link is bound to the UUID of the player who ran `/tw omnigui editor`; a token
+  session names nobody. Before each request of a bound session (socket frame, texture, custom image, upload), the
+  player is checked on the global then the player's own scheduler: online without the permission closes the session
+  (socket closed 1008, HTTP 401); a check that does not answer in 5 s refuses the request (socket 1013, HTTP 503) and
+  keeps the session. An offline player keeps the session.
+- `testMenuInGame` opens the menu on the session's own player only, whatever `playerId` says: a token session, or
+  another player, answers `{"success":false,"error":"not_session_owner"}`; a missing `entryId` `missingEntry`.
+  Failures of the test answer stable codes (`invalidPlayer`, `playerOffline`, `notLoaded`, `openFailed`, `internal`)
+  and never an exception message.
+- One info line per write and per test: `Editor audit: <type> entry=<id> by=<uuid|token> result=<ok|refused>`
+  (create, update, patch, delete, migrate, deleteAsset, test, upload; publish logs `result=requested` before it runs).
+  The id is stripped of control characters and cut to 200 characters; no other client content is logged.
 
 ### New (editor front)
 

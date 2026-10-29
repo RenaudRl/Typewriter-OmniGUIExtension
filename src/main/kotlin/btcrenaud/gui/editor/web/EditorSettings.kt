@@ -111,6 +111,10 @@ internal data class EditorSettings(
             yaml.options().setHeader(
                 listOf(
                     "OmniGUI web editor host. Off by default: it opens a port.",
+                    "SECURITY: the permission ${EditorNames.PERMISSION_EDITOR} (and the token) amounts to CONSOLE ACCESS: a menu",
+                    "button can run console commands. Give it to trusted administrators only. A link session is bound to the",
+                    "player who asked for it and ends at their next request once they lose the permission; a token session names",
+                    "nobody, so it cannot test a menu in game. Every save, deletion, publish, upload and test is logged (info).",
                     "${EditorNames.KEY_AUTH_TOKEN}: left empty, a random token is generated when the editor is enabled.",
                     "Never share it; prefer the one-time link of /tw ${EditorNames.COMMAND} ${EditorNames.SUBCOMMAND_EDITOR}.",
                     "${EditorNames.KEY_PUBLIC_URL}: the editor's own origin, scheme://host[:port] (https behind a proxy), never a path;",

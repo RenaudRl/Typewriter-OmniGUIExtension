@@ -22,6 +22,8 @@ internal class EditorApi(
     private val assets: EditorAssetBridgeService,
     private val pack: PackView,
     private val log: (String) -> Unit = { logger.info("[OmniGUI] $it") },
+    /** Whether the player of a bound session may still edit; asked before each of its requests. */
+    val access: EditorAccess = EditorAccess.Granted,
 ) {
     /** The PNG of a pack glyph, or null. Reads the disk, off the Ktor thread; the provider availability comes from the global thread. */
     suspend fun texture(id: String): ByteArray? {
@@ -32,9 +34,13 @@ internal class EditorApi(
     /** The PNG of a custom image, or null. */
     suspend fun customAsset(name: String): ByteArray? = withContext(Dispatchers.IO) { assets.customAsset(name) }
 
-    /** Stores an uploaded PNG and tells every open editor; the answer is the HTTP status and JSON of the route. */
-    suspend fun storeCustomAsset(name: String, png: ByteArray): EditorAssetBridgeService.Upload {
+    /**
+     * Stores an uploaded PNG for [caller] and tells every open editor; the answer is the HTTP status and JSON of the
+     * route. Leaves one audit line, like the socket's writes.
+     */
+    suspend fun storeCustomAsset(name: String, png: ByteArray, caller: EditorCaller): EditorAssetBridgeService.Upload {
         val upload = withContext(Dispatchers.IO) { assets.storeCustomAsset(name, png, log) }
+        log("Editor audit: upload entry=${name.forLog()} by=${caller.auditName} result=${if (upload.status == 200) "ok" else "refused"}")
         // The image is stored whatever follows: a failed push only means other tabs refresh on their next request.
         if (upload.status == 200) {
             try {
@@ -63,7 +69,7 @@ internal class EditorApi(
                 inGame = InGameTestService(plugin),
                 hub = hub,
             )
-            return EditorApi(dispatcher, hub, assets, pack)
+            return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin))
         }
 
         /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */

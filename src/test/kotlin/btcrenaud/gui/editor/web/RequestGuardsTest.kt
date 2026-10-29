@@ -100,6 +100,21 @@ class RequestGuardsTest {
     }
 
     @Test
+    fun `sessions - a link session acts for the player who asked for it, a token session for nobody`() {
+        val sessions = EditorSessions()
+        val player = java.util.UUID.randomUUID()
+        val linked = sessions.redeemCode(sessions.issueCode(player))!!
+        val token = sessions.open()
+
+        assertEquals(EditorCaller(player), sessions.callerOf(linked))
+        assertEquals(EditorCaller.TOKEN, sessions.callerOf(token))
+        assertEquals("token", sessions.callerOf(token)!!.auditName)
+        sessions.close(linked)
+        assertNull(sessions.callerOf(linked))
+        assertNull(sessions.callerOf(null))
+    }
+
+    @Test
     fun `token - compared on its whole value`() {
         val token = AuthToken("a".repeat(40))
         assertTrue(token.matches("a".repeat(40)))

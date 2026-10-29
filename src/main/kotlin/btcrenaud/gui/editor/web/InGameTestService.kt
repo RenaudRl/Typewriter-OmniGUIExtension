@@ -5,6 +5,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.typewritermc.core.entries.Query
 import com.typewritermc.core.interaction.context
+import com.typewritermc.engine.paper.logger
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import org.bukkit.Bukkit
@@ -18,7 +19,10 @@ internal interface InGameTest {
     /** `{"success":true,"players":[{uuid,name}]}`. */
     suspend fun listOnlinePlayers(): String
 
-    /** Opens the staged menu [entryId] on the player [playerId] (a UUID); `{"success":true|false,...}`. */
+    /**
+     * Opens the staged menu [entryId] on the player [playerId] (a UUID); `{"success":true|false,...}`. The dispatcher only
+     * ever passes the player the session is bound to.
+     */
     suspend fun openMenu(entryId: String, playerId: String): String
 }
 
@@ -47,17 +51,17 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
     }
 
     override suspend fun openMenu(entryId: String, playerId: String): String {
-        val uuid = parsePlayerId(playerId) ?: return failure("Invalid player UUID")
+        val uuid = parsePlayerId(playerId) ?: return failure("invalidPlayer", "Invalid player UUID")
         return onGlobalThread { resume ->
             val player = Bukkit.getPlayer(uuid)
             if (player == null || !player.isOnline) {
-                resume(failure("Player not online"))
+                resume(failure("playerOffline", "Player not online"))
                 return@onGlobalThread
             }
             val scheduled = player.scheduler.run(plugin, { _ ->
                 val entry = Query.find<OpenGuiActionEntry>().firstOrNull { it.id == entryId }
                 if (entry == null) {
-                    resume(failure("Entry '$entryId' is not a loaded open_gui entry"))
+                    resume(failure("notLoaded", "Entry is not a loaded open_gui entry"))
                     return@run
                 }
                 runCatching { entry.openFor(player, context(), targetViewId = null, pushHistory = true) }
@@ -68,10 +72,13 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
                             addProperty("player", player.name)
                         }.toString())
                     }
-                    .onFailure { resume(failure("Could not open the menu: ${it.message}")) }
-            }, { resume(failure("Player left before the menu could open")) })
+                    .onFailure {
+                        logger.warning("[OmniGUI] The editor could not open '${entryId.forLog()}' in game: ${it.javaClass.simpleName}: ${it.message}")
+                        resume(failure("openFailed", "Could not open the menu"))
+                    }
+            }, { resume(failure("playerOffline", "Player left before the menu could open")) })
             // `null`: the player was removed before the task could be scheduled.
-            if (scheduled == null) resume(failure("Player left before the menu could open"))
+            if (scheduled == null) resume(failure("playerOffline", "Player left before the menu could open"))
         }
     }
 
@@ -81,7 +88,10 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
             val answered = AtomicBoolean()
             val answer = { text: String -> if (answered.compareAndSet(false, true)) continuation.resume(text) }
             val task = Bukkit.getGlobalRegionScheduler().run(plugin) { _ ->
-                runCatching { block(answer) }.onFailure { answer(failure("Test failed: ${it.message}")) }
+                runCatching { block(answer) }.onFailure {
+                    logger.warning("[OmniGUI] An editor test failed: ${it.javaClass.simpleName}: ${it.message}")
+                    answer(failure("internal", "Test failed"))
+                }
             }
             continuation.invokeOnCancellation { task.cancel() }
         }
@@ -93,8 +103,10 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
         /** The player of a `playerId`, or null when it is not a UUID. */
         fun parsePlayerId(playerId: String): UUID? = runCatching { UUID.fromString(playerId) }.getOrNull()
 
-        fun failure(message: String): String = JsonObject().apply {
+        /** `{"success":false,"error":<stable code>,"message":<protocol text>}`; never the detail of an exception. */
+        fun failure(code: String, message: String): String = JsonObject().apply {
             addProperty("success", false)
+            addProperty("error", code)
             addProperty("message", message)
         }.toString()
     }

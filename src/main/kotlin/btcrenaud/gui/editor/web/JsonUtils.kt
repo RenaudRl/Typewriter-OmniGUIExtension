@@ -21,6 +21,15 @@ internal fun String.escapeJson(): String =
         .replace("\t", "\\t")
         .replace(Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")) { match -> "\\u%04x".format(match.value[0].code) }
 
+/** What a client sent may reach the server log only through here: [MAX_LOGGED_CHARS] at most, no line break to forge a line. */
+private const val MAX_LOGGED_CHARS = 200
+
+/** Control and format characters (line breaks, ANSI escapes, bidirectional overrides): a forged log line needs one. */
+private val UNLOGGABLE = Regex("[\\p{Cc}\\p{Cf}]")
+
+/** Client text made safe for one log line: control and format characters removed, then cut to 200 characters. */
+internal fun String.forLog(): String = replace(UNLOGGABLE, "").take(MAX_LOGGED_CHARS)
+
 /** JSON that nests deeper than [BoundedJson.MAX_DEPTH]; refused before any tree is built. */
 internal class JsonTooDeepException : IllegalArgumentException("JSON nests deeper than ${BoundedJson.MAX_DEPTH} levels")
 

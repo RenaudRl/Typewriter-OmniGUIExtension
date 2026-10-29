@@ -2,6 +2,7 @@ package btcrenaud.gui.editor.web
 
 import java.security.SecureRandom
 import java.util.HexFormat
+import java.util.UUID
 
 /**
  * One-time link codes and the sessions they open, in memory only: a reload of the extension forgets them, and the
@@ -17,42 +18,61 @@ internal class EditorSessions(
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
 ) {
-    private val codes = LinkedHashMap<String, Long>()
-    private val sessions = LinkedHashMap<String, Long>()
+    /**
+     * A pending code or an open session: when it expires, and the player whose `/tw omnigui editor` issued the link
+     * (null for a session opened with the long token, which names nobody).
+     */
+    private class Grant(val expiry: Long, val playerId: UUID?)
 
-    /** A fresh code for the one-time link. The oldest pending code is dropped beyond [MAX_PENDING_CODES]. */
+    private val codes = LinkedHashMap<String, Grant>()
+    private val sessions = LinkedHashMap<String, Grant>()
+
+    /**
+     * A fresh code for the one-time link, bound to [playerId]: the session it opens acts for that player only. The
+     * oldest pending code is dropped beyond [MAX_PENDING_CODES].
+     */
     @Synchronized
-    fun issueCode(): String {
+    fun issueCode(playerId: UUID? = null): String {
         purge()
         val code = randomText(random, SECRET_BYTES)
-        codes[digest(code)] = clock() + CODE_LIFETIME_MILLIS
+        codes[digest(code)] = Grant(clock() + CODE_LIFETIME_MILLIS, playerId)
         dropOldest(codes, MAX_PENDING_CODES)
         return code
     }
 
-    /** Consumes [code] and opens a session; null when the code is unknown, expired or already used. */
+    /** Consumes [code] and opens a session bound to its player; null when the code is unknown, expired or already used. */
     @Synchronized
     fun redeemCode(code: String): String? {
         if (code.length > MAX_SECRET_LENGTH) return null
-        val expiry = codes.remove(digest(code)) ?: return null
-        return if (expiry > clock()) open() else null
+        val grant = codes.remove(digest(code)) ?: return null
+        return if (grant.expiry > clock()) openFor(grant.playerId) else null
     }
 
-    /** Opens a session after the long token was checked by the caller. */
+    /** Opens a session after the long token was checked by the caller: bound to no player. */
     @Synchronized
-    fun open(): String {
+    fun open(): String = openFor(null)
+
+    private fun openFor(playerId: UUID?): String {
         purge()
         val id = randomText(random, SECRET_BYTES)
-        sessions[digest(id)] = clock() + SESSION_LIFETIME_MILLIS
+        sessions[digest(id)] = Grant(clock() + SESSION_LIFETIME_MILLIS, playerId)
         dropOldest(sessions, MAX_SESSIONS)
         return id
     }
 
     @Synchronized
-    fun isValid(sessionId: String?): Boolean {
-        if (sessionId == null || sessionId.length > MAX_SECRET_LENGTH) return false
-        val expiry = sessions[digest(sessionId)] ?: return false
-        return expiry > clock()
+    fun isValid(sessionId: String?): Boolean = grantOf(sessionId) != null
+
+    /**
+     * Who a valid session acts for (a [EditorCaller] without player for the long token), or null when the session is
+     * invalid. One lookup: validity and player cannot disagree.
+     */
+    @Synchronized
+    fun callerOf(sessionId: String?): EditorCaller? = grantOf(sessionId)?.let { EditorCaller(it.playerId) }
+
+    private fun grantOf(sessionId: String?): Grant? {
+        if (sessionId == null || sessionId.length > MAX_SECRET_LENGTH) return null
+        return sessions[digest(sessionId)]?.takeIf { it.expiry > clock() }
     }
 
     @Synchronized
@@ -63,11 +83,11 @@ internal class EditorSessions(
 
     private fun purge() {
         val now = clock()
-        codes.values.removeIf { it <= now }
-        sessions.values.removeIf { it <= now }
+        codes.values.removeIf { it.expiry <= now }
+        sessions.values.removeIf { it.expiry <= now }
     }
 
-    private fun dropOldest(map: LinkedHashMap<String, Long>, max: Int) {
+    private fun dropOldest(map: LinkedHashMap<String, Grant>, max: Int) {
         val iterator = map.keys.iterator()
         while (map.size > max && iterator.hasNext()) {
             iterator.next()

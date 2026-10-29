@@ -35,7 +35,7 @@ internal fun CommandTree.omniGuiCommand() = literal(EditorNames.COMMAND) {
                 sender.sendMessage(MiniMessage.miniMessage().deserialize(playersOnlyMessage))
                 return@executes
             }
-            val link = EditorHostService.issueLink() ?: run {
+            val link = EditorHostService.issueLink(player.uniqueId) ?: run {
                 player.sendMessage(MiniMessage.miniMessage().deserialize(offMessage))
                 return@executes
             }

@@ -346,7 +346,7 @@ internal class EntryBridgeService(
                 val found = JsonArray()
                 for ((pid, entries) in fetchAllPages(st)) {
                     if (pageId != null && pid != pageId) continue
-                    entries.filter { it.str("type") == type }.forEach { found.add(entryRef(it, it.str("type").orEmpty(), pid)) }
+                    entries.filter { it.str("type") == type }.forEach { found.add(entryRef(it, it.str("type").orEmpty())) }
                 }
                 gson.toJson(JsonObject().apply { add("data", found); addProperty("success", true) })
             }
@@ -498,11 +498,11 @@ internal class EntryBridgeService(
             ?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }.orEmpty()
         listOrFail("fetch all entries") { st ->
             val entries = JsonArray()
-            for ((pageId, page) in st.pages) {
+            for (page in st.pages.values) {
                 for (entry in pageEntries(page)) {
                     val type = entry.str("type") ?: continue
                     if (!EntryTypeFilter.matches(type, filterContains)) continue
-                    entries.add(entryRef(entry, type, pageId))
+                    entries.add(entryRef(entry, type))
                 }
             }
             entries
@@ -516,11 +516,10 @@ internal class EntryBridgeService(
      * What the editor's reference pickers read of an entry, and nothing more: an entry outside the menu perimeter (a
      * console command, a fact) is never sent whole.
      */
-    private fun entryRef(entry: JsonObject, type: String, pageId: String): JsonObject = JsonObject().apply {
+    private fun entryRef(entry: JsonObject, type: String): JsonObject = JsonObject().apply {
         addProperty("id", entry.str("id") ?: "")
         addProperty("name", entry.str("name") ?: "Unnamed")
         addProperty("type", type)
-        addProperty("pageId", pageId)
     }
 
     /**

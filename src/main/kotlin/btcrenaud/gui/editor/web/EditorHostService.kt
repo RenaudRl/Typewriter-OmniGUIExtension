@@ -8,6 +8,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.server.PluginDisableEvent
 import org.bukkit.plugin.EventExecutor
 import org.bukkit.plugin.Plugin
+import java.util.UUID
 
 /**
  * Owns the running [EditorHost] across the extension's life: started by the initializer when `editor.enabled`,
@@ -57,8 +58,8 @@ internal object EditorHostService {
         host = null
     }
 
-    /** A fresh one-time link, or null when the editor is off. */
-    fun issueLink(): String? = synchronized(this) { host }?.issueLink()
+    /** A fresh one-time link whose session acts for [playerId] only, or null when the editor is off. */
+    fun issueLink(playerId: UUID): String? = synchronized(this) { host }?.issueLink(playerId)
 
     private fun stopWhenDisabled(plugin: Plugin): Listener {
         val listener = object : Listener {}
