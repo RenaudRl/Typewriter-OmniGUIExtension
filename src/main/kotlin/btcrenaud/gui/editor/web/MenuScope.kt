@@ -8,8 +8,8 @@ import com.google.gson.JsonObject
  * `layoutPool` and a `mainLayoutId` is still a console command, and the editor must not become a way to write one:
  * every write request checks the entry it replaces AND the entry it sends.
  *
- * [menuTypes] holds bare type ids; a staged `type` written with a namespace (`ext:open_gui`) is judged on its last
- * segment, as the blueprints are.
+ * [menuTypes] holds the blueprint ids, and a staged `type` must be one of them exactly: `x:open_gui` is not a menu
+ * (Typewriter resolves the type by its exact id, so a prefixed one is another type, or none).
  */
 internal class MenuScope(private val menuTypes: Set<String>) {
 
@@ -25,7 +25,7 @@ internal class MenuScope(private val menuTypes: Set<String>) {
 
     fun isMenu(entry: JsonObject?): Boolean {
         val type = entry?.typeName() ?: return false
-        return type.substringAfterLast(':') in menuTypes
+        return type in menuTypes
     }
 
     /** Reading or changing [existing] in place (fetch, delete, migrate): it must exist and be a menu. */

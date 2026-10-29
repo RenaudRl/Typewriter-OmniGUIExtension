@@ -207,6 +207,7 @@ internal class EntryBridgeService(
         val menuData = json.get("menuData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@handle errorResult("Missing menuData")
         val existing = menuData.str("id")?.let { findRawEntry(st, pageId, it) }
         menuScope().checkReplacement(existing, menuData)?.let { return@handle refusalJson(it) }
+        duplicateIdJson(st, pageId, menuData.str("id")!!)?.let { return@handle it }
         limitsJson(menuData)?.let { return@handle it }
         validateMenu(st, menuData)?.let { return@handle it }
         st.updateEntry(pageId, menuData).toResponse()
@@ -217,6 +218,7 @@ internal class EntryBridgeService(
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
         menuScope().checkExisting(findRawEntry(st, pageId, entryId))?.let { return@handle refusalJson(it) }
+        duplicateIdJson(st, pageId, entryId)?.let { return@handle it }
         st.deleteEntry(pageId, entryId).toResponse()
     }
 
@@ -233,6 +235,7 @@ internal class EntryBridgeService(
         val entry = findRawEntry(st, pageId, entryId)
         val scope = menuScope()
         scope.checkExisting(entry)?.let { return@handle refusalJson(it) }
+        duplicateIdJson(st, pageId, entryId)?.let { return@handle it }
         val patched = try {
             JsonPatch.apply(entry!!, patch)
         } catch (conflict: JsonPatch.ConflictException) {
@@ -244,6 +247,16 @@ internal class EntryBridgeService(
         validateMenu(st, patched)?.let { return@handle it }
         invalidateCache()
         st.updateEntry(pageId, patched).toResponse()
+    }
+
+    /**
+     * `idNotUnique` when several entries of [pageId] share [entryId]: Typewriter's `updateEntry` and `deleteEntry` act on
+     * every entry of that id, so writing the one we checked would replace or remove the others too. Null when unique.
+     */
+    private fun duplicateIdJson(st: StagingManager, pageId: String, entryId: String): String? {
+        val page = st.pages[pageId] ?: return null
+        if (pageEntries(page).count { it.str("id") == entryId } <= 1) return null
+        return codeJson(ID_NOT_UNIQUE, "Several entries of this page share this id; fix the page before editing")
     }
 
     /** The entry of [pageId] whose staging `id` is [entryId]: the id the staging writes and deletes by, never an alias. */
@@ -411,7 +424,9 @@ internal class EntryBridgeService(
         val found = findRawEntry(st, pageId, entryId)
         // Before the backfill: it writes, and only a menu may be written.
         menuScope().checkExisting(found)?.let { return@handle refusalJson(it) }
-        val entry = backfilledOnOpen(st, pageId, found!!)
+        // The backfill writes by id too: never over several entries sharing it.
+        duplicateIdJson(st, pageId, entryId)?.let { return@handle it }
+        val (entry, written) = backfilledOnOpen(st, pageId, found!!)
 
         // Template chain, cycle-guarded, closest ancestor first.
         val templates = JsonArray()
@@ -442,6 +457,8 @@ internal class EntryBridgeService(
             add("validation", validation.toJson())
             addProperty("needsMigration", migrationReason(entry) != null)
             migrationReason(entry)?.let { addProperty("migrationReason", it) }
+            // What the dispatcher audits: opening the menu wrote to staging.
+            if (written > 0) addProperty("editorIdsWritten", written)
         })
     }
 
@@ -545,19 +562,19 @@ internal class EntryBridgeService(
      * the response would break the `test` guards of the first delta save. If the write fails, the entry goes out
      * unchanged and the manual banner stays.
      */
-    private fun backfilledOnOpen(st: StagingManager, pageId: String, entry: JsonObject): JsonObject {
+    private fun backfilledOnOpen(st: StagingManager, pageId: String, entry: JsonObject): Pair<JsonObject, Int> {
         val copy = entry.deepCopy()
         val added = backfillEditorIds(copy)
-        if (added == 0) return entry
+        if (added == 0) return entry to 0
         return st.updateEntry(pageId, copy).fold(
             onSuccess = {
                 invalidateCache()
                 logger.info("[OmniGUI] ${copy.str("id")}: $added editorId(s) written on open")
-                copy
+                copy to added
             },
             onFailure = {
-                logger.warning("[OmniGUI] editorId backfill not written: ${it.message}")
-                entry
+                logger.warning("[OmniGUI] editorId backfill not written: ${it.message.orEmpty().forLog()}")
+                entry to 0
             },
         )
     }
@@ -592,6 +609,7 @@ internal class EntryBridgeService(
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
         val found = findRawEntry(st, pageId, entryId)
         menuScope().checkExisting(found)?.let { return@handle refusalJson(it) }
+        duplicateIdJson(st, pageId, entryId)?.let { return@handle it }
         val entry = found!!.deepCopy()
 
         val backfilled = backfillEditorIds(entry)
@@ -786,6 +804,7 @@ internal class EntryBridgeService(
         const val BAD_REQUEST = "badRequest"
         const val INTERNAL = "internal"
         const val STAGING_FAILED = "stagingFailed"
+        const val ID_NOT_UNIQUE = "idNotUnique"
 
         /** A request waits this long for the staging before it answers `busy`: longer than any save, shorter than a stuck publish. */
         const val LOCK_TIMEOUT_MILLIS = 30_000L

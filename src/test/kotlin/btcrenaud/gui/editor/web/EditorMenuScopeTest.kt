@@ -125,6 +125,32 @@ class EditorMenuScopeTest {
         assertUntouched()
     }
 
+    // --- Duplicate ids, exact types --------------------------------------------------------------------------------
+
+    @Test
+    fun `a write by id is refused when several entries of the page share that id`() {
+        // Typewriter's updateEntry and deleteEntry act on EVERY entry of the id: the second one here is a console command.
+        val menu = JsonParser.parseString("""{"id":"dup","type":"open_gui","layoutPool":[]}""").asJsonObject
+        val twin = JsonParser.parseString("""{"id":"dup","type":"console_run_command","command":"say safe"}""").asJsonObject
+        f.staging.page("twins", menu.deepCopy(), twin.deepCopy())
+
+        assertEquals("idNotUnique", f.ask("updateMenu", """{"pageId":"twins","menuData":{"id":"dup","type":"open_gui","title":"x"}}""").error())
+        assertEquals("idNotUnique", f.ask("patchMenu", """{"pageId":"twins","entryId":"dup","patch":[{"op":"add","path":"/title","value":"x"}]}""").error())
+        assertEquals("idNotUnique", f.ask("deleteMenu", """{"pageId":"twins","entryId":"dup"}""").error())
+        assertEquals("idNotUnique", f.ask("migrateMenu", """{"pageId":"twins","entryId":"dup"}""").error())
+        assertEquals("idNotUnique", f.ask("fetchMenu", """{"pageId":"twins","entryId":"dup"}""").error())
+        assertEquals(emptyList(), writes())
+        assertEquals(menu, f.staging.entry("twins", "dup"))
+    }
+
+    @Test
+    fun `a prefixed type is not a menu type`() {
+        f.staging.page("prefixed", JsonParser.parseString("""{"id":"px","type":"x:open_gui","layoutPool":[]}""").asJsonObject)
+        assertEquals("notMenu", f.ask("fetchMenu", """{"pageId":"prefixed","entryId":"px"}""").error())
+        assertEquals("notMenu", f.ask("createMenu", """{"pageId":"main","menuData":{"id":"px2","type":"x:open_gui"}}""").error())
+        assertEquals(emptyList(), writes())
+    }
+
     // --- Reads ----------------------------------------------------------------------------------------------------
 
     @Test

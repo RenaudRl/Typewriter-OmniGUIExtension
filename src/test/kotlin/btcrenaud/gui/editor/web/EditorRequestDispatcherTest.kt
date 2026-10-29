@@ -211,11 +211,19 @@ class EditorRequestDispatcherTest {
             f.menu("legacy") { add("layoutPool", JsonParser.parseString("""[{"case":"simple","value":{"items":[{"x":0}]}}]""")) },
         )
 
-        f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""")
+        val first = f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""", caller = EditorFixture.BOUND).data()
+        val second = f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""").data()
 
         val value = f.staging.entry("pool", "legacy")!!.getAsJsonArray("layoutPool")[0].asJsonObject.getAsJsonObject("value")
         assertTrue(value.has("editorId"))
         assertTrue(value.getAsJsonArray("items")[0].asJsonObject.has("editorId"))
+        assertEquals(2, first.get("editorIdsWritten").asInt)
+        assertFalse(second.has("editorIdsWritten"))
+        // The write a read made is audited once; the read that writes nothing is not.
+        assertEquals(
+            listOf("Editor audit: fetchMenu(editorId backfill) entry=legacy by=${EditorFixture.PLAYER} result=ok"),
+            f.audits.toList(),
+        )
     }
 
     @Test

@@ -174,7 +174,16 @@
   session names nobody. Before each request of a bound session (socket frame, texture, custom image, upload), the
   player is checked on the global then the player's own scheduler: online without the permission closes the session
   (socket closed 1008, HTTP 401); a check that does not answer in 5 s refuses the request (socket 1013, HTTP 503) and
-  keeps the session. An offline player keeps the session.
+  keeps the session. An offline player (whose permission cannot be read) is refused with the code `ownerOffline`
+  (HTTP 503 `{"success":false,"code":"ownerOffline"}`, socket closed 1013 with the reason `ownerOffline`) and keeps
+  the session, which works again once the player is back with the permission; it used to be served as if granted
+  for 12 h. A banned player loses the session (socket 1008, HTTP 401).
+- Every write by id (`updateMenu`, `patchMenu`, `deleteMenu`, `migrateMenu`, the `fetchMenu` backfill) is refused
+  with `idNotUnique` when several entries of the page share the id: Typewriter's staging writes or deletes every one
+  of them, and only the first was checked.
+- A menu type is matched exactly: `x:open_gui` is not `open_gui`.
+- `fetchMenu` answers `editorIdsWritten` (a number) when opening the menu wrote missing `editorId`s to staging; that
+  write leaves an audit line `Editor audit: fetchMenu(editorId backfill) entry=<id> ...`.
 - `testMenuInGame` opens the menu on the session's own player only, whatever `playerId` says: a token session, or
   another player, answers `{"success":false,"error":"not_session_owner"}`; a missing `entryId` `missingEntry`.
   Failures of the test answer stable codes (`invalidPlayer`, `playerOffline`, `notLoaded`, `openFailed`, `internal`)
@@ -194,8 +203,9 @@
   otherwise `415 NOT_PNG`. The stored image keeps only those critical chunks and the rendering ones (`tRNS`, `gAMA`,
   `cHRM`, `sRGB`, `sBIT`, `pHYs`, `bKGD`, `tIME`); every other ancillary chunk (`tEXt`, `iTXt`, `zTXt`, `iCCP`,
   `eXIf`, animation...) is dropped, so an export of GIMP, Photoshop, Aseprite or Krita is accepted without its
-  metadata. The cleaned image is written to a `.tmp` file of the same folder, then moved over the target in one
-  atomic step.
+  metadata. A kept chunk must have the length the PNG specification gives it (`gAMA` 4, `cHRM` 32, `sRGB` 1, `pHYs`
+  9, `tIME` 7, `sBIT` 1-4, `bKGD` 1-6, `tRNS` 1-256, `PLTE` 3-768 and a multiple of 3), otherwise `415 NOT_PNG`. The
+  cleaned image is written to a `.tmp` file of the same folder, then moved over the target in one atomic step.
 
 ### New (editor front)
 

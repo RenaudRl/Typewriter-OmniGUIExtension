@@ -199,6 +199,20 @@ class CustomAssetStoreTest {
     }
 
     @Test
+    fun `chunks - a kept chunk must have the length the specification gives it`() {
+        val plain = png(2)
+        fun with(type: String, size: Int) = withoutEnd(plain) + chunk(type, ByteArray(size)) + chunk("IEND")
+        listOf("tIME" to 4 * 1024 * 1024, "tIME" to 8, "gAMA" to 5, "sRGB" to 0, "pHYs" to 10, "cHRM" to 31,
+            "sBIT" to 5, "bKGD" to 7, "tRNS" to 257, "PLTE" to 4, "PLTE" to 771).forEach { (type, size) ->
+            assertNull(PngHeader.sanitized(with(type, size)), "$type of $size bytes")
+        }
+        listOf("tIME" to 7, "gAMA" to 4, "sRGB" to 1, "pHYs" to 9, "cHRM" to 32, "sBIT" to 4, "bKGD" to 6,
+            "tRNS" to 256, "PLTE" to 768).forEach { (type, size) ->
+            assertNotNull(PngHeader.sanitized(with(type, size)), "$type of $size bytes")
+        }
+    }
+
+    @Test
     fun `an image is written through a temporary file that does not stay behind`() {
         val (store, dir) = newStore()
         store.store("first", png(2))

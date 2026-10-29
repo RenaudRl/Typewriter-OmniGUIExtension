@@ -27,14 +27,20 @@ internal data class EditorCaller(val playerId: UUID?) {
  */
 internal interface EditorAccess {
     enum class Verdict {
-        /** Has the permission, or is offline (the session outlives a disconnection, as a browser tab does). */
+        /** Online with the permission. */
         GRANTED,
 
-        /** Online without the permission: the session must be closed. */
+        /** Online without the permission, or banned: the session must be closed. */
         REVOKED,
 
         /** The server did not answer in time: this request is refused, the session kept. */
         UNKNOWN,
+
+        /**
+         * Offline and not banned: a permission cannot be read off line, so the request is refused (`ownerOffline`) and
+         * the session kept; it works again once the player is back and still has the permission.
+         */
+        OWNER_OFFLINE,
     }
 
     suspend fun check(playerId: UUID): Verdict
@@ -60,15 +66,15 @@ internal class SchedulerEditorAccess(private val plugin: Plugin) : EditorAccess 
                 }
                 val task = plugin.server.globalRegionScheduler.run(plugin) { _ ->
                     val player = plugin.server.getPlayer(playerId)
-                    if (player == null || !player.isOnline) return@run answer(EditorAccess.Verdict.GRANTED)
+                    if (player == null || !player.isOnline) return@run answer(offlineVerdict(playerId))
                     // Retired: the player left between the two schedulers, so is offline.
                     val scheduled = player.scheduler.run(plugin, { _ ->
                         answer(
                             if (player.hasPermission(EditorNames.PERMISSION_EDITOR)) EditorAccess.Verdict.GRANTED
                             else EditorAccess.Verdict.REVOKED,
                         )
-                    }, { answer(EditorAccess.Verdict.GRANTED) })
-                    if (scheduled == null) answer(EditorAccess.Verdict.GRANTED)
+                    }, { answer(EditorAccess.Verdict.OWNER_OFFLINE) })
+                    if (scheduled == null) answer(EditorAccess.Verdict.OWNER_OFFLINE)
                 }
                 continuation.invokeOnCancellation { task.cancel() }
             }
@@ -76,4 +82,8 @@ internal class SchedulerEditorAccess(private val plugin: Plugin) : EditorAccess 
     } catch (_: TimeoutCancellationException) {
         EditorAccess.Verdict.UNKNOWN
     }
+
+    /** On the global thread: a banned player loses the session, any other offline player waits for their return. */
+    private fun offlineVerdict(playerId: UUID): EditorAccess.Verdict =
+        if (plugin.server.getOfflinePlayer(playerId).isBanned) EditorAccess.Verdict.REVOKED else EditorAccess.Verdict.OWNER_OFFLINE
 }

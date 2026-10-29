@@ -73,7 +73,7 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
                         }.toString())
                     }
                     .onFailure {
-                        logger.warning("[OmniGUI] The editor could not open '${entryId.forLog()}' in game: ${it.javaClass.simpleName}: ${it.message}")
+                        logger.warning("[OmniGUI] The editor could not open '${entryId.forLog()}' in game: ${it.javaClass.simpleName}: ${it.message.orEmpty().forLog()}")
                         resume(failure("openFailed", "Could not open the menu"))
                     }
             }, { resume(failure("playerOffline", "Player left before the menu could open")) })
@@ -89,7 +89,7 @@ internal class InGameTestService(private val plugin: Plugin) : InGameTest {
             val answer = { text: String -> if (answered.compareAndSet(false, true)) continuation.resume(text) }
             val task = Bukkit.getGlobalRegionScheduler().run(plugin) { _ ->
                 runCatching { block(answer) }.onFailure {
-                    logger.warning("[OmniGUI] An editor test failed: ${it.javaClass.simpleName}: ${it.message}")
+                    logger.warning("[OmniGUI] An editor test failed: ${it.javaClass.simpleName}: ${it.message.orEmpty().forLog()}")
                     answer(failure("internal", "Test failed"))
                 }
             }

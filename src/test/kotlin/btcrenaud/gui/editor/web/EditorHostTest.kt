@@ -426,6 +426,27 @@ class EditorHostTest {
     }
 
     @Test
+    fun `permission - an offline owner is refused with ownerOffline, keeps the session, and is served again once back`() {
+        val host = host()
+        val session = loginAs(host)
+        fixture.access = EditorAccess.Verdict.OWNER_OFFLINE
+        val refused = http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session))
+        assertEquals(503, refused.status)
+        assertTrue(""""code":"ownerOffline"""" in refused.body, refused.body)
+        assertTrue(sessions.isValid(session), "an offline owner keeps the session")
+        val (_, socket) = http.openSocket(http.ownOrigin, session)
+        socket.use {
+            RawHttp.writeText(it, """{"id":"a","type":"fetchStatus"}""")
+            val (opcode, payload) = RawHttp.readFrame(it)
+            assertEquals(RawHttp.OPCODE_CLOSE, opcode)
+            assertEquals(1013, RawHttp.closeCode(payload))
+        }
+        assertTrue(sessions.isValid(session))
+        fixture.access = EditorAccess.Verdict.GRANTED
+        assertEquals(200, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session)).status)
+    }
+
+    @Test
     fun `permission - the image routes refuse a revoked player with 401, and answer 503 while the check cannot run`() {
         val host = host()
         val session = loginAs(host)
@@ -783,10 +804,10 @@ class EditorHostTest {
     @Test
     fun `upload - a png of exactly 5 MiB is accepted`() {
         val session = login(host())
-        // Padded by an allowed ancillary chunk before IEND (bytes after IEND are refused): only the size is in question.
+        // Padded by a dropped text chunk before IEND (bytes after IEND are refused): only the size is in question.
         val plain = png(2, 2)
         val padding = 5 * 1024 * 1024 - plain.size - 12
-        val body = plain.copyOf(plain.size - 12) + chunk("bKGD", ByteArray(padding)) + chunk("IEND")
+        val body = plain.copyOf(plain.size - 12) + chunk("tEXt", ByteArray(padding)) + chunk("IEND")
         assertEquals(5 * 1024 * 1024, body.size)
         assertEquals(200, upload(session, "exact", body).status)
         // The same size as trailing bytes after IEND (a polyglot) is refused.

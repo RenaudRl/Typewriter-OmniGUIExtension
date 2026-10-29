@@ -142,23 +142,32 @@ internal class EditorHost(
                 sessions.close(sessionId)
                 Admission.Refused(verdict)
             }
-            EditorAccess.Verdict.UNKNOWN -> Admission.Refused(verdict)
+            EditorAccess.Verdict.UNKNOWN, EditorAccess.Verdict.OWNER_OFFLINE -> Admission.Refused(verdict)
         }
     }
 
     private sealed interface Admission {
         data class Admitted(val caller: EditorCaller) : Admission
 
-        /** [verdict] REVOKED: no session (any more); UNKNOWN: the server did not answer, the session is kept. */
+        /**
+         * [verdict] REVOKED: no session (any more); UNKNOWN (the server did not answer) and OWNER_OFFLINE: this request is
+         * refused, the session is kept.
+         */
         data class Refused(val verdict: EditorAccess.Verdict) : Admission
     }
 
-    /** The caller of an HTTP route, or null once the refusal was answered: 401 without a session, 503 when unknown. */
+    /**
+     * The caller of an HTTP route, or null once the refusal was answered: 401 without a session, 503 when unknown, 503
+     * `{"code":"ownerOffline"}` while the player of the session is offline.
+     */
     private suspend fun admitted(call: ApplicationCall): EditorCaller? = when (val admission = admit(call.sessionId())) {
         is Admission.Admitted -> admission.caller
         is Admission.Refused -> {
-            val status = if (admission.verdict == EditorAccess.Verdict.UNKNOWN) HttpStatusCode.ServiceUnavailable else HttpStatusCode.Unauthorized
-            call.respondError(status)
+            when (admission.verdict) {
+                EditorAccess.Verdict.OWNER_OFFLINE -> call.respondCode(HttpStatusCode.ServiceUnavailable, OWNER_OFFLINE)
+                EditorAccess.Verdict.UNKNOWN -> call.respondError(HttpStatusCode.ServiceUnavailable)
+                else -> call.respondError(HttpStatusCode.Unauthorized)
+            }
             null
         }
     }
@@ -220,8 +229,11 @@ internal class EditorHost(
                         val caller = when (val admission = admit(sessionId)) {
                             is Admission.Admitted -> admission.caller
                             is Admission.Refused -> {
+                                // 1013 keeps the session (try again later), 1008 means it is gone.
                                 if (admission.verdict == EditorAccess.Verdict.UNKNOWN) {
                                     close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "permission check timed out"))
+                                } else if (admission.verdict == EditorAccess.Verdict.OWNER_OFFLINE) {
+                                    close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, OWNER_OFFLINE))
                                 } else {
                                     close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session closed"))
                                 }
@@ -505,6 +517,9 @@ internal class EditorHost(
         const val UPLOAD_PATH = "/api/assets/custom"
         const val MATERIALS_PATH = "/materials"
         const val REQUEST_HEADER_VALUE = "1"
+
+        /** The code (HTTP body, socket close reason) of a request refused while the player of the session is offline. */
+        const val OWNER_OFFLINE = "ownerOffline"
         const val API_VERSION = 1
 
         /** Exhaustive: what this host really serves. A capability absent from the list is off for the front (fail-closed). */

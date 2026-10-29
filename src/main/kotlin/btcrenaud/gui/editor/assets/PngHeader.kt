@@ -38,9 +38,11 @@ internal object PngHeader {
     /**
      * The PNG rewritten with [KEPT_CHUNKS] only, or null when it is malformed. Walks every chunk without decoding any:
      * each length fits in what is left, each CRC matches (dropped chunks included), each type is four letters, every
-     * critical chunk is a known one, `IHDR` comes first, at least one `IDAT`, and `IEND` comes last with nothing after
-     * it. Every other ancillary chunk (text, colour profile, Exif, animation) is dropped, not refused: common editors
-     * write them. A polyglot glued after `IEND` is refused; one hidden in an ancillary chunk never reaches the disk.
+     * critical chunk is a known one, each kept chunk has the length the PNG specification gives it ([lengthAllowed]),
+     * `IHDR` comes first, at least one `IDAT`, and `IEND` comes last with nothing after it. Every other ancillary chunk
+     * (text, colour profile, Exif, animation) is dropped, not refused: common editors write them. A payload glued after
+     * `IEND` is refused and one in a dropped chunk is not written; `IDAT` is not decompressed, so what its compressed
+     * stream holds is not judged here (the 1024 x 1024 bound and the 5 MiB upload limit still apply).
      */
     fun sanitized(bytes: ByteArray): ByteArray? {
         if (!hasSignature(bytes)) return null
@@ -58,13 +60,33 @@ internal object PngHeader {
             if (type[0].isUpperCase() && type !in CRITICAL_CHUNKS) return null
             val crc = java.util.zip.CRC32().apply { update(bytes, at + 4, 4 + length) }.value
             if (crc != int(bytes, at + 8 + length).toLong() and 0xFFFFFFFFL) return null
-            if (type in KEPT_CHUNKS) out.write(bytes, at, CHUNK_OVERHEAD + length)
+            if (type in KEPT_CHUNKS) {
+                if (!lengthAllowed(type, length)) return null
+                out.write(bytes, at, CHUNK_OVERHEAD + length)
+            }
             at += CHUNK_OVERHEAD + length
             index++
             if (type == "IDAT") sawData = true
             if (type == "IEND") return if (length == 0 && sawData && at == bytes.size) out.toByteArray() else null
         }
         return null // ended without IEND
+    }
+
+    /**
+     * The data length the PNG specification gives a kept chunk: a `tIME` of 4 MiB with a valid CRC is not a time.
+     * `IHDR` is checked by [dimensions], `IEND` by the walk, `IDAT` is free.
+     */
+    private fun lengthAllowed(type: String, length: Int): Boolean = when (type) {
+        "gAMA" -> length == 4
+        "cHRM" -> length == 32
+        "sRGB" -> length == 1
+        "pHYs" -> length == 9
+        "tIME" -> length == 7
+        "sBIT" -> length in 1..4
+        "bKGD" -> length in 1..6
+        "tRNS" -> length in 1..256
+        "PLTE" -> length in 3..768 && length % 3 == 0
+        else -> true
     }
 
     /** Length, type and CRC around the data of a chunk. */
