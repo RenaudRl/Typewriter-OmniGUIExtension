@@ -3,6 +3,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { MaterialIcon } from '../render/MaterialIcon'
 import { useEditorStore } from '../state/editorStore'
 import { vocabularyNotice } from '../model/vocabularyStatus'
+import { isPublicProfile } from '../net/health'
+import { ui } from '../net/text'
 import { currentChoice, isCatalogId, searchChoices, withChoice, type ItemChoice, type ItemSource } from '../model/itemChoice'
 
 /** Assez pour parcourir d'un coup d'œil, assez peu pour rester fluide sur 1 400 matériaux. */
@@ -30,7 +32,9 @@ export function ItemPickerField({ label, help, value, onChange, advanced }: {
   advanced: ReactNode
 }) {
   const materials = useEditorStore((state) => state.vocabulary?.materials)
-  const craftEngineItems = useEditorStore((state) => state.vocabulary?.craftEngineItems)
+  // The public editor offers vanilla items only: CraftEngine and the BTC catalogue both write `btc_item`.
+  const publicProfile = isPublicProfile()
+  const craftEngineItems = useEditorStore((state) => (publicProfile ? undefined : state.vocabulary?.craftEngineItems))
   const status = useEditorStore((state) => state.vocabularyStatus)
   const [query, setQuery] = useState('')
   const [catalogId, setCatalogId] = useState('')
@@ -49,12 +53,12 @@ export function ItemPickerField({ label, help, value, onChange, advanced }: {
       {help && <p className="panel-info">{help}</p>}
       <div className="item-picker-current">
         {current ? <ChoiceIcon choice={current} /> : null}
-        <span>{current ? `${current.id} · ${SOURCE_LABEL[current.source]}` : 'Aucun item fixe (valeur dynamique ou vide)'}</span>
+        <span>{current ? `${current.id} · ${SOURCE_LABEL[current.source]}` : ui('Aucun item fixe (valeur dynamique ou vide)', 'No fixed item (dynamic or empty value)')}</span>
       </div>
 
       <input
         type="search"
-        placeholder="Chercher un item vanilla ou CraftEngine…"
+        placeholder={publicProfile ? 'Search for an item…' : 'Chercher un item vanilla ou CraftEngine…'}
         value={query}
         disabled={notice !== null}
         onChange={(event) => setQuery(event.target.value)}
@@ -75,30 +79,34 @@ export function ItemPickerField({ label, help, value, onChange, advanced }: {
           </button>
         ))}
       </div>
-      {!notice && results.length === 0 && <small>Aucun item ne correspond.</small>}
+      {!notice && results.length === 0 && <small>{ui('Aucun item ne correspond.', 'No item matches.')}</small>}
 
-      <label className="prop-field">
-        <span className="prop-label">Catalogue BTC</span>
-        <span className="item-picker-catalog">
-          <input
-            placeholder="identifiant, ex. mat_stick"
-            value={catalogId}
-            onChange={(event) => setCatalogId(event.target.value)}
-          />
-          <button
-            type="button"
-            className="icon-button small"
-            disabled={!isCatalogId(catalogId)}
-            onClick={() => choose({ source: 'catalog', id: catalogId })}
-          >
-            Utiliser
-          </button>
-        </span>
-        <small>Le catalogue n’est pas listable ici : l’identifiant est vérifié par le serveur à l’ouverture du menu.</small>
-      </label>
+      {!publicProfile && (
+        <label className="prop-field">
+          <span className="prop-label">Catalogue BTC</span>
+          <span className="item-picker-catalog">
+            <input
+              placeholder="identifiant, ex. mat_stick"
+              value={catalogId}
+              onChange={(event) => setCatalogId(event.target.value)}
+            />
+            <button
+              type="button"
+              className="icon-button small"
+              disabled={!isCatalogId(catalogId)}
+              onClick={() => choose({ source: 'catalog', id: catalogId })}
+            >
+              Utiliser
+            </button>
+          </span>
+          <small>Le catalogue n’est pas listable ici : l’identifiant est vérifié par le serveur à l’ouverture du menu.</small>
+        </label>
+      )}
 
       <button type="button" className="icon-button small" onClick={() => setShowAdvanced(!showAdvanced)}>
-        {showAdvanced ? 'Masquer le mode avancé' : 'Mode avancé (composants, variable)'}
+        {showAdvanced
+          ? ui('Masquer le mode avancé', 'Hide advanced mode')
+          : ui('Mode avancé (composants, variable)', 'Advanced mode (components, variable)')}
       </button>
       {showAdvanced && advanced}
     </SchemaGroup>

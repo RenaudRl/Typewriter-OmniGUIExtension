@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { activeView, authoringViewId, declaredDefaultViewId, readViews } from '../model/menuViews'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
+import { ui } from '../net/text'
 
 /**
  * Picks which view the canvas previews.
@@ -27,12 +28,12 @@ export function ViewSelector() {
   const current = activeView(views, activeViewId, fallback)?.id ?? ''
 
   return (
-    <label className="toolbar-label view-selector" title="Écran prévisualisé sur le canvas">
-      Vue
+    <label className="toolbar-label view-selector" title={ui('Écran prévisualisé sur le canvas', 'Screen previewed on the canvas')}>
+      {ui('Vue', 'View')}
       <select value={current} onChange={(event) => setActiveView(event.target.value || null)}>
         {views.map((view) => (
           <option key={view.id} value={view.id}>
-            {view.template ? `${view.name} (gabarit)` : view.name}
+            {view.template ? `${view.name} (${ui('gabarit', 'template')})` : view.name}
           </option>
         ))}
       </select>

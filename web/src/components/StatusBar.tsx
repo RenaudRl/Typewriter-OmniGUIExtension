@@ -1,18 +1,32 @@
 import { useEditorStore } from '../state/editorStore'
+import { usesSessionAuth } from '../net/health'
+import { closeSession } from '../net/session'
+import { ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 
-const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  connected: { label: 'Connecté', className: 'status-ok' },
-  connecting: { label: 'Connexion…', className: 'status-pending' },
-  disconnected: { label: 'Déconnecté', className: 'status-error' },
-  unauthorized: { label: 'Token invalide', className: 'status-error' },
+function statusLabel(connection: string): { label: string; className: string } {
+  switch (connection) {
+    case 'connected':
+      return { label: ui('Connecté', 'Connected'), className: 'status-ok' }
+    case 'connecting':
+      return { label: ui('Connexion…', 'Connecting…'), className: 'status-pending' }
+    case 'unauthorized':
+      return usesSessionAuth()
+        ? { label: 'Signed out', className: 'status-error' }
+        : { label: 'Token invalide', className: 'status-error' }
+    default:
+      // After a publish the public host restarts its editor: that gap is expected, not a failure.
+      return wsClient.reloading
+        ? { label: 'Reloading the editor…', className: 'status-pending' }
+        : { label: ui('Déconnecté', 'Disconnected'), className: 'status-error' }
+  }
 }
 
 export function StatusBar() {
   const connection = useEditorStore((s) => s.connection)
   const resourcePackStatus = useEditorStore((s) => s.resourcePackStatus)
   const navigationNotice = useEditorStore((s) => s.navigationNotice)
-  const status = STATUS_LABELS[connection] ?? STATUS_LABELS.disconnected
+  const status = statusLabel(connection)
 
   const handleTokenPrompt = () => {
     const token = window.prompt('Token d’accès à l’éditeur (editor.auth-token) :')
@@ -22,13 +36,22 @@ export function StatusBar() {
     }
   }
 
+  const handleSignOut = () => {
+    void closeSession().then(() => wsClient.sessionExpired())
+  }
+
   return (
     <div className="status-bar">
       <span className={`status-dot ${status.className}`} />
       <span>{status.label}</span>
-      {connection === 'unauthorized' && (
+      {connection === 'unauthorized' && !usesSessionAuth() && (
         <button className="link-button" onClick={handleTokenPrompt}>
           Saisir le token
+        </button>
+      )}
+      {usesSessionAuth() && connection === 'connected' && (
+        <button className="link-button" onClick={handleSignOut}>
+          Sign out
         </button>
       )}
       {resourcePackStatus && (

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { evaluateActiveState } from '../model/states'
+import { CAPABILITY_TEST_IN_GAME, hasCapability, isPublicProfile } from '../net/health'
+import { ServerError, describeError, ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 
@@ -29,9 +31,14 @@ export function TestPlayerPanel() {
     return evaluateActiveState(doc.states, { facts: testFacts, permissions: testPermissions })
   }, [doc, testFacts, testPermissions])
 
+  // Public host: the menu opens on the player who opened the editor (the server decides who), nobody is picked here.
+  const publicProfile = isPublicProfile()
+  const canTestInGame = hasCapability(CAPABILITY_TEST_IN_GAME)
+
   const activeStateName = activeStateId ? (doc?.states[activeStateId]?.name ?? activeStateId) : null
 
   const refreshOnlinePlayers = () => {
+    if (publicProfile || !canTestInGame) return
     setOnlinePlayersLoading(true)
     void wsClient.request('fetchOnlinePlayers').then((raw) => {
       const response = asOnlinePlayersResponse(raw)
@@ -42,7 +49,7 @@ export function TestPlayerPanel() {
         : response.players[0]?.uuid ?? '')
       setInGameMessage(null)
     }).catch((error) => {
-      setInGameMessage(error instanceof Error ? error.message : String(error))
+      setInGameMessage(describeError(error))
     }).finally(() => setOnlinePlayersLoading(false))
   }
 
@@ -51,15 +58,19 @@ export function TestPlayerPanel() {
   }, [doc?.entryId])
 
   const openInGame = () => {
-    if (!doc || !selectedPlayerId) return
+    if (!doc || (!publicProfile && !selectedPlayerId)) return
     setInGameBusy(true)
-    void wsClient.request('testMenuInGame', { entryId: doc.entryId, playerId: selectedPlayerId })
+    const payload = publicProfile ? { entryId: doc.entryId } : { entryId: doc.entryId, playerId: selectedPlayerId }
+    void wsClient.request('testMenuInGame', payload)
       .then((raw) => {
-        const response = raw as { success?: unknown; message?: unknown }
-        if (response.success !== true) throw new Error(typeof response.message === 'string' ? response.message : 'Ouverture en jeu refusée')
-        setInGameMessage(typeof response.message === 'string' ? response.message : 'Menu ouvert sur le joueur réel')
+        const response = raw as { success?: unknown; message?: unknown; code?: unknown; error?: unknown }
+        // Public host: a refusal carries a stable code (e.g. `not_session_owner` for a token session), shown as a text.
+        const code = typeof response.code === 'string' ? response.code : typeof response.error === 'string' ? response.error : null
+        if (response.success !== true && publicProfile) throw new ServerError(code ?? 'failed')
+        if (response.success !== true) throw new Error(typeof response.message === 'string' ? response.message : ui('Ouverture en jeu refusée', 'Opening in game was refused'))
+        setInGameMessage(typeof response.message === 'string' ? response.message : ui('Menu ouvert sur le joueur réel', 'Menu opened on your player'))
       })
-      .catch((error) => setInGameMessage(error instanceof Error ? error.message : String(error)))
+      .catch((error) => setInGameMessage(describeError(error)))
       .finally(() => setInGameBusy(false))
   }
 
@@ -67,34 +78,41 @@ export function TestPlayerPanel() {
 
   return (
     <div className="test-player-panel">
-      <div className="section-title">Joueur de test</div>
+      <div className="section-title">{ui('Joueur de test', 'Test player')}</div>
 
       <div className="test-state-badge">
-        État actif : <strong>{activeStateName ?? '(base — aucun état)'}</strong>
+        {ui('État actif', 'Active state')} : <strong>{activeStateName ?? ui('(base — aucun état)', '(base — no state)')}</strong>
       </div>
 
-      <div className="section-title">Tester en jeu</div>
-      <p className="panel-info">
-        Ouvre l’entrée publiée sur un joueur connecté. Les resolvers Typewriter et le vrai rendu
-        serveur sont alors utilisés ; SoulFire peut piloter ce joueur ensuite.
-      </p>
-      <div className="test-add-row">
-        <select
-          value={selectedPlayerId}
-          onChange={(event) => setSelectedPlayerId(event.target.value)}
-          disabled={onlinePlayersLoading || onlinePlayers.length === 0}
-        >
-          {onlinePlayers.length === 0 && <option value="">Aucun joueur connecté</option>}
-          {onlinePlayers.map((player) => <option key={player.uuid} value={player.uuid}>{player.name}</option>)}
-        </select>
-        <button className="icon-button" onClick={refreshOnlinePlayers} disabled={onlinePlayersLoading} title="Actualiser les joueurs">
-          ↻
-        </button>
-      </div>
-      <button className="save-button" onClick={openInGame} disabled={inGameBusy || !selectedPlayerId}>
-        {inGameBusy ? 'Ouverture…' : 'Ouvrir sur le joueur'}
-      </button>
-      {inGameMessage && <p className="panel-info">{inGameMessage}</p>}
+      {canTestInGame && (
+        <>
+          <div className="section-title">{ui('Tester en jeu', 'Test in game')}</div>
+          <p className="panel-info">
+            {publicProfile
+              ? 'Opens the published entry on your own player, in game, with the real server rendering.'
+              : 'Ouvre l’entrée publiée sur un joueur connecté. Les resolvers Typewriter et le vrai rendu serveur sont alors utilisés ; SoulFire peut piloter ce joueur ensuite.'}
+          </p>
+          {!publicProfile && (
+            <div className="test-add-row">
+              <select
+                value={selectedPlayerId}
+                onChange={(event) => setSelectedPlayerId(event.target.value)}
+                disabled={onlinePlayersLoading || onlinePlayers.length === 0}
+              >
+                {onlinePlayers.length === 0 && <option value="">Aucun joueur connecté</option>}
+                {onlinePlayers.map((player) => <option key={player.uuid} value={player.uuid}>{player.name}</option>)}
+              </select>
+              <button className="icon-button" onClick={refreshOnlinePlayers} disabled={onlinePlayersLoading} title="Actualiser les joueurs">
+                ↻
+              </button>
+            </div>
+          )}
+          <button className="save-button" onClick={openInGame} disabled={inGameBusy || (!publicProfile && !selectedPlayerId)}>
+            {inGameBusy ? ui('Ouverture…', 'Opening…') : publicProfile ? 'Open on my player' : 'Ouvrir sur le joueur'}
+          </button>
+          {inGameMessage && <p className="panel-info">{inGameMessage}</p>}
+        </>
+      )}
 
       <div className="section-title">Facts</div>
       {Object.entries(testFacts).map(([key, value]) => (
@@ -116,7 +134,7 @@ export function TestPlayerPanel() {
       <div className="test-add-row">
         <input
           type="text"
-          placeholder="clé de fact"
+          placeholder={ui('clé de fact', 'fact key')}
           value={newFactKey}
           onChange={(e) => setNewFactKey(e.target.value)}
         />

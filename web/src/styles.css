@@ -1900,3 +1900,31 @@ code {
   outline: 1px solid var(--danger, #d9534f);
   outline-offset: 0;
 }
+
+/* ─── Sign-in (public profile) ──────────────────────────── */
+
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(360px, 90vw);
+  padding: 24px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.login-card h1 {
+  margin: 0;
+  font-size: 18px;
+}

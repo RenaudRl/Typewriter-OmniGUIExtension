@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { GuiLayer } from '../model/layers'
 import { ascentFont } from '../compiler/titleFonts'
+import { getProfile } from '../net/health'
 import { wsClient } from '../net/wsClient'
 
 /**
@@ -169,6 +170,9 @@ export async function fetchAssetRegistry(): Promise<AssetRegistry> {
  * protocol-relative (`//…`) URL, which may come from imported staging data, is left untouched.
  */
 export function textureUrl(pathOrUrl: string): string {
+  // A public host authenticates by cookie, which <img> sends by itself: its URLs never carry a token, and the
+  // token of an earlier BTC session in localStorage is not even read.
+  if (getProfile().kind !== 'legacy') return pathOrUrl
   const token = isEditorOriginPath(pathOrUrl) ? localStorage.getItem('gui-editor-token') : null
   if (!token) return pathOrUrl
   const sep = pathOrUrl.includes('?') ? '&' : '?'

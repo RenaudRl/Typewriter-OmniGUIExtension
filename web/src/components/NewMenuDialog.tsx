@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CONTAINERS } from '../model/container'
 import { useEditorStore } from '../state/editorStore'
+import { ui } from '../net/text'
 
 /** Creation dialog for a new `open_gui` entry in a Typewriter page. */
 
@@ -21,11 +22,11 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
 
   const handleCreate = async () => {
     if (!name.trim()) {
-      setError('Le nom est requis.')
+      setError(ui('Le nom est requis.', 'A name is required.'))
       return
     }
     if (!pageId) {
-      setError('Sélectionnez une page Typewriter.')
+      setError(ui('Sélectionnez une page Typewriter.', 'Select a Typewriter page.'))
       return
     }
     setCreating(true)
@@ -35,7 +36,7 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
     if (created) {
       onClose()
     } else {
-      setError('La création a échoué — voir la barre d’erreur.')
+      setError(ui('La création a échoué — voir la barre d’erreur.', 'Creation failed: see the error bar.'))
     }
   }
 
@@ -43,14 +44,14 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
     <div className="dialog-backdrop" onClick={onClose}>
       <div className="dialog dialog-small" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-header">
-          <h2>Nouveau menu</h2>
+          <h2>{ui('Nouveau menu', 'New menu')}</h2>
           <button className="icon-button" onClick={onClose}>
             ✕
           </button>
         </div>
 
         <label className="prop-field">
-          <span className="prop-label">Nom</span>
+          <span className="prop-label">{ui('Nom', 'Name')}</span>
           <input
             autoFocus
             value={name}
@@ -61,9 +62,9 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
         </label>
 
         <label className="prop-field">
-          <span className="prop-label">Page Typewriter</span>
+          <span className="prop-label">{ui('Page Typewriter', 'Typewriter page')}</span>
           <select value={pageId} onChange={(e) => setPageId(e.target.value)}>
-            {pages.length === 0 && <option value="">— aucune page chargée —</option>}
+            {pages.length === 0 && <option value="">{ui('— aucune page chargée —', '— no page loaded —')}</option>}
             {pages.map((page) => (
               <option key={page.pageId} value={page.pageId}>
                 {page.pageId}
@@ -73,7 +74,7 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
         </label>
 
         <label className="prop-field">
-          <span className="prop-label">Type de conteneur</span>
+          <span className="prop-label">{ui('Type de conteneur', 'Container type')}</span>
           <select value={containerType} onChange={(e) => setContainerType(e.target.value)}>
             {Object.values(CONTAINERS).map((meta) => (
               <option key={meta.serverKey} value={meta.serverKey}>
@@ -87,10 +88,10 @@ export function NewMenuDialog({ onClose }: NewMenuDialogProps) {
 
         <div className="dialog-actions">
           <button className="publish-button" onClick={onClose}>
-            Annuler
+            {ui('Annuler', 'Cancel')}
           </button>
           <button className="save-button" disabled={creating || saving} onClick={() => void handleCreate()}>
-            {creating ? '…' : 'Créer'}
+            {creating ? '…' : ui('Créer', 'Create')}
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useEditorStore } from '../state/editorStore'
 import { menuLabel } from '../model/menuLabel'
 import { NewMenuDialog } from './NewMenuDialog'
+import { ui } from '../net/text'
 
 export function MenuListPanel() {
   const pages = useEditorStore((s) => s.pages)
@@ -19,10 +20,10 @@ export function MenuListPanel() {
       <div className="panel-header">
         <h2>Menus ({totalMenus})</h2>
         <div className="toolbar-group">
-          <button className="icon-button" onClick={() => setShowNewDialog(true)} title="Créer un menu">
+          <button className="icon-button" onClick={() => setShowNewDialog(true)} title={ui('Créer un menu', 'Create a menu')}>
             +
           </button>
-          <button className="icon-button" onClick={() => void loadMenus()} title="Rafraîchir">
+          <button className="icon-button" onClick={() => void loadMenus()} title={ui('Rafraîchir', 'Refresh')}>
             ⟳
           </button>
         </div>
@@ -30,12 +31,13 @@ export function MenuListPanel() {
 
       {showNewDialog && <NewMenuDialog onClose={() => setShowNewDialog(false)} />}
 
-      {loading && <p className="panel-info">Chargement…</p>}
+      {loading && <p className="panel-info">{ui('Chargement…', 'Loading…')}</p>}
       {error && <p className="panel-error">{error}</p>}
       {!loading && !error && totalMenus === 0 && (
         <p className="panel-info">
-          Aucun menu détecté. Créez-en un avec le bouton <strong>+</strong> ci-dessus, ou vérifiez
-          que vos pages Typewriter contiennent des entrées <code>open_gui</code>.
+          {ui('Aucun menu détecté. Créez-en un avec le bouton', 'No menu found. Create one with the')} <strong>+</strong>{' '}
+          {ui('ci-dessus, ou vérifiez que vos pages Typewriter contiennent des entrées', 'button above, or check that your Typewriter pages hold')}{' '}
+          <code>open_gui</code>{ui('.', ' entries.')}
         </p>
       )}
 

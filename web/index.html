@@ -4,8 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BTC GUI Editor</title>
-    <!-- Servi à l'exécution par Ktor, jamais bundlé : chemin absolu pour que Vite le laisse tel quel. -->
-    <script src="/gui-config.js" onerror="window.__GUI_CONFIG__ = window.__GUI_CONFIG__ || {}"></script>
+    <!-- Servi à l'exécution par Ktor (le profil public ne le sert pas : 404, sans effet), jamais bundlé : chemin
+         absolu pour que Vite le laisse tel quel. Aucun gestionnaire inline (la CSP l'interdit) : runtimeConfig()
+         retombe sur {} quand le script manque. -->
+    <script src="/gui-config.js"></script>
   </head>
   <body>
     <div id="root"></div>

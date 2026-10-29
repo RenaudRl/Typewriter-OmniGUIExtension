@@ -270,6 +270,8 @@ export const BridgeResultSchema = z.object({
   validation: ValidationResultSchema.optional(),
   /** With `error: 'conflict'`: JSON pointers another client changed since the baseline (R3.7). */
   conflicts: z.array(z.string()).optional(),
+  /** `publish` on the public host: the editor restarts right after this answer, the socket closes. */
+  reloading: z.boolean().optional(),
 })
 export type BridgeResult = z.infer<typeof BridgeResultSchema>
 

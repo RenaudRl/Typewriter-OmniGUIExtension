@@ -4,6 +4,8 @@ import {
   runtimeConfig,
   type RequestType,
 } from '../protocol/messages'
+import { fetchHealth, getProfile, usesSessionAuth } from './health'
+import { ClientError, ServerError, ui } from './text'
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'unauthorized'
 
@@ -20,6 +22,11 @@ const REQUEST_TIMEOUT_MS = 15_000
 const RECONNECT_BASE_DELAY_MS = 1_000
 const RECONNECT_MAX_DELAY_MS = 15_000
 
+/** The public host closes a socket (1009) whose message exceeds this many bytes. */
+export const PUBLIC_MAX_MESSAGE_BYTES = 1024 * 1024
+
+const encoder = new TextEncoder()
+
 /**
  * WebSocket client for the unified editor server.
  *
@@ -35,6 +42,17 @@ class WsClient {
   private reconnectAttempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private manuallyClosed = false
+  private awaitingReload = false
+
+  /** True from the moment the server announced a reload (`publish` answered `reloading`) until it is reachable again. */
+  get reloading(): boolean {
+    return this.awaitingReload
+  }
+
+  /** The server restarts its editor after a publish: the next closed socket is expected, not a failure. */
+  expectReload(): void {
+    this.awaitingReload = true
+  }
 
   private _status: ConnectionStatus = 'disconnected'
   get status(): ConnectionStatus {
@@ -71,7 +89,9 @@ class WsClient {
     const wsPath = cfg.wsPath ?? '/ws'
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const url = new URL(`${protocol}//${window.location.host}${wsPath}`)
-    if (this.token) url.searchParams.set('token', this.token)
+    // A session (public profile) rides on the cookie alone: the token getter, which also reads the address bar and
+    // localStorage, is not even touched.
+    if (getProfile().kind === 'legacy' && this.token) url.searchParams.set('token', this.token)
     return url.toString()
   }
 
@@ -85,6 +105,7 @@ class WsClient {
 
     socket.onopen = () => {
       this.reconnectAttempt = 0
+      this.awaitingReload = false
       this.setStatus('connected')
     }
 
@@ -94,9 +115,16 @@ class WsClient {
 
     socket.onclose = (event) => {
       this.socket = null
-      this.failAllPending(new Error('Connection closed'))
-      // 1008 = policy violation → invalid token, don't hammer the server.
+      this.failAllPending(
+        new ClientError(
+          event.code === 1009
+            ? ui('Message trop volumineux pour le serveur.', 'The server refused a message that was too large (over 1 MiB).')
+            : 'Connection closed',
+        ),
+      )
+      // 1008 = policy violation → invalid token or closed session, don't hammer the server.
       if (event.code === 1008) {
+        this.awaitingReload = false
         this.setStatus('unauthorized')
         return
       }
@@ -117,13 +145,51 @@ class WsClient {
     this.setStatus('disconnected')
   }
 
+  /**
+   * A session was ended by the server (a request answered 401): the sign-in screen, no reconnection until
+   * `connect()` is called again after signing in.
+   */
+  sessionExpired(): void {
+    const socket = this.socket
+    this.socket = null
+    if (socket) {
+      socket.onclose = null
+      socket.close()
+    }
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.failAllPending(new ClientError('Connection closed'))
+    this.setStatus('unauthorized')
+  }
+
   private scheduleReconnect(): void {
     const delay = Math.min(
       RECONNECT_BASE_DELAY_MS * 2 ** this.reconnectAttempt,
       RECONNECT_MAX_DELAY_MS,
     )
     this.reconnectAttempt += 1
-    this.reconnectTimer = setTimeout(() => this.connect(), delay)
+    this.reconnectTimer = setTimeout(() => void this.reconnect(), delay)
+  }
+
+  /**
+   * With a session, a refused upgrade (no valid cookie, which is what a restarted host answers, its sessions being
+   * lost) shows as a plain closed socket, indistinguishable from a host that is still starting. `/api/health` tells
+   * them apart: unreachable means keep trying, reachable but not authenticated means the sign-in screen.
+   */
+  private async reconnect(): Promise<void> {
+    if (usesSessionAuth()) {
+      const health = await fetchHealth()
+      if (this.manuallyClosed) return
+      if (!health) {
+        this.scheduleReconnect()
+        return
+      }
+      if (!health.authenticated) {
+        this.awaitingReload = false
+        this.setStatus('unauthorized')
+        return
+      }
+    }
+    this.connect()
   }
 
   private handleFrame(raw: string): void {
@@ -144,7 +210,7 @@ class WsClient {
         if (response.data.ok) {
           pending.resolve(response.data.data)
         } else {
-          pending.reject(new Error(response.data.error ?? 'Unknown server error'))
+          pending.reject(new ServerError(response.data.error ?? 'Unknown server error'))
         }
       }
       return
@@ -164,17 +230,24 @@ class WsClient {
   request(type: RequestType, payload: Record<string, unknown> = {}): Promise<unknown> {
     return new Promise((resolve, reject) => {
       if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
-        reject(new Error('Not connected to the editor server'))
+        reject(new ClientError('Not connected to the editor server'))
         return
       }
       const id = crypto.randomUUID()
+      const frame = JSON.stringify({ id, type, payload })
+      // The public host cuts the socket (1009) at 1 MiB, which would also fail every other request in flight:
+      // refuse here, before sending, with a text that says why.
+      if (getProfile().kind === 'public' && encoder.encode(frame).length > PUBLIC_MAX_MESSAGE_BYTES) {
+        reject(new ClientError('This change is too large to send to the server (over 1 MiB).'))
+        return
+      }
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(new Error(`Request '${type}' timed out after ${REQUEST_TIMEOUT_MS}ms`))
+        reject(new ClientError(`Request '${type}' timed out after ${REQUEST_TIMEOUT_MS}ms`))
       }, REQUEST_TIMEOUT_MS)
 
       this.pending.set(id, { resolve, reject, timer })
-      this.socket.send(JSON.stringify({ id, type, payload }))
+      this.socket.send(frame)
     })
   }
 

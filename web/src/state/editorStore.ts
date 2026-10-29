@@ -52,6 +52,7 @@ import {
   type ValidationResult,
 } from '../protocol/messages'
 import { wsClient, type ConnectionStatus } from '../net/wsClient'
+import { describeError, ui } from '../net/text'
 
 export type EditorMode = 'edit' | 'nav'
 
@@ -340,17 +341,25 @@ export const useEditorStore = create<EditorState>((set, get) => {
       })
       set({
         saving: false,
-        saveError:
+        saveError: ui(
           `Entrée modifiée ailleurs (champs : ${fields}) — rien n'a été enregistré. Base resynchronisée : ` +
-          `vos modifications restent à l'écran. « Enregistrer » les imposera sur ces champs, ` +
-          `« Recharger » les abandonne pour la version du serveur.`,
+            `vos modifications restent à l'écran. « Enregistrer » les imposera sur ces champs, ` +
+            `« Recharger » les abandonne pour la version du serveur.`,
+          `This entry was changed elsewhere (fields: ${fields}); nothing was saved. The baseline was refreshed: ` +
+            `your edits are still on screen. "Save" will overwrite those fields, ` +
+            `"Reload" discards your edits for the server version.`,
+        ),
       })
     } catch (error) {
       set({
         saving: false,
-        saveError: `Entrée modifiée ailleurs (champs : ${fields}) et resynchronisation impossible : ${
-          error instanceof Error ? error.message : String(error)
-        }. « Recharger » avant toute autre modification.`,
+        saveError: ui(
+          `Entrée modifiée ailleurs (champs : ${fields}) et resynchronisation impossible : ${
+            error instanceof Error ? error.message : String(error)
+          }. « Recharger » avant toute autre modification.`,
+          `This entry was changed elsewhere (fields: ${fields}) and could not be refreshed: ${describeError(error)} ` +
+            `Reload before editing further.`,
+        ),
       })
     }
   }
@@ -813,7 +822,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (!doc) return
       const menu = findMenu(doc.pageId, doc.entryId)
       if (!menu) {
-        set({ saveError: 'Menu introuvable dans la liste chargée' })
+        set({ saveError: ui('Menu introuvable dans la liste chargée', 'Menu not found in the loaded list') })
         return
       }
 
@@ -847,7 +856,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const rejectOnValidation = (result: { validation?: ValidationResult; message?: string }): boolean => {
         if (!result.validation || result.validation.errors.length === 0) return false
         setActiveDoc({ ...latest(), validation: result.validation })
-        set({ saving: false, saveError: result.message ?? 'Validation échouée' })
+        set({
+          saving: false,
+          saveError: ui(result.message ?? 'Validation échouée', 'The menu has validation errors. Fix them and try again.'),
+        })
         return true
       }
 
@@ -897,7 +909,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       } catch (error) {
         set({
           saving: false,
-          saveError: error instanceof Error ? error.message : String(error),
+          saveError: describeError(error),
         })
       }
     },
@@ -922,7 +934,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (errors.length > 0) {
         set({
           saving: false,
-          saveError: `Publication annulée : ${errors.length} erreur(s) de validation à corriger d'abord.`,
+          saveError: ui(
+            `Publication annulée : ${errors.length} erreur(s) de validation à corriger d'abord.`,
+            `Publish cancelled: fix the ${errors.length} validation error(s) first.`,
+          ),
         })
         return
       }
@@ -932,11 +947,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const raw = await wsClient.request('publish')
         const result = BridgeResultSchema.parse(raw)
         if (!result.success) throw new Error(result.message ?? result.error ?? 'Échec de la publication')
+        // The public host reloads right after this answer: its socket closes, the client reconnects on its own.
+        if (result.reloading) wsClient.expectReload()
         set({ saving: false, lastPublishedAt: Date.now() })
       } catch (error) {
         set({
           saving: false,
-          saveError: error instanceof Error ? error.message : String(error),
+          saveError: describeError(error),
         })
       }
     },

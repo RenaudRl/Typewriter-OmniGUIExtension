@@ -6,7 +6,7 @@ import { SchemaGroup } from './SchemaGroup'
 import { EntryRefPicker } from './EntryRefPicker'
 import { PermissionInput } from './PermissionInput'
 import { ItemPickerField } from './ItemPickerField'
-import { isItemVarShape } from '../model/itemChoice'
+import { isHiddenCase, isItemVarShape } from '../model/itemChoice'
 import { useActiveDoc, useEditorStore } from '../state/editorStore'
 import { useActiveView } from '../render/useActiveView'
 import { frameIds, type PoolElement } from '../model/pool'
@@ -369,7 +369,9 @@ export function BlueprintField({
               onChange({ case: nextCase, value: defaultValue(asBlueprint(cases[nextCase])) })
             }}
           >
-            {Object.keys(cases).map((caseName) => <option key={caseName} value={caseName}>{humanize(caseName)}</option>)}
+            {Object.keys(cases)
+              .filter((caseName) => caseName === selectedCase || !isHiddenCase(caseName))
+              .map((caseName) => <option key={caseName} value={caseName}>{humanize(caseName)}</option>)}
           </select>
         </label>
         <BlueprintField

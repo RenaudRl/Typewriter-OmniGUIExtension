@@ -18,6 +18,8 @@ import { StatusBar } from './components/StatusBar'
 import { TestPlayerPanel } from './components/TestPlayerPanel'
 import { ViewSelector } from './components/ViewSelector'
 import { containerMeta } from './model/container'
+import { isPublicProfile } from './net/health'
+import { ui } from './net/text'
 import { findLayer } from './model/layerOps'
 import { newLayer, type LayerType } from './model/layers'
 import { attachToView, titleScopes } from './model/viewLayers'
@@ -182,8 +184,8 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <h1>BTC GUI Editor</h1>
-        {doc?.dirty && <span className="dirty-badge" title="Modifications non sauvegardées">●</span>}
+        <h1>{ui('BTC GUI Editor', 'OmniGUI Editor')}</h1>
+        {doc?.dirty && <span className="dirty-badge" title={ui('Modifications non sauvegardées', 'Unsaved changes')}>●</span>}
         <StatusBar />
       </header>
 
@@ -218,11 +220,14 @@ export default function App() {
                       disabled={navigationStack.length === 0}
                       title={
                         navigationStack.length === 0
-                          ? 'Aucun écran derrière celui-ci'
-                          : `Revenir à l'écran précédent — ${navigationStack.length} derrière`
+                          ? ui('Aucun écran derrière celui-ci', 'No screen behind this one')
+                          : ui(
+                              `Revenir à l'écran précédent — ${navigationStack.length} derrière`,
+                              `Back to the previous screen — ${navigationStack.length} behind`,
+                            )
                       }
                     >
-                      ← Retour
+                      {ui('← Retour', '← Back')}
                       {navigationStack.length > 0 && (
                         <span className="nav-depth">{navigationStack.length}</span>
                       )}
@@ -230,14 +235,14 @@ export default function App() {
                     <button
                       className={mode === 'edit' ? 'active' : ''}
                       onClick={() => setMode('edit')}
-                      title="Mode Édition : glisser-déposer, propriétés, structure"
+                      title={ui('Mode Édition : glisser-déposer, propriétés, structure', 'Edit mode: drag and drop, properties, structure')}
                     >
-                      ✎ Édition
+                      {ui('✎ Édition', '✎ Edit')}
                     </button>
                     <button
                       className={mode === 'nav' ? 'active' : ''}
                       onClick={() => setMode('nav')}
-                      title="Mode Navigation : tester le menu (scroll, survol, clics)"
+                      title={ui('Mode Navigation : tester le menu (scroll, survol, clics)', 'Navigation mode: try the menu (scroll, hover, clicks)')}
                     >
                       ▶ Navigation
                     </button>
@@ -250,7 +255,7 @@ export default function App() {
                           className="icon-button"
                           onClick={undo}
                           disabled={!doc || doc.past.length === 0}
-                          title="Annuler (Ctrl+Z)"
+                          title={ui('Annuler (Ctrl+Z)', 'Undo (Ctrl+Z)')}
                         >
                           ↩
                         </button>
@@ -258,7 +263,7 @@ export default function App() {
                           className="icon-button"
                           onClick={redo}
                           disabled={!doc || doc.future.length === 0}
-                          title="Rétablir (Ctrl+Shift+Z)"
+                          title={ui('Rétablir (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')}
                         >
                           ↪
                         </button>
@@ -270,13 +275,13 @@ export default function App() {
                         onChange={(e) => {
                           if (e.target.value) handleAddLayer(e.target.value as LayerType)
                         }}
-                        title="Ajouter un layer"
+                        title={ui('Ajouter un layer', 'Add a layer')}
                       >
-                        <option value="">+ Ajouter…</option>
+                        <option value="">{ui('+ Ajouter…', '+ Add…')}</option>
                         <option value="image">Image</option>
-                        <option value="text">Texte</option>
-                        <option value="container">Conteneur Flex</option>
-                        <option value="viewport">Viewport (scroll)</option>
+                        <option value="text">{ui('Texte', 'Text')}</option>
+                        <option value="container">{ui('Conteneur Flex', 'Flex container')}</option>
+                        <option value="viewport">{ui('Viewport (scroll)', 'Viewport (scrolling)')}</option>
                         <option value="tilemap">Tilemap</option>
                         <option value="ninepatch">Ninepatch</option>
                       </select>
@@ -285,7 +290,7 @@ export default function App() {
                         <button
                           className="icon-button danger"
                           onClick={() => deleteLayer(selectedLayerId)}
-                          title="Supprimer le layer (Suppr)"
+                          title={ui('Supprimer le layer (Suppr)', 'Delete the layer (Del)')}
                         >
                           🗑
                         </button>
@@ -307,7 +312,7 @@ export default function App() {
                   </label>
                   <label className="toolbar-label">
                     <input type="checkbox" checked={showGrid} onChange={toggleGrid} />
-                    Grille
+                    {ui('Grille', 'Grid')}
                   </label>
 
                   <ViewSelector />
@@ -321,13 +326,19 @@ export default function App() {
                       disabled={saving || hasBlockingErrors}
                       title={
                         hasBlockingErrors
-                          ? `Corrigez les ${doc?.validation.errors.length} erreur(s) de validation avant de publier`
+                          ? ui(
+                            `Corrigez les ${doc?.validation.errors.length} erreur(s) de validation avant de publier`,
+                            `Fix the ${doc?.validation.errors.length} validation error(s) before publishing`,
+                          )
                           : doc?.dirty
-                            ? 'Enregistre puis publie le staging Typewriter en production'
-                            : 'Publier le staging Typewriter en production'
+                            ? ui(
+                                'Enregistre puis publie le staging Typewriter en production',
+                                'Saves, then publishes the Typewriter staging to production',
+                              )
+                            : ui('Publier le staging Typewriter en production', 'Publish the Typewriter staging to production')
                       }
                     >
-                      Publier
+                      {ui('Publier', 'Publish')}
                     </button>
                   </div>
                 </div>
@@ -338,10 +349,10 @@ export default function App() {
                   <span>⚠ {saveError}</span>
                   <button
                     className="icon-button small"
-                    title="Recharger l'entry depuis le serveur (abandonne les modifications locales)"
+                    title={ui("Recharger l'entry depuis le serveur (abandonne les modifications locales)", 'Reload the entry from the server (discards local changes)')}
                     onClick={() => void reloadDoc()}
                   >
-                    Recharger
+                    {ui('Recharger', 'Reload')}
                   </button>
                 </div>
               )}
@@ -350,26 +361,41 @@ export default function App() {
                 <div className="dialog-backdrop" role="presentation">
                   <div className="dialog dialog-small" role="dialog" aria-modal="true" aria-labelledby="publish-dialog-title">
                     <div className="dialog-header">
-                      <h2 id="publish-dialog-title">Confirmer la publication</h2>
-                      <button className="icon-button" onClick={() => setPublishConfirmationOpen(false)} aria-label="Fermer">
+                      <h2 id="publish-dialog-title">{ui('Confirmer la publication', 'Confirm publishing')}</h2>
+                      <button className="icon-button" onClick={() => setPublishConfirmationOpen(false)} aria-label={ui('Fermer', 'Close')}>
                         ✕
                       </button>
                     </div>
                     <p className="panel-info">
-                      Cette action publie toutes les pages du staging Typewriter, pas uniquement le menu sélectionné.
+                      {ui(
+                        'Cette action publie toutes les pages du staging Typewriter, pas uniquement le menu sélectionné.',
+                        'This publishes every page of the Typewriter staging, not only the selected menu. The editor restarts afterwards.',
+                      )}
                     </p>
                     <p>
-                      <strong>{pageCount}</strong> page{pageCount === 1 ? '' : 's'} ·{' '}
-                      <strong>{entryCount}</strong> entrée{entryCount === 1 ? '' : 's'} concernée{entryCount === 1 ? '' : 's'}.
+                      {isPublicProfile() ? (
+                        <>
+                          <strong>{pageCount}</strong> page{pageCount === 1 ? '' : 's'} ·{' '}
+                          <strong>{entryCount}</strong> entr{entryCount === 1 ? 'y' : 'ies'} affected.
+                        </>
+                      ) : (
+                        <>
+                          <strong>{pageCount}</strong> page{pageCount === 1 ? '' : 's'} ·{' '}
+                          <strong>{entryCount}</strong> entrée{entryCount === 1 ? '' : 's'} concernée{entryCount === 1 ? '' : 's'}.
+                        </>
+                      )}
                     </p>
                     {doc?.dirty && (
                       <p className="panel-info">
-                        Les modifications locales du menu courant seront enregistrées et validées avant la publication.
+                        {ui(
+                          'Les modifications locales du menu courant seront enregistrées et validées avant la publication.',
+                          'Local changes to the current menu are saved and validated before publishing.',
+                        )}
                       </p>
                     )}
                     <div className="dialog-actions">
                       <button className="publish-button" onClick={() => setPublishConfirmationOpen(false)}>
-                        Annuler
+                        {ui('Annuler', 'Cancel')}
                       </button>
                       <button
                         className="save-button"
@@ -379,7 +405,7 @@ export default function App() {
                           void publish()
                         }}
                       >
-                        Publier toutes les pages
+                        {ui('Publier toutes les pages', 'Publish all pages')}
                       </button>
                     </div>
                   </div>
@@ -388,7 +414,7 @@ export default function App() {
 
               {liveCompile && compileWarnings.length > 0 && (
                 <div className="compile-warnings">
-                  <strong>Titre compilé — {compileWarnings.length} avertissement(s) :</strong>
+                  <strong>{ui('Titre compilé', 'Compiled title')} — {compileWarnings.length} {ui('avertissement(s)', 'warning(s)')} :</strong>
                   <ul>
                     {compileWarnings.map((warning, index) => (
                       <li key={index}>{warning}</li>
@@ -401,11 +427,17 @@ export default function App() {
                 <div className="migration-banner">
                   <span>
                     {doc.migrationReason === 'ghostSlots'
-                      ? "Ce menu est encore à l'ancien format : ses slots vivent dans les calques décoratifs. La migration les rattache au vrai layoutPool."
-                      : "Ce menu n'a jamais été ouvert ici : ses slots n'ont pas d'identifiant d'éditeur, donc aucun n'est sélectionnable. La migration les pose sans rien changer au rendu."}
+                      ? ui(
+                          "Ce menu est encore à l'ancien format : ses slots vivent dans les calques décoratifs. La migration les rattache au vrai layoutPool.",
+                          'This menu is still in the old format: its slots live in the decorative layers. Migration attaches them to the real layoutPool.',
+                        )
+                      : ui(
+                          "Ce menu n'a jamais été ouvert ici : ses slots n'ont pas d'identifiant d'éditeur, donc aucun n'est sélectionnable. La migration les pose sans rien changer au rendu.",
+                          'This menu was never opened here: its slots have no editor id, so none can be selected. Migration adds them without changing the rendering.',
+                        )}
                   </span>
                   <button onClick={() => void migrateDoc()} disabled={saving}>
-                    Migrer vers le modèle unifié
+                    {ui('Migrer vers le modèle unifié', 'Migrate to the unified model')}
                   </button>
                 </div>
               )}
@@ -413,10 +445,10 @@ export default function App() {
               {migrationReport && (
                 <div className="migration-report">
                   <span>
-                    Migration terminée : {migrationReport.backfilled} id(s) ajoutés,{' '}
-                    {migrationReport.removed} slot(s) fantôme(s) supprimé(s)
+                    {ui('Migration terminée', 'Migration done')} : {migrationReport.backfilled} {ui('id(s) ajoutés', 'id(s) added')},{' '}
+                    {migrationReport.removed} {ui('slot(s) fantôme(s) supprimé(s)', 'ghost slot(s) removed')}
                     {migrationReport.orphans.length > 0 &&
-                      ` — ${migrationReport.orphans.length} orphelin(s) à arbitrer : ${migrationReport.orphans
+                      ` — ${migrationReport.orphans.length} ${ui('orphelin(s) à arbitrer', 'orphan(s) to resolve')} : ${migrationReport.orphans
                         .map((orphan) => `${orphan.name} (slot ${orphan.slot})`)
                         .join(', ')}`}
                   </span>
@@ -426,7 +458,7 @@ export default function App() {
 
               {doc && doc.validation.errors.length > 0 && (
                 <div className="validation-errors">
-                  <strong>{doc.validation.errors.length} erreur(s) de validation :</strong>
+                  <strong>{doc.validation.errors.length} {ui('erreur(s) de validation', 'validation error(s)')} :</strong>
                   <ul>
                     {doc.validation.errors.map((issue, index) => (
                       <li key={`${issue.code}-${index}`}>
@@ -439,7 +471,7 @@ export default function App() {
 
               {doc && doc.validation.warnings.length > 0 && (
                 <div className="compile-warnings">
-                  <strong>{doc.validation.warnings.length} avertissement(s) du serveur :</strong>
+                  <strong>{doc.validation.warnings.length} {ui('avertissement(s) du serveur', 'server warning(s)')} :</strong>
                   <ul>
                     {doc.validation.warnings.map((issue, index) => (
                       <li key={`${issue.code}-${index}`}>
@@ -452,8 +484,10 @@ export default function App() {
 
               {!doc && (
                 <p className="panel-info loading-notice">
-                  Chargement du menu… l’aperçu, la validation et l’état de migration ne sont pas
-                  encore ceux de ce menu.
+                  {ui(
+                    'Chargement du menu… l’aperçu, la validation et l’état de migration ne sont pas encore ceux de ce menu.',
+                    'Loading the menu… the preview, validation and migration state are not this menu’s yet.',
+                  )}
                 </p>
               )}
 
@@ -463,7 +497,7 @@ export default function App() {
             </div>
           ) : (
             <div className="canvas-placeholder">
-              <p className="hint">Sélectionnez un menu dans le panneau de gauche.</p>
+              <p className="hint">{ui('Sélectionnez un menu dans le panneau de gauche.', 'Select a menu in the left panel.')}</p>
             </div>
           )}
         </main>
@@ -499,13 +533,13 @@ export default function App() {
                 Menu
               </button>
               <button className={rightTab === 'fields' ? 'active' : ''} onClick={() => setRightTab('fields')}>
-                Champs
+                {ui('Champs', 'Fields')}
               </button>
               <button className={rightTab === 'decor' ? 'active' : ''} onClick={() => setRightTab('decor')}>
-                Décor
+                {ui('Décor', 'Decor')}
               </button>
               <button className={rightTab === 'states' ? 'active' : ''} onClick={() => setRightTab('states')}>
-                États
+                {ui('États', 'States')}
               </button>
             </div>
             {/* Un livre n'a pas de case : l'onglet Slot n'a rien à y montrer, ses pages si. */}

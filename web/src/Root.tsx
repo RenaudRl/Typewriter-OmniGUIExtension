@@ -1,0 +1,53 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import App from './App'
+import { LoginScreen } from './components/LoginScreen'
+import { resolveEntry, type Entry } from './net/entryGate'
+import { getProfile, onProfileChange, usesSessionAuth } from './net/health'
+import { wsClient } from './net/wsClient'
+import { useEditorStore } from './state/editorStore'
+
+let entryOnce: Promise<Entry> | null = null
+
+/** Once per page load: the link code is consumed by the first call, a remount (StrictMode) must not ask again. */
+function firstEntry(): Promise<Entry> {
+  entryOnce ??= resolveEntry({ win: window, fetchImpl: fetch.bind(globalThis) })
+  return entryOnce
+}
+
+/**
+ * What the page shows before and around the editor: nothing while the server is being asked which profile it is, the
+ * sign-in screen when a public server has no session for this browser, then the editor. The editor stays mounted
+ * when a session ends (1008 or a 401): the sign-in screen covers it, and reconnecting brings it back as it was.
+ */
+export default function Root() {
+  const [entry, setEntry] = useState<Entry | null>(null)
+  const connection = useEditorStore((s) => s.connection)
+  const profile = useSyncExternalStore(onProfileChange, getProfile)
+
+  useEffect(() => {
+    let cancelled = false
+    void firstEntry().then((resolved) => {
+      if (!cancelled) setEntry(resolved)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (profile.kind !== 'public') return
+    document.title = 'OmniGUI Editor'
+    document.documentElement.lang = 'en'
+  }, [profile])
+
+  if (!entry) return null
+  if (entry.phase === 'login') return <LoginScreen notice={entry.notice} onSignedIn={() => setEntry({ phase: 'ready' })} />
+  return (
+    <>
+      <App />
+      {usesSessionAuth() && connection === 'unauthorized' && (
+        <LoginScreen notice={null} onSignedIn={() => wsClient.connect()} />
+      )}
+    </>
+  )
+}

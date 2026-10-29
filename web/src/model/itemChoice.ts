@@ -11,6 +11,8 @@
  * écrire un item que la désérialisation refuse.
  */
 
+import { isPublicProfile } from '../net/health'
+
 export type ItemSource = 'vanilla' | 'craftengine' | 'catalog'
 
 export interface ItemChoice {
@@ -109,6 +111,13 @@ export function isCatalogId(raw: string): boolean {
 
 /** Vrai quand le blueprint (la forme d'un `Var`) décrit un `Item`. */
 export function isItemVarShape(shape: unknown): boolean {
+  // The public host has no `btc_item` (BTC catalogue): an Item there is `custom_item` and its siblings.
+  const needsBtcItem = !isPublicProfile()
   return isNode(shape) && shape.kind === 'algebraic' && isNode(shape.cases)
-    && 'custom_item' in shape.cases && 'btc_item' in shape.cases
+    && 'custom_item' in shape.cases && (!needsBtcItem || 'btc_item' in shape.cases)
+}
+
+/** Cases of an algebraic value the public editor never offers: `btc_item` is a BTC-only concept. */
+export function isHiddenCase(caseName: string): boolean {
+  return isPublicProfile() && caseName === 'btc_item'
 }
