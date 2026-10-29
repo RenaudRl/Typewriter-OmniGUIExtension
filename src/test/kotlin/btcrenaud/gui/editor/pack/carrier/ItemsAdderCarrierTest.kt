@@ -40,7 +40,7 @@ class ItemsAdderCarrierTest {
         return GuiPackContent(files, emptyMap())
     }
 
-    private fun carrier() = ItemsAdderCarrier { data }
+    private fun carrier() = ItemsAdderCarrier(dataFolder = { data })
 
     @Test
     fun `the assets land in the resource pack folder of the omnigui namespace, the stamp with them`() {
@@ -230,6 +230,81 @@ class ItemsAdderCarrierTest {
         assertEquals(0, Files.list(real).use { it.count() })
     }
 
+    // ─── Release: another pack ships the GUI now ─────────────────────────────
+
+    @Test
+    fun `release takes out the files OmniGUI wrote, the manifest and the folders left empty, and keeps the others`() {
+        sync("assets/gui/font/a.json" to "a", "assets/gui/lang/en.json" to "b")
+        val theirs = root.resolve("assets/gui/font/theirs.json").also { Files.writeString(it, "theirs") }
+        val stamp = root.resolve(PackFingerprint.PATH)
+        assertTrue(Files.isRegularFile(stamp))
+
+        assertTrue(ItemsAdderCarrier.release(root) { warnings += it })
+
+        assertFalse(Files.exists(root.resolve("assets/gui/font/a.json")))
+        assertFalse(Files.exists(root.resolve("assets/gui/lang")), "the folder it left empty goes too")
+        assertFalse(Files.exists(stamp))
+        assertFalse(Files.exists(root.resolve(ItemsAdderCarrier.MANIFEST)))
+        assertEquals("theirs", Files.readString(theirs), "a file that is not in the manifest stays")
+    }
+
+    @Test
+    fun `release with no manifest touches nothing`() {
+        val theirs = root.resolve("assets/mine/x.png").also {
+            Files.createDirectories(it.parent)
+            Files.writeString(it, "theirs")
+        }
+
+        assertFalse(ItemsAdderCarrier.release(root) { warnings += it })
+
+        assertEquals("theirs", Files.readString(theirs))
+    }
+
+    @Test
+    fun `a folder that was released can carry the pack again`() {
+        sync("assets/gui/font/a.json" to "a")
+        ItemsAdderCarrier.release(root) { warnings += it }
+
+        assertTrue(sync("assets/gui/font/a.json" to "a"), warnings.toString())
+    }
+
+    @Test
+    fun `release does not delete through a folder that is a link`() {
+        sync("assets/gui/font/a.json" to "ours")
+        val outside = data.resolve("outside-dir").also { Files.createDirectories(it) }
+        Files.writeString(outside.resolve("a.json"), "keep")
+        val folder = root.resolve("assets/gui/font")
+        folder.toFile().deleteRecursively()
+        if (!tryLink(folder, outside)) return // see above
+
+        ItemsAdderCarrier.release(root) { warnings += it }
+
+        assertEquals("keep", Files.readString(outside.resolve("a.json")))
+        assertTrue(warnings.any { "symbolic link" in it }, warnings.toString())
+    }
+
+    // ─── A path the guard refuses is said, once ──────────────────────────────
+
+    @Test
+    fun `an asset path with a colon is warned about, not silently dropped`() {
+        sync("assets/gui/font/a:b.json" to "x", "assets/gui/font/ok.json" to "ok")
+
+        assertTrue(warnings.any { "a:b.json" in it }, warnings.toString())
+        assertTrue(Files.isRegularFile(root.resolve("assets/gui/font/ok.json")))
+    }
+
+    @Test
+    fun `the carrier says a refused path once, however many builds publish it`() {
+        val said = mutableListOf<String>()
+        val carrier = ItemsAdderCarrier({ data }, { said += it })
+        val content = content("assets/gui/font/a:b.json" to "x")
+
+        carrier.publish(content)
+        carrier.publish(content)
+
+        assertEquals(1, said.count { "a:b.json" in it }, said.toString())
+    }
+
     /** A symbolic link, or on Windows without the privilege a junction (directories only: it is not a symbolic link, the guard must still see it). */
     private fun tryLink(link: Path, target: Path, junctionOk: Boolean = true): Boolean = try {
         Files.createSymbolicLink(link, target)
@@ -245,7 +320,7 @@ class ItemsAdderCarrierTest {
 
     @Test
     fun `without the ItemsAdder folder nothing is written and nothing is read`() {
-        val missing = ItemsAdderCarrier { null }
+        val missing = ItemsAdderCarrier(dataFolder = { null })
         missing.publish(content("assets/a.json" to "{}"))
         assertNull(missing.builtFingerprint())
         assertContentEquals(emptyList<Path>(), Files.list(data).use { it.toList() })

@@ -33,12 +33,16 @@ import java.nio.file.StandardCopyOption
  */
 class ItemsAdderCarrier(
     private val dataFolder: () -> Path? = { PluginProbe.dataFolder(PLUGIN_NAME) },
+    private val warn: (String) -> Unit = { logger.warning(it) },
 ) : PackCarrier {
 
     override val name = PLUGIN_NAME
     override val rebuildCommand = "iazip"
 
     private var listener: Listener? = null
+
+    /** A load publishes at each build: a problem with one path is said once, not at every reload of the page. */
+    private val warned = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     override fun open(plugin: Plugin, zip: Path, onBuilt: () -> Unit) {
         val registered = object : Listener {
@@ -50,8 +54,8 @@ class ItemsAdderCarrier(
     }
 
     override fun publish(content: GuiPackContent) {
-        val data = dataFolder() ?: return logger.warning("[GUI] ItemsAdder data folder not found: the GUI pack was not handed over.")
-        val changed = sync(data.resolve("contents").resolve(CONTENT_FOLDER).resolve("resourcepack"), content.files)
+        val data = dataFolder() ?: return warn("[GUI] ItemsAdder data folder not found: the GUI pack was not handed over.")
+        val changed = sync(contentRoot(data), content.files) { if (warned.add(it)) warn(it) }
         if (changed) logger.info("[GUI] GUI pack files updated in ItemsAdder's contents/$CONTENT_FOLDER.")
     }
 
@@ -70,6 +74,47 @@ class ItemsAdderCarrier(
 
         /** Lists, one relative path per line, the files OmniGUI wrote under the root: only those are ever replaced or deleted. */
         const val MANIFEST = ".omnigui-owned"
+
+        /** The folder OmniGUI drops its files in, under the data folder of ItemsAdder. */
+        fun contentRoot(itemsAdderData: Path): Path = itemsAdderData.resolve("contents").resolve(CONTENT_FOLDER).resolve("resourcepack")
+
+        /**
+         * Takes the files OmniGUI dropped out of [root], for a load where another pack ships the GUI: only the ones the
+         * manifest lists, through the same link guard as [sync], then the manifest and the folders left empty. A file that
+         * is not in the manifest stays. Returns whether a file was deleted.
+         */
+        fun release(root: Path, warn: (String) -> Unit = { logger.warning(it) }): Boolean {
+            val manifest = root.resolve(MANIFEST)
+            if (Files.isSymbolicLink(root) || !Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS)) return false
+            var deleted = 0
+            for (path in Files.readAllLines(manifest, StandardCharsets.UTF_8).filter { it.isNotBlank() }) {
+                val target = PackPathGuard.resolveUnder(root, path) ?: continue
+                if (!reachesNoLink(root, target)) {
+                    warn("[GUI] $path leads through a symbolic link: not deleted.")
+                    continue
+                }
+                if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) continue
+                Files.delete(target)
+                deleted++
+                pruneEmpty(root, target.parent)
+            }
+            Files.delete(manifest)
+            return deleted > 0
+        }
+
+        /** Deletes [folder], then its parents, while they are empty and below [root]. */
+        private fun pruneEmpty(root: Path, folder: Path?) {
+            val base = root.toAbsolutePath().normalize()
+            var current = folder
+            while (current != null && current != base && current.startsWith(base)) {
+                try {
+                    Files.delete(current)
+                } catch (_: java.nio.file.DirectoryNotEmptyException) {
+                    return
+                }
+                current = current.parent
+            }
+        }
 
         /**
          * Makes the `assets/` files of [files] (the stamp included) present under [root], writing only what differs
@@ -97,7 +142,12 @@ class ItemsAdderCarrier(
             val owned = LinkedHashSet<String>()
             val writes = ArrayList<Pair<Path, ByteArray>>()
             for ((path, bytes) in wanted) {
-                val target = PackPathGuard.resolveUnder(root, path) ?: continue
+                val target = PackPathGuard.resolveUnder(root, path)
+                if (target == null) {
+                    // The guard refuses a ':' or a backslash too: such an asset would never reach ItemsAdder's folder.
+                    warn("[GUI] '$path' is not a path that can be dropped in ItemsAdder's folder (it leaves it, or holds ':', a backslash or a null character): not written.")
+                    continue
+                }
                 if (!reachesNoLink(root, target)) {
                     warn("[GUI] $path leads through a symbolic link: not written.")
                     continue

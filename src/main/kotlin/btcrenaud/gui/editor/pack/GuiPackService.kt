@@ -2,8 +2,11 @@ package btcrenaud.gui.editor.pack
 
 import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.editor.assets.StandalonePackGenerator
+import btcrenaud.gui.editor.pack.carrier.GlyphLoadEvents
+import btcrenaud.gui.editor.pack.carrier.ItemsAdderCarrier
 import btcrenaud.gui.editor.pack.carrier.PackCarrier
 import btcrenaud.gui.editor.pack.carrier.PackCarriers
+import btcrenaud.gui.resourcepack.PluginProbe
 import btcrenaud.gui.resourcepack.ResourcePackProvider
 import btcrenaud.gui.resourcepack.ResourcePackRegistry
 import btcrenaud.gui.resourcepack.adapters.CraftEngineRPAdapter
@@ -76,6 +79,9 @@ object GuiPackService : Listener {
         val selectCarrier: (PackSettings) -> PackCarrier?,
         val dispatch: (Plugin, String) -> Unit,
     ) {
+        /** Holds the registrations for the moment ItemsAdder and CraftEngine have loaded their data. */
+        val glyphReloads: Listener = object : Listener {}
+
         /** Decides what to do about the pack plugin's pack; null with no carrier. */
         var cycle: PackRebuildCycle? = null
 
@@ -187,7 +193,13 @@ object GuiPackService : Listener {
         running = current
         current.glyphs.forEach(GuiTitleTags.registry::register)
         // No server to register on in the unit tests.
-        if (Bukkit.getServer() != null) Bukkit.getPluginManager().registerEvents(this, plugin)
+        if (Bukkit.getServer() != null) {
+            Bukkit.getPluginManager().registerEvents(this, plugin)
+            // Their glyphs load after they are enabled: read them again then, not only at the next build.
+            GlyphLoadEvents.register(plugin, current.glyphReloads, onLoaded = {
+                current.scope.launch { if (running === current) refreshGlyphs(current) }
+            })
+        }
         return current.scope.launch { rebuild(current) }
     }
 
@@ -196,6 +208,7 @@ object GuiPackService : Listener {
         val current = running ?: return
         running = null
         HandlerList.unregisterAll(this)
+        HandlerList.unregisterAll(current.glyphReloads)
         scheduledRebuild?.let { task ->
             scheduledRebuild = null
             if (task.cancel() == ScheduledTask.CancelledState.CANCELLED_BY_CALLER) rebuildOwed.set(true)
@@ -267,6 +280,7 @@ object GuiPackService : Listener {
 
     private fun rebuild(current: Running) {
         try {
+            releaseItemsAdderFiles(current)
             // Until the rebuild is done the host serves what the previous load wrote, not a 503.
             publishOnDisk(current)
             refreshGlyphs(current)
@@ -336,6 +350,23 @@ object GuiPackService : Listener {
         val zip = current.onDisk ?: return null
         logger.warning("[GUI] The resource pack could not be rebuilt: the one already on disk stays hosted.")
         return StandalonePackGenerator.Generated(zip, changed = false)
+    }
+
+    /**
+     * A load where ItemsAdder does not carry the pack: the files an earlier load dropped in its folder are taken out,
+     * so that it stops shipping them. Nothing is done when ItemsAdder is gone (its folder is not read any more). The
+     * admin runs `iazip` for its pack to follow; a rebuild would send the pack again to every player online.
+     */
+    private fun releaseItemsAdderFiles(current: Running) {
+        if (current.carrier is ItemsAdderCarrier) return
+        val data = PluginProbe.dataFolder(ItemsAdderCarrier.PLUGIN_NAME) ?: return
+        try {
+            if (ItemsAdderCarrier.release(ItemsAdderCarrier.contentRoot(data))) {
+                logger.info("[GUI] The GUI files were taken out of ItemsAdder's contents/${ItemsAdderCarrier.CONTENT_FOLDER}: run /iazip so its pack follows.")
+            }
+        } catch (failure: IOException) {
+            logger.warning("[GUI] The GUI files could not be taken out of ItemsAdder's folder: $failure")
+        }
     }
 
     /** Reads again the glyphs of the pack plugins that are enabled. */
