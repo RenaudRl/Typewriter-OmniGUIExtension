@@ -262,6 +262,7 @@ object TextAlphabets {
      * Reads [keys] in the background, so the first title that opens finds its alphabets in memory.
      * [source] is where they are read from: the CraftEngine packs unless a test says otherwise.
      */
+    @JvmOverloads // keeps the pre-`source` JVM signature for extensions compiled against it
     fun warmUp(keys: Collection<Key>, source: AlphabetSource = CraftEnginePackRoots) {
         keys.filter { it != VanillaAlphabet.KEY && !loaded.containsKey(it) && attempted.add(it) }
             .forEach { key -> scope.launch { load(key, source) } }

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Behaviour changes (menu states)
+
+- When no state of a menu passes, the menu shows its base layout: the former fallback to the `default`
+  state, or to the first state, is gone. A menu that relied on it must declare a state without condition.
+- A condition that cannot be decided is false: unknown operator, fact not found (or ambiguous by name),
+  `HAS_PERMISSION` with a blank key, or a `not(...)` around an unreadable condition. A menu using `LT` or
+  `NEQ` on a fact that was renamed used to open on the value 0; it now stays closed. Note that a slot
+  permission gate with a blank key still admits everyone.
+
+### Fixes
+
+- PlaceholderAPI values inserted into menu text are escaped, so a value containing `<` can no longer inject
+  MiniMessage tags. A placeholder meant to return MiniMessage inside a tag argument
+  (e.g. `<hover:show_text:'%x%'>`) is now shown literally.
+- Nine-patch generation skips a faulty page or layer and keeps generating the others; the editor rejects
+  non-object insets and a non-text mode.
+
 ## 0.20 — 2026-10-15
 
 ### Fixes

@@ -57,10 +57,15 @@ object NinePatchAssetGenerator {
                 stream.filter { it.fileName.toString().endsWith(".json") }.forEach { pageFile ->
                     // One page at a time: a faulty page is reported and skipped, the others are still generated.
                     runCatching { generated += generatePage(pageFile, outputDir, registry, warn) }
-                        .onFailure { warn("[GUI-Editor] Nine-patch generation skipped page ${pageFile.fileName}: $it") }
+                        .onFailure {
+                            if (it is Error) throw it
+                            warn("[GUI-Editor] Nine-patch generation skipped page ${pageFile.fileName}: $it")
+                        }
                 }
             }
         }.onFailure {
+            // OOM and linkage errors are not page faults: let them reach the caller.
+            if (it is Error) throw it
             warn("[GUI-Editor] Nine-patch generation failed: ${it.message}")
         }
         return generated
@@ -76,7 +81,10 @@ object NinePatchAssetGenerator {
             val layers = entry.get("_visual_layers")?.takeIf { it.isJsonArray }?.asJsonArray ?: return@forEach
             walkLayers(layers) { layer ->
                 val written = runCatching { generateLayer(layer, entryId, outputDir, registry, warn) }
-                    .onFailure { warn("[GUI-Editor] Nine-patch skipped in entry $entryId: $it") }
+                    .onFailure {
+                        if (it is Error) throw it
+                        warn("[GUI-Editor] Nine-patch skipped in entry $entryId: $it")
+                    }
                     .getOrDefault(false)
                 if (written) generated++
             }
