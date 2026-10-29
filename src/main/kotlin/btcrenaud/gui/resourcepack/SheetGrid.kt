@@ -1,5 +1,6 @@
 package btcrenaud.gui.resourcepack
 
+import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
@@ -28,6 +29,18 @@ data class SheetGrid(val rows: Int, val columns: Int) {
         val cellHeight = image.height / rows.coerceAtLeast(1)
         if (cellWidth <= 0 || cellHeight <= 0) return png
         val cell = image.getSubimage(0, 0, cellWidth, cellHeight)
-        return ByteArrayOutputStream().also { ImageIO.write(cell, "png", it) }.toByteArray()
+        return encode(cell) ?: encode(toArgb(cell)) ?: png
     }
+
+    // ImageIO.write answers false, writing nothing, when no PNG writer takes the image type (a custom grey + alpha
+    // sheet): the route then served an empty 200.
+    private fun encode(image: BufferedImage): ByteArray? {
+        val out = ByteArrayOutputStream()
+        return if (ImageIO.write(image, "png", out) && out.size() > 0) out.toByteArray() else null
+    }
+
+    private fun toArgb(image: BufferedImage): BufferedImage =
+        BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_ARGB).also { argb ->
+            argb.createGraphics().apply { drawImage(image, 0, 0, null); dispose() }
+        }
 }
