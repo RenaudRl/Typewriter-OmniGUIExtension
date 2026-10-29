@@ -168,7 +168,7 @@ class EditorSettingsTest {
             settings = assertNotNull(load())
             val token = yaml().getString(EditorNames.KEY_AUTH_TOKEN)!!
             val port = ServerSocket(0).use { it.localPort }
-            EditorHost(settings.copy(port = port, publicBase = java.net.URI("http://127.0.0.1:$port"))).use { host ->
+            EditorHost(settings.copy(port = port, publicBase = java.net.URI("http://127.0.0.1:$port")), api = EditorFixture().api).use { host ->
                 host.start()
                 val http = RawHttp(port)
                 assertEquals(401, http.post("/api/session", """{"token":"${token.dropLast(1)}x"}""").status)

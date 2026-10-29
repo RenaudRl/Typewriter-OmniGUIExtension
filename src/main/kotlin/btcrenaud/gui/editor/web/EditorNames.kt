@@ -38,4 +38,10 @@ internal object EditorNames {
     const val SNIPPET_PREFIX = "content.omnigui.editor"
 
     const val CAPABILITY_AUTH_SESSION = "auth.session"
+
+    /** `POST /api/assets/custom/{id}`: the raw PNG of a custom image. */
+    const val CAPABILITY_ASSETS_UPLOAD = "assets.upload"
+
+    /** The `testMenuInGame` and `fetchOnlinePlayers` requests: open a staged menu on a connected player. */
+    const val CAPABILITY_TEST_IN_GAME = "menus.test-in-game"
 }

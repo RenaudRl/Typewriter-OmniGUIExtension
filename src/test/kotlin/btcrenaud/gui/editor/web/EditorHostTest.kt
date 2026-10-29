@@ -1,8 +1,14 @@
 package btcrenaud.gui.editor.web
 
-import btcrenaud.gui.GuiConstants
+import btcrenaud.gui.editor.assets.CustomAssetStoreTest
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.net.ServerSocket
 import java.net.Socket
+import javax.imageio.ImageIO
 import java.net.URI
 import java.net.URLClassLoader
 import java.util.jar.JarEntry
@@ -41,8 +47,11 @@ class EditorHostTest {
         allowedHostNames = setOf("localhost", "127.0.0.1", "[::1]"),
     )
 
+    private val fixture = EditorFixture(provider = FakeProvider(textures = mutableMapOf("fake:gui/icon" to png(1, 1))))
+
     private fun host(webRoot: ClassLoader = EMPTY_LOADER, maxInFlight: Int = EditorHost.MAX_IN_FLIGHT_REQUESTS): EditorHost =
-        EditorHost(settings(), sessions, SessionRateLimiter(clock = { now }), webRoot, maxInFlight).also { it.start(); started += it }
+        EditorHost(settings(), sessions, SessionRateLimiter(clock = { now }), webRoot, maxInFlight, api = fixture.api)
+            .also { it.start(); started += it }
 
     /** Bounded wait for an outcome the server reaches on its own threads. */
     private fun eventually(condition: () -> Boolean): Boolean {
@@ -77,7 +86,7 @@ class EditorHostTest {
         assertTrue(cookie.startsWith("omnigui_session="), cookie)
         listOf("HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=43200").forEach { assertTrue(it in cookie, "$it in $cookie") }
         assertFalse("Secure" in cookie, "no Secure flag over plain http")
-        assertEquals("""{"status":"ok","api":1,"authenticated":true,"capabilities":["auth.session"]}""", answer.body)
+        assertEquals("""{"status":"ok","api":1,"authenticated":true,"capabilities":["auth.session","assets.upload","menus.test-in-game"]}""", answer.body)
     }
 
     @Test
@@ -246,15 +255,107 @@ class EditorHostTest {
     }
 
     @Test
-    fun `cswsh - with both, the socket opens and echoes`() {
+    fun `cswsh - with both, the socket opens and a request is answered by the dispatcher`() {
+        fixture.seed()
         val host = host()
         val (answer, socket) = http.openSocket(http.ownOrigin, login(host))
         socket.use {
             assertEquals(101, answer.status)
-            RawHttp.writeText(it, "hello editor")
+            RawHttp.writeMessage(it, """{"id":"7","type":"fetchMenuList"}""")
+            val reply = JsonParser.parseString(RawHttp.readText(it)).asJsonObject
+            assertEquals("7", reply.get("id").asString)
+            assertTrue(reply.get("ok").asBoolean)
+            assertEquals("m1", reply.getAsJsonObject("data").getAsJsonArray("data")[0].asJsonObject.getAsJsonArray("entries")[0].asJsonObject.get("entryId").asString)
+        }
+    }
+
+    @Test
+    fun `socket - a broken request is answered with an error and the socket stays open`() {
+        val host = host()
+        val (_, socket) = http.openSocket(http.ownOrigin, login(host))
+        socket.use {
+            RawHttp.writeMessage(it, "not json")
+            assertEquals("Malformed JSON request", JsonParser.parseString(RawHttp.readText(it)).asJsonObject.get("error").asString)
+            RawHttp.writeMessage(it, "[".repeat(100_000))
+            assertEquals("Request nested too deeply", JsonParser.parseString(RawHttp.readText(it)).asJsonObject.get("error").asString)
+            RawHttp.writeMessage(it, """{"id":"1","type":"fetchVanillaOverrides"}""")
+            assertTrue(JsonParser.parseString(RawHttp.readText(it)).asJsonObject.get("ok").asBoolean)
+        }
+    }
+
+    @Test
+    fun `socket - a message sent in fragments reaches the dispatcher whole`() {
+        val host = host()
+        val (_, socket) = http.openSocket(http.ownOrigin, login(host))
+        val padding = "x".repeat(20_000)
+        val text = """{"id":"frag","type":"fetchVanillaOverrides","payload":{"pad":"$padding"}}""".toByteArray()
+        val third = text.size / 3
+        socket.use {
+            RawHttp.writeFrame(it, RawHttp.OPCODE_TEXT, false, text.copyOfRange(0, third))
+            RawHttp.writeFrame(it, RawHttp.OPCODE_CONTINUATION, false, text.copyOfRange(third, 2 * third))
+            RawHttp.writeFrame(it, RawHttp.OPCODE_CONTINUATION, true, text.copyOfRange(2 * third, text.size))
+            val reply = JsonParser.parseString(RawHttp.readText(it)).asJsonObject
+            assertEquals("frag", reply.get("id").asString)
+            assertTrue(reply.get("ok").asBoolean)
+        }
+    }
+
+    @Test
+    fun `socket - a message whose fragments add up beyond the limit closes the socket with 1009`() {
+        val host = host()
+        val (_, socket) = http.openSocket(http.ownOrigin, login(host))
+        socket.use {
+            RawHttp.writeFrame(it, RawHttp.OPCODE_TEXT, false, ByteArray(EditorHost.MAX_MESSAGE_BYTES - 100) { 'a'.code.toByte() })
+            RawHttp.writeFrame(it, RawHttp.OPCODE_CONTINUATION, true, ByteArray(1_000) { 'a'.code.toByte() })
             val (opcode, payload) = RawHttp.readFrame(it)
-            assertEquals(RawHttp.OPCODE_TEXT, opcode)
-            assertEquals("hello editor", String(payload))
+            assertEquals(RawHttp.OPCODE_CLOSE, opcode)
+            assertEquals(1009, RawHttp.closeCode(payload))
+        }
+    }
+
+    @Test
+    fun `socket - a text that is not UTF-8 closes the socket, it is not decoded into replacement characters`() {
+        val host = host()
+        val (_, socket) = http.openSocket(http.ownOrigin, login(host))
+        socket.use {
+            RawHttp.writeFrame(it, RawHttp.OPCODE_TEXT, true, byteArrayOf('{'.code.toByte(), 0xC3.toByte(), 0x28, '}'.code.toByte()))
+            val (opcode, payload) = RawHttp.readFrame(it)
+            assertEquals(RawHttp.OPCODE_CLOSE, opcode)
+            assertEquals(1007, RawHttp.closeCode(payload))
+        }
+    }
+
+    @Test
+    fun `socket - a publish is answered reloading, and written BEFORE the host stops`() {
+        lateinit var host: EditorHost
+        fixture.staging.publishBody = {
+            // What Typewriter's reload does: the extension stops, and the host with it, before publish() returns.
+            withContext(Dispatchers.IO) { host.close() }
+            Result.success("never read")
+        }
+        host = host()
+        val (_, socket) = http.openSocket(http.ownOrigin, login(host))
+        socket.use {
+            RawHttp.writeMessage(it, """{"id":"pub","type":"publish"}""")
+            val reply = JsonParser.parseString(RawHttp.readText(it)).asJsonObject
+            assertEquals("pub", reply.get("id").asString)
+            assertTrue(reply.getAsJsonObject("data").get("reloading").asBoolean, reply.toString())
+        }
+        assertTrue(eventually { runCatching { ServerSocket(port).close() }.isSuccess }, "the host was stopped after the reply")
+    }
+
+    @Test
+    fun `socket - an image added from another tab is pushed to every open editor`() {
+        val host = host()
+        val session = login(host)
+        val (_, watcher) = http.openSocket(http.ownOrigin, session)
+        watcher.use {
+            val upload = upload(session, "pushed", png(2, 2))
+            assertEquals(200, upload.status, upload.body)
+            val push = JsonParser.parseString(RawHttp.readText(it)).asJsonObject
+            assertEquals("guiAssetsUpdate", push.get("event").asString)
+            val ids = push.getAsJsonObject("data").getAsJsonArray("assets").map { asset -> asset.asJsonObject.get("id").asString }
+            assertTrue("standalone:custom/pushed" in ids, ids.toString())
         }
     }
 
@@ -394,15 +495,270 @@ class EditorHostTest {
     }
 
     @Test
-    fun `bounds - a socket frame over MAX_FRAME_PAYLOAD closes the socket with 1009 before its payload is read`() {
+    fun `bounds - a socket frame over MAX_MESSAGE_BYTES closes the socket with 1009 before its payload is read`() {
         val host = host()
         val (_, socket) = http.openSocket(http.ownOrigin, login(host))
         socket.use {
-            RawHttp.announceText(it, GuiConstants.MAX_FRAME_PAYLOAD + 1L)
+            RawHttp.announceText(it, EditorHost.MAX_MESSAGE_BYTES + 1L)
             val (opcode, payload) = RawHttp.readFrame(it)
             assertEquals(RawHttp.OPCODE_CLOSE, opcode)
             assertEquals(1009, RawHttp.closeCode(payload))
         }
+    }
+
+    // --- Textures et images ---------------------------------------------------------------------------------------
+
+    private fun cookie(session: String) = mapOf("Cookie" to "${EditorNames.SESSION_COOKIE}=$session")
+
+    private fun upload(session: String?, id: String, bytes: ByteArray, extra: Map<String, String> = emptyMap(), origin: String? = http.ownOrigin) =
+        http.send(
+            "POST",
+            "/api/assets/custom/$id",
+            headers = buildMap {
+                if (origin != null) put("Origin", origin)
+                put(EditorNames.REQUEST_HEADER, "1")
+                put("Content-Type", "image/png")
+                if (session != null) putAll(cookie(session))
+                putAll(extra)
+            },
+            body = bytes,
+        )
+
+    private val hostileTextureIds = listOf(
+        "../etc/passwd", "..", "%2e%2e", "%2e%2e/%2e%2e/secret", "fake:gui/../icon", "FAKE:GUI/ICON", "fake:gui/Icon",
+        "a".repeat(65), "", "fake:gui/icon%5C..%5Cx", "fake:gui/icon%00", "fake%20gui", "fake:gui/icon;x",
+    )
+
+    @Test
+    fun `textures - no session cookie is 401 and no provider is asked`() {
+        host()
+        assertEquals(401, http.send("GET", "/textures?id=fake:gui/icon").status)
+        assertEquals(401, http.send("GET", "/textures?id=fake:gui/icon", headers = cookie("forged")).status)
+        assertEquals(0, fixture.provider.textureLookups.get())
+    }
+
+    @Test
+    fun `textures - a valid id is served as a private png`() {
+        val session = login(host())
+
+        val answer = http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session))
+
+        assertEquals(200, answer.status)
+        assertEquals("image/png", answer.header("Content-Type"))
+        assertTrue(answer.header("Cache-Control")!!.startsWith("private"), answer.header("Cache-Control"))
+        assertEquals(1, fixture.provider.textureLookups.get())
+        // The id the editor builds (percent encoded) is the same id.
+        assertEquals(200, http.send("GET", "/textures?id=fake%3Agui%2Ficon", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `textures - an unknown id is 404`() {
+        val session = login(host())
+        assertEquals(404, http.send("GET", "/textures?id=fake:gui/missing", headers = cookie(session)).status)
+        assertEquals(404, http.send("GET", "/textures", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `textures - traversal, encoded dots, capitals and 65 characters are 404 and the loader is never called`() {
+        val session = login(host())
+        hostileTextureIds.forEach { id ->
+            val answer = http.send("GET", "/textures?id=$id", headers = cookie(session))
+            assertEquals(404, answer.status, "id=$id")
+        }
+        // The same ids in the path spelling.
+        listOf("/textures/../x", "/textures/%2e%2e/x", "//textures?id=fake:gui/icon", "/%74extures?id=fake:gui/icon").forEach { path ->
+            assertTrue(http.send("GET", path, headers = cookie(session)).status in setOf(404), path)
+        }
+        assertEquals(0, fixture.provider.textureLookups.get(), "no loader call for an id that cannot be one")
+    }
+
+    @Test
+    fun `textures - 64 characters are accepted, 65 are not`() {
+        val session = login(host())
+        fixture.provider.also { assertEquals(404, http.send("GET", "/textures?id=${"a".repeat(64)}", headers = cookie(session)).status) }
+        assertEquals(1, fixture.provider.textureLookups.get(), "64 characters reach the loader (and find nothing)")
+        assertEquals(404, http.send("GET", "/textures?id=${"a".repeat(65)}", headers = cookie(session)).status)
+        assertEquals(1, fixture.provider.textureLookups.get())
+    }
+
+    @Test
+    fun `textures - a foreign Origin is refused even with a valid cookie, and no CORS header is ever sent`() {
+        val session = login(host())
+
+        val foreign = http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session) + ("Origin" to "http://evil.com"))
+        val own = http.send("GET", "/textures?id=fake:gui/icon", headers = cookie(session) + ("Origin" to http.ownOrigin))
+        val noCookie = http.send("GET", "/textures?id=fake:gui/icon", headers = mapOf("Origin" to "http://evil.com"))
+
+        assertEquals(403, foreign.status)
+        assertEquals(200, own.status)
+        assertEquals(401, noCookie.status)
+        assertNull(foreign.header("Access-Control-Allow-Origin"))
+        assertNull(own.header("Access-Control-Allow-Origin"))
+        assertEquals(1, fixture.provider.textureLookups.get())
+    }
+
+    @Test
+    fun `textures - a foreign Host is 421 before anything`() {
+        val session = login(host())
+        assertEquals(421, http.send("GET", "/textures?id=fake:gui/icon", host = "evil.com", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `custom assets - the cookie is checked in the handler, whatever the spelling of the path`() {
+        val session = login(host())
+        fixture.customAssets.store("pic", png(2, 2))
+
+        assertEquals(401, http.send("GET", "/assets/custom/pic").status)
+        assertEquals(401, http.send("GET", "/assets/custom/pic", headers = cookie("forged")).status)
+        assertEquals(200, http.send("GET", "/assets/custom/pic", headers = cookie(session)).status)
+        listOf("//assets/custom/pic", "/assets/custom//pic", "/assets/./custom/pic", "/assets/custom/../custom/pic", "/%61ssets/custom/pic").forEach { path ->
+            assertTrue(http.send("GET", path).status in setOf(404, 401), "$path without a cookie")
+            assertEquals(404, http.send("GET", path, headers = cookie(session)).status, path)
+        }
+    }
+
+    @Test
+    fun `custom assets - a served image is private, a foreign Origin is refused`() {
+        val session = login(host())
+        fixture.customAssets.store("pic", png(2, 2))
+
+        val ok = http.send("GET", "/assets/custom/pic", headers = cookie(session))
+        assertEquals("image/png", ok.header("Content-Type"))
+        assertTrue(ok.header("Cache-Control")!!.startsWith("private"))
+        assertEquals(403, http.send("GET", "/assets/custom/pic", headers = cookie(session) + ("Origin" to "http://evil.com")).status)
+        assertEquals(401, http.send("GET", "/assets/custom/pic", headers = mapOf("Origin" to "http://evil.com")).status)
+    }
+
+    @Test
+    fun `custom assets - hostile and unknown names are 404`() {
+        val session = login(host())
+        listOf("..", "%2e%2e", "Pic", "a".repeat(65), "pic.png", "pic%00", "missing", "p%2fq").forEach { name ->
+            assertEquals(404, http.send("GET", "/assets/custom/$name", headers = cookie(session)).status, name)
+        }
+    }
+
+    // --- Envoi d'une image ------------------------------------------------------------------------------------------
+
+    @Test
+    fun `upload - without a session the body is never read`() {
+        host()
+        val started = System.nanoTime()
+        http.stalledPost("/api/assets/custom/pic", announcedLength = 1_000).use { assertEquals(401, http.readStatus(it)) }
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500, "answered before the body timeout")
+        assertEquals(401, upload(null, "pic", png(2, 2)).status)
+        assertEquals(401, upload("forged", "pic", png(2, 2)).status)
+        assertTrue(fixture.customAssets.listAssets().isEmpty())
+    }
+
+    @Test
+    fun `upload - a foreign Origin and a missing request header are refused by the guards`() {
+        val session = login(host())
+        assertEquals(403, upload(session, "pic", png(2, 2), origin = "http://evil.com").status)
+        assertEquals(403, upload(session, "pic", png(2, 2), origin = null).status)
+        val noHeader = http.send(
+            "POST", "/api/assets/custom/pic",
+            headers = mapOf("Origin" to http.ownOrigin, "Content-Type" to "image/png") + cookie(session),
+            body = png(2, 2),
+        )
+        assertEquals(403, noHeader.status)
+        assertTrue(fixture.customAssets.listAssets().isEmpty())
+    }
+
+    @Test
+    fun `upload - the id is 1 to 64 of lowercase letters, digits and underscore`() {
+        val session = login(host())
+        // A percent-encoded id is not a canonical path: it never reaches the route (404).
+        assertEquals(404, upload(session, "a%20b", png(2, 2)).status)
+        listOf("Pic", "a-b", "a".repeat(65), "a.b").forEach { id ->
+            val answer = upload(session, id, png(2, 2))
+            assertEquals(400, answer.status, id)
+            assertTrue("INVALID_NAME" in answer.body, answer.body)
+        }
+        assertEquals(200, upload(session, "a".repeat(64), png(2, 2)).status)
+        assertEquals(404, http.send("GET", "/api/assets/custom/", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `upload - a valid png is stored, listed and served back`() {
+        val session = login(host())
+
+        val answer = upload(session, "my_icon", png(4, 4))
+
+        assertEquals(200, answer.status, answer.body)
+        val json = JsonParser.parseString(answer.body).asJsonObject
+        assertTrue(json.get("success").asBoolean)
+        assertEquals("my_icon", json.get("name").asString)
+        assertEquals("standalone:custom/my_icon", json.get("id").asString)
+        assertEquals("/assets/custom/my_icon", json.get("previewUrl").asString)
+        assertTrue(java.nio.file.Files.isRegularFile(fixture.assetsDir.resolve("custom/my_icon.png")))
+        assertEquals(200, http.send("GET", "/assets/custom/my_icon", headers = cookie(session)).status)
+    }
+
+    @Test
+    fun `upload - what is not a png is 415 and nothing is stored`() {
+        val session = login(host())
+        listOf(ByteArray(0), "GIF89a....................".toByteArray(), ByteArray(10) { 1 }, png(2, 2).copyOf(23), "<svg/>".repeat(10).toByteArray()).forEach { body ->
+            val answer = upload(session, "bad", body)
+            assertEquals(415, answer.status, "${body.size} bytes")
+            assertTrue("NOT_PNG" in answer.body, answer.body)
+        }
+        assertTrue(fixture.customAssets.listAssets().isEmpty())
+    }
+
+    @Test
+    fun `upload - an image of 1 x 100000 is 422 on its header, and so is anything over 1024 x 1024`() {
+        val session = login(host())
+
+        val tall = upload(session, "tall", png(1, 100_000))
+        val wide = upload(session, "wide", png(1025, 1))
+        // A header alone, announcing 100000 x 100000, with nothing behind it: refused before the body is waited for.
+        val headerOnly = upload(session, "huge", CustomAssetStoreTest.header(100_000, 100_000))
+
+        listOf(tall, wide, headerOnly).forEach {
+            assertEquals(422, it.status, it.body)
+            assertTrue("BAD_DIMENSIONS" in it.body, it.body)
+        }
+        assertEquals(200, upload(session, "limit", png(1024, 1)).status)
+        assertEquals(listOf("limit.png"), fixture.customAssets.listAssets().map { it.fileName.toString() })
+    }
+
+    @Test
+    fun `upload - a body announced over 5 MiB is 413 without being read`() {
+        val session = login(host())
+        val started = System.nanoTime()
+
+        http.stalledPost("/api/assets/custom/big", announcedLength = 5 * 1024 * 1024 + 1, extra = cookie(session)).use {
+            assertEquals(413, http.readStatus(it))
+        }
+
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500, "answered from the header, not after waiting for the body")
+        assertTrue(fixture.customAssets.listAssets().isEmpty())
+    }
+
+    @Test
+    fun `upload - a png of exactly 5 MiB is accepted`() {
+        val session = login(host())
+        // Trailing bytes after IEND: the image is still a PNG for the header check, and only its size is in question.
+        val body = png(2, 2).let { it + ByteArray(5 * 1024 * 1024 - it.size) }
+        assertEquals(200, upload(session, "exact", body).status)
+    }
+
+    @Test
+    fun `upload - a body that never comes ends with 408`() {
+        val session = login(host())
+        val started = System.nanoTime()
+        http.stalledPost("/api/assets/custom/slow", announcedLength = 100, extra = cookie(session)).use { assertEquals(408, http.readStatus(it)) }
+        assertTrue((System.nanoTime() - started) / 1_000_000_000.0 < 4.5)
+        assertTrue(fixture.customAssets.listAssets().isEmpty())
+    }
+
+    @Test
+    fun `upload - a second image under a name that normalizes to the same file is 409`() {
+        val session = login(host())
+        fixture.customAssets.store("a b", png(2, 2))
+        val answer = upload(session, "a_b", png(4, 4))
+        assertEquals(409, answer.status, answer.body)
+        assertTrue("NAME_COLLISION" in answer.body)
     }
 
     // --- Front servi ----------------------------------------------------------------------------------------------
@@ -479,7 +835,7 @@ class EditorHostTest {
     @Test
     fun `front - health lists exactly what is served, and the legacy routes do not exist`() {
         val host = host()
-        assertEquals("""{"status":"ok","api":1,"authenticated":false,"capabilities":["auth.session"]}""", http.send("GET", "/api/health").body)
+        assertEquals("""{"status":"ok","api":1,"authenticated":false,"capabilities":["auth.session","assets.upload","menus.test-in-game"]}""", http.send("GET", "/api/health").body)
         val session = login(host)
         val health = http.send("GET", "/api/health", headers = mapOf("Cookie" to "${EditorNames.SESSION_COOKIE}=$session"))
         assertTrue(""""authenticated":true""" in health.body)
@@ -494,7 +850,7 @@ class EditorHostTest {
     @Test
     fun `reload - stop and restart three times on the same port, then the port is free`() {
         repeat(3) { round ->
-            EditorHost(settings(), webRoot = EMPTY_LOADER).use { host ->
+            EditorHost(settings(), webRoot = EMPTY_LOADER, api = fixture.api).use { host ->
                 host.start()
                 assertEquals(200, http.send("GET", "/api/health").status, "round $round")
             }
@@ -508,7 +864,7 @@ class EditorHostTest {
         val first = host()
         val session = login(first)
         first.close()
-        EditorHost(settings(), webRoot = EMPTY_LOADER).use { second ->
+        EditorHost(settings(), webRoot = EMPTY_LOADER, api = fixture.api).use { second ->
             second.start()
             val health = http.send("GET", "/api/health", headers = mapOf("Cookie" to "${EditorNames.SESSION_COOKIE}=$session"))
             assertTrue(""""authenticated":false""" in health.body)
@@ -517,7 +873,7 @@ class EditorHostTest {
 
     @Test
     fun `reload - a start on a busy port throws, and the same host starts once the port is free`() {
-        val host = EditorHost(settings(), webRoot = EMPTY_LOADER).also { started += it }
+        val host = EditorHost(settings(), webRoot = EMPTY_LOADER, api = fixture.api).also { started += it }
         ServerSocket(port, 0, java.net.InetAddress.getByName("127.0.0.1")).use {
             assertFailsWith<Exception> { host.start() }
         }
@@ -527,7 +883,7 @@ class EditorHostTest {
 
     @Test
     fun `secure cookie - an https public url sets a Secure __Host- cookie, and only that name is read`() {
-        val host = EditorHost(settings(publicBase = "https://editor.example.com"), sessions, webRoot = EMPTY_LOADER).also { it.start(); started += it }
+        val host = EditorHost(settings(publicBase = "https://editor.example.com"), sessions, webRoot = EMPTY_LOADER, api = fixture.api).also { it.start(); started += it }
         val answer = http.post("/api/session", """{"code":"${codeOf(host.issueLink())}"}""")
         val cookie = answer.all("Set-Cookie").single()
         assertTrue(cookie.startsWith("__Host-omnigui_session="), cookie)
@@ -543,6 +899,10 @@ class EditorHostTest {
     }
 
     private companion object {
+        fun png(width: Int, height: Int): ByteArray = ByteArrayOutputStream().also {
+            ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", it)
+        }.toByteArray()
+
         const val TOKEN = "test-token-0123456789-abcdefghijklmnopqrstuvwxyz"
         const val EVENTUALLY_NANOS = 5_000_000_000L
 

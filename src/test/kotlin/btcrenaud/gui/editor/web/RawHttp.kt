@@ -59,9 +59,14 @@ internal class RawHttp(private val port: Int) {
      * A valid-looking POST whose body never comes: the head announces [announcedLength] bytes and the connection stays
      * open. The caller closes the socket, or reads the answer with [readStatus].
      */
-    fun stalledPost(path: String = "/api/session", announcedLength: Int = 100, from: String? = null): Socket {
+    fun stalledPost(
+        path: String = "/api/session",
+        announcedLength: Int = 100,
+        from: String? = null,
+        extra: Map<String, String> = emptyMap(),
+    ): Socket {
         val socket = connect(from)
-        val headers = mapOf("Origin" to ownOrigin, EditorNames.REQUEST_HEADER to "1", "Content-Type" to "application/json")
+        val headers = mapOf("Origin" to ownOrigin, EditorNames.REQUEST_HEADER to "1", "Content-Type" to "application/json") + extra
         writeHead(socket.getOutputStream(), "POST", path, ownHost, headers, announcedLength)
         return socket
     }
@@ -146,15 +151,43 @@ internal class RawHttp(private val port: Int) {
             out.flush()
         }
 
-        /** Reads one unmasked server frame (payload < 126 bytes): opcode and payload. */
+        /** Reads one unmasked server frame: opcode and payload (16-bit and 64-bit lengths included). */
         fun readFrame(socket: Socket): Pair<Int, ByteArray> {
             val input = socket.getInputStream()
             val first = input.read()
-            val length = input.read() and 0x7F
-            require(length < 126) { "long frames are not read by this helper" }
-            return (first and 0x0F) to input.readNBytes(length)
+            check(first >= 0) { "socket closed" }
+            var length = (input.read() and 0x7F).toLong()
+            if (length == 126L) length = (input.read().toLong() shl 8) or input.read().toLong()
+            else if (length == 127L) length = input.readNBytes(8).fold(0L) { acc, b -> (acc shl 8) or (b.toLong() and 0xFF) }
+            return (first and 0x0F) to input.readNBytes(length.toInt())
         }
 
+        /** A masked client frame of any size; [fin] false starts or continues a fragmented message. */
+        fun writeFrame(socket: Socket, opcode: Int, fin: Boolean, payload: ByteArray) {
+            val mask = byteArrayOf(1, 2, 3, 4)
+            val out = socket.getOutputStream()
+            out.write(((if (fin) 0x80 else 0) or opcode))
+            when {
+                payload.size < 126 -> out.write(0x80 or payload.size)
+                payload.size < 65_536 -> out.write(byteArrayOf((0x80 or 126).toByte(), (payload.size shr 8).toByte(), payload.size.toByte()))
+                else -> {
+                    out.write(0x80 or 127)
+                    out.write(ByteArray(8) { (payload.size.toLong() shr (8 * (7 - it))).toByte() })
+                }
+            }
+            out.write(mask)
+            out.write(ByteArray(payload.size) { (payload[it].toInt() xor mask[it % 4].toInt()).toByte() })
+            out.flush()
+        }
+
+        /** One text message as the editor front sends it, and the text of the next text frame the server answers. */
+        fun writeMessage(socket: Socket, text: String) = writeFrame(socket, OPCODE_TEXT, true, text.toByteArray())
+        fun readText(socket: Socket): String = readFrame(socket).let { (opcode, payload) ->
+            check(opcode == OPCODE_TEXT) { "opcode $opcode" }
+            String(payload, Charsets.UTF_8)
+        }
+
+        const val OPCODE_CONTINUATION = 0x0
         const val OPCODE_TEXT = 0x1
         const val OPCODE_CLOSE = 0x8
 

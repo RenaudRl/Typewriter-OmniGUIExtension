@@ -98,14 +98,44 @@
   DELETE; a WebSocket upgrade needs the session cookie before the upgrade, and the socket handler checks both again;
   a non-canonical path (`//`, `%`, `.` or `..` segment, trailing slash) is 404. Failed long-token attempts are limited
   to 10 a minute per address (an IPv6 /64 counts as one) and 30 in all (429); one-time codes and successful logins
-  are not counted. The session body is limited to 4 KiB (413), WebSocket frames to 5 MiB, WebSockets to 8. Every
-  answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
+  are not counted. The session body is limited to 4 KiB (413), a WebSocket message to 1 MiB (fragments added up, then
+  the socket is closed with 1009), WebSockets to 8. Only a POST, a DELETE or a WebSocket upgrade holds one of the 64
+  permits, and one address group (an IPv6 /64 counts as one) holds at most 8 of the POST and DELETE ones, so a client
+  that never sends its body cannot keep the others out (503); a body that does not arrive in about 2 s ends with 408.
+  Every answer carries a strict `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: no-referrer`.
 - Routes: `GET /api/health` (`{"status","api","authenticated","capabilities"}`, the capability list being exhaustive:
-  `auth.session` for now), `POST|DELETE /api/session`, `GET /ws`, and the editor front from `omnigui-editor/` in the
-  jar, read once at start (a minimal page until it is bundled). No debug route, and the pack stays on its own port.
+  `auth.session`, `assets.upload`, `menus.test-in-game`), `POST|DELETE /api/session`, `GET /ws`, the three routes
+  below, and the editor front from `omnigui-editor/` in the jar, read once at start (a minimal page until it is
+  bundled). No debug route, and the pack stays on its own port.
 - The host stops at the extension's shutdown and when the Typewriter plugin is disabled, so the port is released at a
   reload and at a server stop alike.
+
+### New (editor requests)
+
+- The editor socket now serves the editor's requests (it only echoed before): one text message
+  `{"id","type","payload"}` gets one `{"id","ok","data"}` or `{"id","ok":false,"error"}`. Types: `fetchGuiAssets`,
+  `fetchGlyphWidths`, `fetchStatus`, `deleteAsset`, `fetchMenuList`, `createMenu`, `updateMenu`, `patchMenu` (JSON Patch
+  with `test` guards, so two editors never overwrite each other), `deleteMenu`, `publish`, `fetchEntryTypes`,
+  `fetchEntrySchemas`, `fetchEntriesByType`, `fetchAllEntries`, `fetchVocabulary`, `fetchMenuStates`, `fetchMenu`,
+  `migrateMenu`, `fetchButtonTypes`, `fetchVanillaOverrides` (always "nothing repainted"), `fetchOnlinePlayers`,
+  `testMenuInGame`. Not carried over: `exportPack` (the pack is built by the extension), `fetchPerfStats`, and
+  `uploadAsset`, which became a route of its own. A request that is not JSON, nests deeper than 64 levels (checked in
+  a stream before any tree is built), has no type or an unknown one gets an error answer, never an exception.
+- Every read and write of Typewriter's staging goes through one lock: a save never interleaves with another save or
+  with a publish, and a request that waits more than 30 s answers `{"error":"busy"}`. A publish reloads Typewriter
+  and so stops the editor host; it now answers `{"success":true,"reloading":true}` BEFORE that, and the editor
+  reconnects. Menu validation errors answer `{"error":"validation"}`, a stale patch `{"error":"conflict"}`.
+- `POST /api/assets/custom/{id}` (`id` of `[a-z0-9_]{1,64}`, body = the raw PNG, no multipart, no base64) imports an
+  image. It needs the session cookie, the own `Origin` and `X-OmniGUI-Request: 1`; the answer comes first from the
+  first 24 bytes (PNG signature and `IHDR`, at most 1024 x 1024, nothing is decoded), the body is then read up to 5 MiB:
+  200 `{"success","name","id","previewUrl"}`, 400 `INVALID_NAME`, 401, 408, 409 `NAME_COLLISION`, 413 `TOO_LARGE`,
+  415 `NOT_PNG`, 422 `BAD_DIMENSIONS`. Every open editor is then pushed `{"event":"guiAssetsUpdate","data":...}`.
+- `GET /textures?id=<asset id>` and `GET /assets/custom/<name>` serve the previews (`image/png`,
+  `Cache-Control: private`). Both check the session cookie in their own handler and refuse a foreign `Origin` (403);
+  an id other than `[a-z0-9_.:/-]{1,64}` without `..` is 404 before any provider is asked.
+- The editor's server-side work never calls Bukkit from a Ktor thread: pack availability, the vocabulary and the
+  online players are read on the global scheduler, and `testMenuInGame` opens the menu on the player's own scheduler.
 
 ### Behaviour changes (menu states)
 

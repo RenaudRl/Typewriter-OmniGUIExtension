@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.web
 
-import btcrenaud.gui.GuiConstants
+import btcrenaud.gui.editor.assets.CustomAssetStore
+import btcrenaud.gui.editor.assets.PngHeader
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -29,13 +30,16 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import io.ktor.server.websocket.webSocket
+import io.ktor.utils.io.core.readBytes
 import io.ktor.utils.io.core.readText
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.JarURLConnection
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -43,10 +47,12 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The web editor host (L5 T6): Ktor CIO, relocated in the jar, bound to [EditorSettings.bind]. It serves the editor
- * front, opens sessions from a one-time link code or the long token, and carries the editor WebSocket. Routes:
- * `GET /api/health`, `POST|DELETE /api/session`, `GET /ws`, and the static files of `omnigui-editor/` in the jar (a
- * minimal page when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
+ * The web editor host (L5 T6, T7): Ktor CIO, relocated in the jar, bound to [EditorSettings.bind]. It serves the editor
+ * front, opens sessions from a one-time link code or the long token, and carries the editor WebSocket (requests of at
+ * most [MAX_MESSAGE_BYTES], routed by [EditorRequestDispatcher]). Routes: `GET /api/health`, `POST|DELETE /api/session`,
+ * `GET /ws`, `GET /textures?id=`, `GET /assets/custom/{name}`, `POST /api/assets/custom/{id}` (the three last ones need
+ * the session cookie, checked in their handler), and the static files of `omnigui-editor/` in the jar (a minimal page
+ * when the front is not bundled). Nothing else: no debug route, no pack, no `/gui-config.js`.
  *
  * Every request first passes the guards (see [RequestGuards]): POST, DELETE and WebSocket upgrades hold a permit
  * (at most [maxInFlightPerGroup] body-reading ones per address group, [maxInFlight] overall, else 503; statics and
@@ -68,6 +74,8 @@ internal class EditorHost(
     private val maxInFlight: Int = MAX_IN_FLIGHT_REQUESTS,
     /** State-changing requests handled at once for one address group; beyond, 503. */
     private val maxInFlightPerGroup: Int = MAX_IN_FLIGHT_PER_GROUP,
+    /** What the socket, the textures, the custom images and the upload route are served from. */
+    private val api: EditorApi,
 ) : AutoCloseable {
 
     private val guards = RequestGuards(settings.allowedHostNames, settings.publicBase)
@@ -102,6 +110,10 @@ internal class EditorHost(
     /** Stops serving and releases the port; idempotent. Open WebSockets are cut, sessions are lost. */
     @Synchronized
     override fun close() {
+        // A publish in progress is answered, and its reply written, BEFORE the sockets are cut (Typewriter's publish
+        // reloads the plugin, which ends up here before publish() returns).
+        api.dispatcher.gate.announceAndAwaitDelivery(REPLY_DELIVERY_TIMEOUT_MILLIS)
+        api.hub.shutdown()
         server?.stop(gracePeriodMillis = 0, timeoutMillis = STOP_TIMEOUT_MILLIS)
         server = null
     }
@@ -114,7 +126,7 @@ internal class EditorHost(
 
     private fun Application.module(front: Map<String, ByteArray>) {
         install(WebSockets) {
-            maxFrameSize = GuiConstants.MAX_FRAME_PAYLOAD.toLong()
+            maxFrameSize = MAX_MESSAGE_BYTES.toLong()
             pingPeriodMillis = PING_PERIOD_MILLIS
             timeoutMillis = SOCKET_TIMEOUT_MILLIS
         }
@@ -160,6 +172,7 @@ internal class EditorHost(
                     close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "too many editor connections"))
                     return@webSocket
                 }
+                val socketId = api.hub.register(this)
                 try {
                     for (frame in incoming) {
                         // A session closed (DELETE) or expired while the socket is open ends the socket at its next frame.
@@ -167,13 +180,32 @@ internal class EditorHost(
                             close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session closed"))
                             break
                         }
-                        // Echo until the dispatcher (T7) takes over.
-                        if (frame is Frame.Text) send(Frame.Text(frame.readText()))
+                        if (frame !is Frame.Text) continue
+                        // Ktor hands over a fragmented message whole, and cuts it at MAX_MESSAGE_BYTES (1009) while it
+                        // is being assembled; a fragment that still says "more to come" is never read as text.
+                        if (!frame.fin) {
+                            close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "fragmented message"))
+                            break
+                        }
+                        val text = try {
+                            frame.readText()
+                        } catch (_: CharacterCodingException) {
+                            close(CloseReason(CloseReason.Codes.NOT_CONSISTENT, "not UTF-8"))
+                            break
+                        }
+                        api.dispatcher.handle(text) { reply ->
+                            send(Frame.Text(reply))
+                            flush()
+                        }
                     }
                 } finally {
+                    api.hub.unregister(socketId)
                     openSockets.decrementAndGet()
                 }
             }
+            get(TEXTURES_PATH) { serveTexture(call) }
+            get("$CUSTOM_ASSETS_PATH/{name}") { serveCustomAsset(call) }
+            post("$UPLOAD_PATH/{id}") { uploadCustomAsset(call) }
             get("{path...}") { serveStatic(call, front) }
         }
     }
@@ -275,6 +307,96 @@ internal class EditorHost(
         return Body.Text(packet.readText())
     }
 
+    // The session cookie of these three routes is checked HERE, in the handler, never by comparing the path in the
+    // interceptor: the router may map other spellings of a path to a handler, the handler is what really runs.
+
+    /** `GET /textures?id=<asset id>`: the PNG of a pack glyph, for the editor's previews. */
+    private suspend fun serveTexture(call: ApplicationCall) {
+        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
+        val id = call.request.queryParameters["id"]
+        // Validated before anything is looked up: no provider and no file is asked about an id that cannot be one.
+        if (id == null || !TEXTURE_ID.matches(id) || ".." in id) return call.respondError(HttpStatusCode.NotFound)
+        val png = api.texture(id) ?: return call.respondError(HttpStatusCode.NotFound)
+        respondImage(call, png)
+    }
+
+    /** `GET /assets/custom/<name>`: the PNG of a custom image imported from the editor. */
+    private suspend fun serveCustomAsset(call: ApplicationCall) {
+        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
+        val name = call.parameters["name"]
+        if (name == null || !EditorAssetBridgeService.CUSTOM_NAME.matches(name)) return call.respondError(HttpStatusCode.NotFound)
+        val png = api.customAsset(name) ?: return call.respondError(HttpStatusCode.NotFound)
+        respondImage(call, png)
+    }
+
+    /**
+     * A GET of the front's own origin carries no `Origin` (an `<img>` or a same-origin `fetch` does not send one), so an
+     * `Origin` that is not ours can only be another page asking: refused, whatever cookie it carries.
+     */
+    private fun fromForeignOrigin(call: ApplicationCall): Boolean {
+        val origin = call.request.headers[HttpHeaders.Origin] ?: return false
+        return !guards.isOriginAllowed(origin, call.request.headers[HttpHeaders.Host])
+    }
+
+    /** Private to this browser: an authenticated image must not sit in a shared cache. */
+    private suspend fun respondImage(call: ApplicationCall, png: ByteArray) {
+        call.response.header(HttpHeaders.CacheControl, IMAGE_CACHE_CONTROL)
+        call.respondBytes(png, ContentType.Image.PNG)
+    }
+
+    /**
+     * `POST /api/assets/custom/<id>`, body = the raw PNG (`Content-Type: image/png`; no multipart, no base64). Needs the
+     * session cookie, the own `Origin` and [EditorNames.REQUEST_HEADER] (the guards), and `id` of `[a-z0-9_]{1,64}`.
+     * The image is judged on its first bytes (signature, IHDR, at most 1024 x 1024) BEFORE the rest is read, and the
+     * rest is read at most up to 5 MiB: nothing is decoded. Answers `200 {"success":true,"name","id","previewUrl"}` or
+     * `{"success":false,"code":...}` with 400 (id), 401 (no session), 408 (too slow), 409 (name taken), 413 (over 5 MiB),
+     * 415 (not a PNG), 422 (over 1024 x 1024).
+     */
+    private suspend fun uploadCustomAsset(call: ApplicationCall) {
+        call.response.header(HttpHeaders.CacheControl, NO_STORE)
+        // Cookie first: a client without a session never makes the host read a byte of its body.
+        if (!sessions.isValid(call.sessionId())) return call.respondError(HttpStatusCode.Unauthorized)
+        val id = call.parameters["id"]
+        if (id == null || !UPLOAD_ID.matches(id)) return call.respondCode(HttpStatusCode.BadRequest, "INVALID_NAME")
+        val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declared != null && declared > MAX_UPLOAD_BYTES) return call.respondCode(HttpStatusCode.PayloadTooLarge, "TOO_LARGE")
+
+        val channel = call.receiveChannel()
+        val head = ByteArray(PngHeader.LENGTH)
+        val headRead = withTimeoutOrNull(BODY_TIMEOUT_MILLIS) {
+            try {
+                channel.readFully(head, 0, head.size)
+                true
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                false // the body ended before a header
+            }
+        } ?: return call.respondError(HttpStatusCode.RequestTimeout)
+        val size = if (headRead) PngHeader.dimensions(head) else null
+        if (size == null) return call.respondCode(HttpStatusCode.UnsupportedMediaType, "NOT_PNG")
+        if (!size.withinLimits) return call.respondCode(HttpStatusCode.UnprocessableEntity, "BAD_DIMENSIONS")
+
+        val restLimit = MAX_UPLOAD_BYTES - head.size
+        val rest = withTimeoutOrNull(UPLOAD_TIMEOUT_MILLIS) { channel.readRemaining(restLimit + 1L) }
+            ?: return call.respondError(HttpStatusCode.RequestTimeout)
+        if (rest.remaining > restLimit) {
+            rest.release()
+            return call.respondCode(HttpStatusCode.PayloadTooLarge, "TOO_LARGE")
+        }
+        val upload = api.storeCustomAsset(id, head + rest.readBytes())
+        call.respondText(upload.json, ContentType.Application.Json, HttpStatusCode.fromValue(upload.status))
+    }
+
+    private suspend fun ApplicationCall.respondCode(status: HttpStatusCode, code: String) {
+        val error = JsonObject().apply {
+            addProperty("success", false)
+            addProperty("code", code)
+        }
+        respondText(error.toString(), ContentType.Application.Json, status)
+    }
+
     private suspend fun serveStatic(call: ApplicationCall, front: Map<String, ByteArray>) {
         val path = call.request.path().removePrefix("/").ifEmpty { INDEX }
         val bytes = front[path]
@@ -315,13 +437,29 @@ internal class EditorHost(
         const val HEALTH_PATH = "/api/health"
         const val SESSION_PATH = "/api/session"
         const val SOCKET_PATH = "/ws"
+        const val TEXTURES_PATH = "/textures"
+        const val CUSTOM_ASSETS_PATH = "/assets/custom"
+        const val UPLOAD_PATH = "/api/assets/custom"
         const val REQUEST_HEADER_VALUE = "1"
         const val API_VERSION = 1
 
         /** Exhaustive: what this host really serves. A capability absent from the list is off for the front (fail-closed). */
-        val CAPABILITIES = listOf(EditorNames.CAPABILITY_AUTH_SESSION)
+        val CAPABILITIES = listOf(
+            EditorNames.CAPABILITY_AUTH_SESSION,
+            EditorNames.CAPABILITY_ASSETS_UPLOAD,
+            EditorNames.CAPABILITY_TEST_IN_GAME,
+        )
 
         const val MAX_SESSION_BODY_BYTES = 4 * 1024
+
+        /**
+         * A socket message, fragments added up (1009 beyond). Requests are small (a menu is patched, not resent); an image
+         * goes through [UPLOAD_PATH]. Small on purpose: each open socket may hold a handful of queued messages in memory.
+         */
+        const val MAX_MESSAGE_BYTES = 1024 * 1024
+
+        /** An uploaded image, in bytes (the same 5 MiB as [CustomAssetStore.MAX_ASSET_SIZE_BYTES]). */
+        const val MAX_UPLOAD_BYTES = CustomAssetStore.MAX_ASSET_SIZE_BYTES
         const val MAX_SOCKETS = 8
 
         /** Well above [MAX_SOCKETS] (an open socket may hold its permit) and what one admin's browser ever needs. */
@@ -330,7 +468,20 @@ internal class EditorHost(
         /** POST and DELETE at once from one address group (a client that never sends its body holds one for [BODY_TIMEOUT_MILLIS]). */
         const val MAX_IN_FLIGHT_PER_GROUP = 8
         const val STOP_TIMEOUT_MILLIS = 2_000L
+
+        /** How long [close] waits for the reply of a released publish to be written; shorter than [STOP_TIMEOUT_MILLIS]. */
+        const val REPLY_DELIVERY_TIMEOUT_MILLIS = 1_000L
+
+        /** The rest of an image, once its header was accepted. */
+        private const val UPLOAD_TIMEOUT_MILLIS = 15_000L
         private const val IDLE_TIMEOUT_SECONDS = 30
+        private const val IMAGE_CACHE_CONTROL = "private, max-age=30"
+
+        /** An asset id as the packs write them (`default:gui/icons/wing`); lowercase, at most 64 characters, no `..` (checked apart). */
+        private val TEXTURE_ID = Regex("[a-z0-9_.:/-]{1,64}")
+
+        /** An upload id: stricter than a custom image name, which also allows `-`. */
+        private val UPLOAD_ID = Regex("[a-z0-9_]{1,64}")
 
         /** A body is at most [MAX_SESSION_BODY_BYTES]: a slow client has no reason to take longer. */
         private const val BODY_TIMEOUT_MILLIS = 2_000L

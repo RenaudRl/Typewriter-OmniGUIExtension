@@ -1,0 +1,76 @@
+package btcrenaud.gui.editor.web
+
+import btcrenaud.gui.GuiConfigEntry
+import btcrenaud.gui.editor.assets.CustomAssetStore
+import btcrenaud.gui.editor.pack.PackSettings
+import btcrenaud.gui.resourcepack.font.GuiTitleTags
+import com.typewritermc.core.entries.Query
+import com.typewritermc.engine.paper.logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.bukkit.plugin.Plugin
+
+/**
+ * What the [EditorHost] needs from the rest of the extension: the socket [dispatcher], the [hub] of open sockets, the
+ * textures and custom images its two read routes serve, and the upload of a custom image. The host itself knows no
+ * Typewriter and no Bukkit; this is the seam a test replaces.
+ */
+internal class EditorApi(
+    val dispatcher: EditorRequestDispatcher,
+    val hub: EditorSessionHub,
+    private val assets: EditorAssetBridgeService,
+    private val pack: PackView,
+    private val log: (String) -> Unit = { logger.info("[OmniGUI] $it") },
+) {
+    /** The PNG of a pack glyph, or null. Reads the disk, off the Ktor thread; the provider availability comes from the global thread. */
+    suspend fun texture(id: String): ByteArray? {
+        val view = pack.view()
+        return withContext(Dispatchers.IO) { assets.texture(view, id) }
+    }
+
+    /** The PNG of a custom image, or null. */
+    suspend fun customAsset(name: String): ByteArray? = withContext(Dispatchers.IO) { assets.customAsset(name) }
+
+    /** Stores an uploaded PNG and tells every open editor; the answer is the HTTP status and JSON of the route. */
+    suspend fun storeCustomAsset(name: String, png: ByteArray): EditorAssetBridgeService.Upload {
+        val upload = withContext(Dispatchers.IO) { assets.storeCustomAsset(name, png, log) }
+        // The image is stored whatever follows: a failed push only means other tabs refresh on their next request.
+        if (upload.status == 200) {
+            try {
+                dispatcher.announceAssetChange()
+            } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                logger.warning("[OmniGUI] The editors were not told about the new image: ${failure.message}")
+            }
+        }
+        return upload
+    }
+
+    companion object {
+        /** The production wiring over the running Typewriter and server. */
+        fun create(plugin: Plugin): EditorApi {
+            val globalThread = SchedulerGlobalThread(plugin)
+            val pack = PackView(GuiTitleTags.registry, globalThread)
+            val customAssets = CustomAssetStore(assetsDir(plugin))
+            val assets = EditorAssetBridgeService(customAssets)
+            val hub = EditorSessionHub()
+            val dispatcher = EditorRequestDispatcher(
+                pack = pack,
+                entryBridge = EntryBridgeService(),
+                assetBridge = assets,
+                vocabulary = EditorVocabularyService(globalThread),
+                inGame = InGameTestService(plugin),
+                hub = hub,
+            )
+            return EditorApi(dispatcher, hub, assets, pack)
+        }
+
+        /** The assets folder the GUI pack reads (`GuiConfigEntry.packAssetsFolder`, confined to the data folder), so an uploaded image ends up in the pack. */
+        private fun assetsDir(plugin: Plugin) =
+            PackSettings.from(
+                runCatching { Query.find<GuiConfigEntry>().firstOrNull() }.getOrNull(),
+                plugin.dataFolder.toPath(),
+            ) { logger.warning(it) }.assetsDir
+    }
+}

@@ -35,7 +35,7 @@ internal object EditorHostService {
             null
         } ?: return
 
-        val started = EditorHost(settings)
+        val started = EditorHost(settings, api = EditorApi.create(plugin))
         try {
             started.start()
         } catch (failure: Exception) {
