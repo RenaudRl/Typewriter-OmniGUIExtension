@@ -48,6 +48,14 @@ class BoundedJsonTest {
     }
 
     @Test
+    fun `the depth of a built tree is measured without recursion, as parse counts it`() {
+        val deep = (1..10_000).fold(JsonParser.parseString("1")) { inner, _ -> JsonArray().apply { add(inner) } }
+        assertEquals(10_000, BoundedJson.depthOf(deep))
+        assertEquals(2, BoundedJson.depthOf(BoundedJson.parse("""{"a":[1],"b":2}""")))
+        assertEquals(0, BoundedJson.depthOf(JsonParser.parseString("1")))
+    }
+
+    @Test
     fun `an array or a scalar is not an object`() {
         listOf("[]", "1", "\"x\"", "null").forEach { assertFailsWith<JsonSyntaxException>(it) { BoundedJson.parseObject(it) } }
     }

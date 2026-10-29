@@ -42,6 +42,31 @@ internal object BoundedJson {
     fun parseObject(text: String): JsonObject =
         parse(text).takeIf { it.isJsonObject }?.asJsonObject ?: throw JsonSyntaxException("not a JSON object")
 
+    /**
+     * The nesting depth of a tree already built, counted as [parse] counts it (the root object or array is 1, a
+     * primitive adds nothing). Iterative on purpose: a tree assembled by several patches can be deeper than any message,
+     * and a recursive walk (Gson's own serializer included) is exactly what such a tree overflows.
+     */
+    fun depthOf(root: JsonElement): Int {
+        var deepest = 0
+        val pending = ArrayDeque<Pair<JsonElement, Int>>()
+        pending.addLast(root to 1)
+        while (pending.isNotEmpty()) {
+            val (element, depth) = pending.removeLast()
+            val children = when {
+                element.isJsonObject -> element.asJsonObject.entrySet().map { it.value }
+                element.isJsonArray -> element.asJsonArray.toList()
+                else -> continue
+            }
+            if (depth > deepest) deepest = depth
+            children.forEach { pending.addLast(it to depth + 1) }
+        }
+        return deepest
+    }
+
+    /** UTF-8 size of [root] serialized; only call it on a tree within [MAX_DEPTH] (serialization recurses). */
+    fun serializedSize(root: JsonElement): Int = root.toString().toByteArray(Charsets.UTF_8).size
+
     private fun checkDepth(text: String) {
         val reader = JsonReader(StringReader(text)) // strict: also refuses a second top-level value
         var depth = 0

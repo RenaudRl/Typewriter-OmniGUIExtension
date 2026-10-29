@@ -198,6 +198,7 @@ internal class EntryBridgeService(
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val menuData = json.get("menuData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@handle errorResult("Missing menuData")
         menuScope().checkCreation(menuData) { id -> findAnyEntry(st, id) != null }?.let { return@handle refusalJson(it) }
+        limitsJson(menuData)?.let { return@handle it }
         validateMenu(st, menuData)?.let { return@handle it }
         st.createEntry(pageId, menuData).toResponse(menuData.str("id"))
     }
@@ -208,6 +209,7 @@ internal class EntryBridgeService(
         val menuData = json.get("menuData")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@handle errorResult("Missing menuData")
         val existing = menuData.str("id")?.let { findRawEntry(st, pageId, it) }
         menuScope().checkReplacement(existing, menuData)?.let { return@handle refusalJson(it) }
+        limitsJson(menuData)?.let { return@handle it }
         validateMenu(st, menuData)?.let { return@handle it }
         st.updateEntry(pageId, menuData).toResponse()
     }
@@ -240,6 +242,7 @@ internal class EntryBridgeService(
         }
         // A patch may rewrite `/type` or `/id`: the result must still be the same menu, or it would overwrite another entry.
         scope.checkReplacement(entry, patched)?.let { return@handle refusalJson(it) }
+        limitsJson(patched)?.let { return@handle it }
         validateMenu(st, patched)?.let { return@handle it }
         invalidateCache()
         st.updateEntry(pageId, patched).toResponse()
@@ -738,8 +741,23 @@ internal class EntryBridgeService(
     private fun errorResult(message: String): String = """{"success":false,"error":"${message.escapeJson()}"}"""
 
     /** A request outside the menu perimeter: nothing was read or written. */
-    private fun refusalJson(refusal: MenuScope.Refusal): String =
-        """{"success":false,"error":"${refusal.code}","message":"${refusal.message}"}"""
+    private fun refusalJson(refusal: MenuScope.Refusal): String = codeJson(refusal.code, refusal.message)
+
+    /** A refusal with a stable [code]; [message] is protocol text and never quotes what the client sent. */
+    private fun codeJson(code: String, message: String): String =
+        """{"success":false,"error":"${code.escapeJson()}","message":"${message.escapeJson()}"}"""
+
+    /**
+     * The menu about to be written, measured as it will be stored: several patches, each of a legal size, add up, and a
+     * page nested past Typewriter's reading limit (255 levels) is lost at the next load. Measured iteratively, before the
+     * validation walks it. Null when it fits.
+     */
+    private fun limitsJson(entry: JsonObject): String? = when {
+        BoundedJson.depthOf(entry) > BoundedJson.MAX_DEPTH ->
+            codeJson("tooDeep", "The menu would nest deeper than ${BoundedJson.MAX_DEPTH} levels")
+        BoundedJson.serializedSize(entry) > MAX_ENTRY_BYTES -> codeJson("tooLarge", "The menu would exceed 1 MiB")
+        else -> null
+    }
 
     /** Patch refused because another client changed [paths]: the editor resyncs, nothing was written. */
     private fun conflictJson(paths: List<String>): String {
@@ -759,6 +777,9 @@ internal class EntryBridgeService(
         /** A request waits this long for the staging before it answers `busy`: longer than any save, shorter than a stuck publish. */
         const val LOCK_TIMEOUT_MILLIS = 30_000L
         private const val CACHE_TTL_MILLIS = 5_000L
+
+        /** A stored menu, serialized: the same 1 MiB as one socket message ([EditorHost.MAX_MESSAGE_BYTES]). */
+        const val MAX_ENTRY_BYTES = EditorHost.MAX_MESSAGE_BYTES
 
         /**
          * Fields the menu list copies from the entry as they are. Extension menus name their title and height
