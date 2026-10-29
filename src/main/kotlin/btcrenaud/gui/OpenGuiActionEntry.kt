@@ -39,6 +39,7 @@ import btcrenaud.gui.api.nameOverride
 import btcrenaud.gui.api.permits
 import btcrenaud.gui.api.Viewport
 import btcrenaud.gui.api.StorageGuiSlot
+import btcrenaud.gui.api.GuiText
 import com.typewritermc.engine.paper.utils.Sound
 import com.typewritermc.core.entries.emptyRef
 import kotlinx.serialization.Serializable
@@ -112,12 +113,9 @@ class OpenGuiActionEntry(
         targetViewId: String?,
         pushHistory: Boolean,
     ) {
-        val rawTitleString: String? = title.get(player, context)
-            .takeIf { it.isNotEmpty() }
-            ?.parsePlaceholders(player)
-
-        val componentTitle: Component? = rawTitleString
-            ?.asMiniCE()
+        val openingTitle = entryTitle(title.get(player, context)) { GuiText.parse(it, player) }
+        val rawTitleString: String? = openingTitle.raw
+        val componentTitle: Component? = openingTitle.component
 
         val inherited = btcrenaud.gui.api.MenuViewSupport.inherit(
             baseMenuId = baseMenuId,
@@ -232,14 +230,12 @@ class OpenGuiActionEntry(
                 btcrenaud.gui.editor.states.StateAwareLayout(id, id, states, finalLayout)
             }
 
-            val viewTitleString = (resolvedView?.rawTitle ?: title.get(player, context))
-                .takeIf { it.isNotEmpty() }
-                ?.parsePlaceholders(player)
+            val viewTitle = entryTitle(resolvedView?.rawTitle ?: title.get(player, context)) { GuiText.parse(it, player) }
             val definition = btcrenaud.gui.api.MenuDefinition(
                 id = id,
                 type = guiType,
-                title = viewTitleString?.asMiniCE(),
-                rawTitle = viewTitleString,
+                title = viewTitle.component,
+                rawTitle = viewTitle.raw,
                 size = resolvedSize,
                 layout = statefulLayout,
                 audio = btcrenaud.gui.api.MenuAudioConfig(
@@ -969,6 +965,18 @@ data class FrameData(
     @Help("Optional reference to another layout in the pool that provides this frame's content.")
     val layoutId: String? = null
 )
+
+/**
+ * The title of an `open_gui` menu: [raw] is the author's TEMPLATE, placeholders unresolved, which
+ * [btcrenaud.gui.services.TitleCompiler] renders for the viewer; [component] is the fallback title
+ * ([parse] of the same template). Neither may carry a pre-substituted PlaceholderAPI value: read as
+ * MiniMessage, a player-controlled value (nickname, guild) would inject `<shift>`, `<font>`, `<gui_line>`.
+ * `null` pair for an empty template.
+ */
+internal class EntryTitle(val raw: String?, val component: Component?)
+
+internal fun entryTitle(template: String, parse: (String) -> Component): EntryTitle =
+    if (template.isEmpty()) EntryTitle(null, null) else EntryTitle(template, parse(template))
 
 /**
  * Parses a MiniMessage string with the GUI tags (`<shift>`, `<gui_line>`, `<gui_viewport>`).
