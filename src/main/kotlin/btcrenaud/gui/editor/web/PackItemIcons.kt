@@ -1,5 +1,8 @@
 package btcrenaud.gui.editor.web
 
+import btcrenaud.gui.resourcepack.reader.CraftEnginePackReader
+import btcrenaud.gui.resourcepack.reader.ItemsAdderPackReader
+import btcrenaud.gui.resourcepack.reader.NexoPackReader
 import btcrenaud.gui.resourcepack.reader.PackIconResolver
 import btcrenaud.gui.resourcepack.reader.PackItemId
 import btcrenaud.gui.resourcepack.reader.PackPlugin
@@ -11,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import org.bukkit.Bukkit
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -39,11 +43,15 @@ internal class PackItemIcons(
     }
 
     private val reflectionReported = AtomicBoolean()
+    private val readFailureReported: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     val available: Boolean get() = readers.isNotEmpty()
 
     /** Entries held, negative answers included. */
     val cachedCount: Int get() = synchronized(cache) { cache.size }
+
+    /** True when [png] answers [id] from memory, without asking a plugin or reading a file. */
+    fun isCached(id: PackItemId): Boolean = synchronized(cache) { id in cache }
 
     /** The PNG of the icon of [id], or null when there is none or [available] is false. */
     suspend fun png(id: PackItemId): ByteArray? {
@@ -68,14 +76,16 @@ internal class PackItemIcons(
                 continue
             } ?: continue
             val png = try {
-                withContext(Dispatchers.IO) { PackIconResolver.icon(reader.files(), id, hint) }
+                // one source set per request: a zip is opened once for all the entries the resolver reads, then closed
+                withContext(Dispatchers.IO) { reader.files().use { PackIconResolver.icon(it, id, hint) } }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 failed = true
-                logger.warning("[OmniGUI] The ${reader.pluginName} icon '${id.value}' could not be read: ${failure.message}")
+                reportReadFailure(reader, id, failure)
                 continue
             }
+            readFailureReported.remove(reader.pluginName) // it reads again: the next failure is news
             if (png != null) {
                 remember(id, png)
                 return png
@@ -87,6 +97,12 @@ internal class PackItemIcons(
 
     private fun remember(id: PackItemId, png: ByteArray?) {
         synchronized(cache) { cache[id] = Cached(png) }
+    }
+
+    /** Once per plugin until it reads again: a damaged pack.zip would otherwise log one line per request. */
+    private fun reportReadFailure(reader: PackReader, id: PackItemId, failure: Exception) {
+        if (!readFailureReported.add(reader.pluginName)) return
+        logger.warning("[OmniGUI] The ${reader.pluginName} icon '${id.value}' could not be read: ${failure.message} (further read failures of ${reader.pluginName} are not logged until it reads again.)")
     }
 
     /** Once per host: a plugin update that changed its API would otherwise fill the log with one line per icon. */
@@ -104,16 +120,20 @@ internal class PackItemIcons(
         fun absent() = PackItemIcons(emptyList(), GlobalThread.Inline)
 
         /**
-         * The readers of the pack plugins enabled right now. Called once, on the thread that starts the host: the plugin
-         * manager is asked here and never from a request.
+         * The pack plugins enabled right now, by name. The only place that asks the plugin manager: the initializer calls
+         * it BEFORE it hops to the IO dispatcher (its own thread, like its other Bukkit lookups), never from a request
+         * or from an IO thread. The reflection that follows ([discover]) does not touch Bukkit.
          */
-        fun discover(globalThread: GlobalThread): PackItemIcons {
+        fun resolvePlugins(): Map<String, PackPlugin> {
             val manager = Bukkit.getPluginManager()
-            val readers = PackReaders.discover { name ->
+            return listOf(CraftEnginePackReader.PLUGIN, NexoPackReader.PLUGIN, ItemsAdderPackReader.PLUGIN).mapNotNull { name ->
                 manager.getPlugin(name)?.takeIf { manager.isPluginEnabled(it) }
-                    ?.let { PackPlugin(it.javaClass.classLoader, it.dataFolder.toPath()) }
-            }
-            return PackItemIcons(readers, globalThread)
+                    ?.let { name to PackPlugin(it.javaClass.classLoader, it.dataFolder.toPath()) }
+            }.toMap()
         }
+
+        /** The readers of the [plugins] [resolvePlugins] found. */
+        fun discover(globalThread: GlobalThread, plugins: Map<String, PackPlugin>): PackItemIcons =
+            PackItemIcons(PackReaders.discover(plugins::get), globalThread)
     }
 }

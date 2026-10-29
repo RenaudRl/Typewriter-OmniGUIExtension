@@ -1,6 +1,7 @@
 package btcrenaud.gui.resourcepack.reader
 
 import net.kyori.adventure.key.Key
+import org.junit.Assume
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -230,8 +231,46 @@ class PackReadersTest {
         PackTestFixtures.writeFolder(folder.resolve("pack"), mapOf("assets/nexo/textures/item/loose.png" to icon))
         val reader = nexo()
 
-        assertContentEquals(icon, PackIconResolver.icon(reader.files(), id("nexo:ruby"), reader.describe(id("nexo:ruby"))!!))
-        assertContentEquals(icon, PackIconResolver.icon(reader.files(), id("nexo:loose"), reader.describe(id("nexo:plain"))!!))
+        reader.files().use { assertContentEquals(icon, PackIconResolver.icon(it, id("nexo:ruby"), reader.describe(id("nexo:ruby"))!!)) }
+        reader.files().use { assertContentEquals(icon, PackIconResolver.icon(it, id("nexo:loose"), reader.describe(id("nexo:plain"))!!)) }
+    }
+
+    @Test
+    fun `Nexo - a pack folder that is a link leads outside the data folder, zip and loose files alike, and is refused`() {
+        val icon = PackTestFixtures.png(0x123456)
+        val elsewhere = PackTestFixtures.writeFolder(folder.resolve("elsewhere/pack"), mapOf("assets/nexo/textures/item/loose.png" to icon))
+        PackTestFixtures.writeZip(elsewhere.resolve("pack.zip"), mapOf("assets/nexo/textures/item/zipped.png" to icon))
+        val nexoData = Files.createDirectories(folder.resolve("nexo"))
+        val pack = nexoData.resolve("pack")
+        Assume.assumeTrue("this system lets the test create no link", PackTestFixtures.link(pack, elsewhere))
+        try {
+            val reader = NexoPackReader.create(loader, nexoData, FakeNexoItems::class.java.name, FakeNexoBuilder::class.java.name)!!
+
+            // the control: reached without the link, the same files are served
+            DirectoryPackFiles(elsewhere).use { assertContentEquals(icon, it.read("assets/nexo/textures/item/loose.png", 1024)) }
+            reader.files().use {
+                assertNull(it.read("assets/nexo/textures/item/loose.png", 1024), "a linked pack folder")
+                assertNull(it.read("assets/nexo/textures/item/zipped.png", 1024), "the pack.zip behind a linked pack folder")
+            }
+        } finally {
+            Files.deleteIfExists(pack)
+        }
+    }
+
+    @Test
+    fun `Nexo - a pack zip that is a link is refused`() {
+        val icon = PackTestFixtures.png(0x123456)
+        val outside = PackTestFixtures.writeZip(folder.resolve("elsewhere/outside.zip"), mapOf("assets/nexo/textures/item/zipped.png" to icon))
+        val pack = Files.createDirectories(folder.resolve("nexo/pack"))
+        val link = pack.resolve("pack.zip")
+        Assume.assumeTrue("this system lets the test create no file link", PackTestFixtures.link(link, outside))
+        try {
+            val reader = NexoPackReader.create(loader, folder.resolve("nexo"), FakeNexoItems::class.java.name, FakeNexoBuilder::class.java.name)!!
+
+            reader.files().use { assertNull(it.read("assets/nexo/textures/item/zipped.png", 1024), "a linked pack.zip") }
+        } finally {
+            Files.deleteIfExists(link)
+        }
     }
 
     // --- ItemsAdder ------------------------------------------------------------------------------------------------
@@ -270,8 +309,8 @@ class PackReadersTest {
         val reader = itemsAdder()
         val hint = reader.describe(id("myitems:ruby"))!!
 
-        assertContentEquals(icon, PackIconResolver.icon(reader.files(), id("myitems:ruby"), hint))
-        assertContentEquals(generated, PackIconResolver.icon(reader.files(), id("myitems:ruby_alt"), PackItemHint(textures = listOf("myitems:item/ruby_alt.png"))))
+        reader.files().use { assertContentEquals(icon, PackIconResolver.icon(it, id("myitems:ruby"), hint)) }
+        reader.files().use { assertContentEquals(generated, PackIconResolver.icon(it, id("myitems:ruby_alt"), PackItemHint(textures = listOf("myitems:item/ruby_alt.png")))) }
     }
 
     @Test

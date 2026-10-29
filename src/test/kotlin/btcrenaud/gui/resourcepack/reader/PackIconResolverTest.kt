@@ -1,5 +1,7 @@
 package btcrenaud.gui.resourcepack.reader
 
+import btcrenaud.gui.editor.assets.PngHeader
+import org.junit.Assume
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -7,6 +9,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -41,10 +44,12 @@ class PackIconResolverTest {
     fun `the same chain is read from a folder and from a zip`() {
         val pack = PackTestFixtures.capPack(icon)
         val directory = DirectoryPackFiles(PackTestFixtures.writeFolder(folder.resolve("dir"), pack))
-        val zip = ZipPackFiles(PackTestFixtures.writeZip(folder.resolve("pack.zip"), pack))
+        val zip = ZipPackFiles(PackTestFixtures.writeZip(folder.resolve("pack.zip"), pack), confinedTo = folder)
 
-        assertContentEquals(icon, PackIconResolver.icon(directory, id("default:cap"), PackItemHint()))
-        assertContentEquals(icon, PackIconResolver.icon(zip, id("default:cap"), PackItemHint()))
+        zip.use {
+            assertContentEquals(icon, PackIconResolver.icon(directory, id("default:cap"), PackItemHint()))
+            assertContentEquals(icon, PackIconResolver.icon(it, id("default:cap"), PackItemHint()))
+        }
     }
 
     @Test
@@ -116,16 +121,34 @@ class PackIconResolverTest {
 
     @Test
     fun `a texture that is not a PNG, or is over 64 KiB, is refused`() {
-        val signature = icon.copyOf(8)
+        val header = icon.copyOf(PngHeader.LENGTH) // signature and IHDR
         val files = mapOf(
             "assets/ns/textures/item/fake.png" to json("<html>not a png</html>"),
-            "assets/ns/textures/item/exact.png" to signature + ByteArray(PackIconResolver.MAX_PNG_BYTES - signature.size),
-            "assets/ns/textures/item/over.png" to signature + ByteArray(PackIconResolver.MAX_PNG_BYTES - signature.size + 1),
+            "assets/ns/textures/item/signature_only.png" to icon.copyOf(8),
+            "assets/ns/textures/item/exact.png" to header + ByteArray(PackIconResolver.MAX_PNG_BYTES - header.size),
+            "assets/ns/textures/item/over.png" to header + ByteArray(PackIconResolver.MAX_PNG_BYTES - header.size + 1),
         )
 
         assertNull(icon(files, "ns:fake"))
+        assertNull(icon(files, "ns:signature_only"), "a signature without an IHDR says nothing of the size")
         assertNotNull(icon(files, "ns:exact"))
         assertNull(icon(files, "ns:over"))
+    }
+
+    @Test
+    fun `a small PNG that announces more than 1024 pixels a side is refused before any decoder sees it`() {
+        val files = mapOf(
+            "assets/ns/textures/item/bomb.png" to PackTestFixtures.pngAnnouncing(30_000, 30_000),
+            "assets/ns/textures/item/tall.png" to PackTestFixtures.pngAnnouncing(1, PngHeader.MAX_SIDE + 1),
+            "assets/ns/textures/item/empty.png" to PackTestFixtures.pngAnnouncing(0, 0),
+            "assets/ns/textures/item/edge.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE),
+        )
+
+        assertTrue(files.getValue("assets/ns/textures/item/bomb.png").size < PackIconResolver.MAX_PNG_BYTES)
+        assertNull(icon(files, "ns:bomb"))
+        assertNull(icon(files, "ns:tall"))
+        assertNull(icon(files, "ns:empty"))
+        assertNotNull(icon(files, "ns:edge"))
     }
 
     @Test
@@ -212,16 +235,54 @@ class PackIconResolverTest {
     @Test
     fun `a zip source reads one entry, bounded, and does not exist or is damaged without being the same thing`() {
         val zip = PackTestFixtures.writeZip(folder.resolve("p.zip"), mapOf("assets/ns/a.png" to icon, "assets/ns/big.bin" to ByteArray(10_000)))
-        val files = ZipPackFiles(zip)
+        val files = ZipPackFiles(zip, confinedTo = folder)
 
-        assertContentEquals(icon, files.read("assets/ns/a.png", 1024))
-        assertNull(files.read("assets/ns/big.bin", 1024), "an entry over the bound costs the bound, not its size")
-        assertNull(files.read("assets/ns/none.png", 1024))
-        assertNull(files.read("../a.png", 1024))
-        assertNull(ZipPackFiles(folder.resolve("absent.zip")).read("assets/ns/a.png", 1024), "no zip: an absent source")
+        files.use {
+            assertContentEquals(icon, it.read("assets/ns/a.png", 1024))
+            assertNull(it.read("assets/ns/big.bin", 1024), "an entry over the bound costs the bound, not its size")
+            assertNull(it.read("assets/ns/none.png", 1024))
+            assertNull(it.read("../a.png", 1024))
+        }
+        assertNull(ZipPackFiles(folder.resolve("absent.zip"), folder).read("assets/ns/a.png", 1024), "no zip: an absent source")
 
         val damaged = Files.write(folder.resolve("damaged.zip"), ByteArray(100) { it.toByte() })
-        assertFailsWith<IOException> { ZipPackFiles(damaged).read("assets/ns/a.png", 1024) }
+        assertFailsWith<IOException> { ZipPackFiles(damaged, folder).read("assets/ns/a.png", 1024) }
+    }
+
+    @Test
+    fun `a zip source opens the archive once for all its reads and gives the file back when closed`() {
+        val zip = PackTestFixtures.writeZip(folder.resolve("once.zip"), mapOf("assets/ns/a.png" to icon, "assets/ns/b.png" to icon))
+        val files = ZipPackFiles(zip, confinedTo = folder)
+
+        assertContentEquals(icon, files.read("assets/ns/a.png", 1024))
+        // between two reads the handle is held (Windows refuses to delete an open file); elsewhere there is nothing to observe
+        if (System.getProperty("os.name").startsWith("Windows")) assertFailsWith<IOException> { Files.delete(zip) }
+        assertContentEquals(icon, files.read("assets/ns/b.png", 1024))
+        files.close()
+        files.close() // idempotent
+        assertContentEquals(icon, files.read("assets/ns/b.png", 1024), "a closed source opens again on the next read")
+        files.close()
+        Files.delete(zip) // fails on Windows if a handle leaked
+    }
+
+    @Test
+    fun `a zip that is a symbolic link, or sits behind a linked folder, is no source`() {
+        val real = PackTestFixtures.writeZip(folder.resolve("elsewhere/real.zip"), mapOf("assets/ns/a.png" to icon))
+        val data = Files.createDirectories(folder.resolve("data"))
+        val linkedZip = data.resolve("pack.zip")
+        val linkedFolder = data.resolve("generated")
+        val fileLinked = PackTestFixtures.link(linkedZip, real)
+        val folderLinked = PackTestFixtures.link(linkedFolder, real.parent)
+        Assume.assumeTrue("this system lets the test create no link", fileLinked || folderLinked)
+        try {
+            // the control: the same archive, reached without a link, is read
+            ZipPackFiles(real, confinedTo = real.parent).use { assertNotNull(it.read("assets/ns/a.png", 1024)) }
+            if (fileLinked) ZipPackFiles(linkedZip, confinedTo = data).use { assertNull(it.read("assets/ns/a.png", 1024), "a linked zip") }
+            if (folderLinked) ZipPackFiles(linkedFolder.resolve("real.zip"), confinedTo = data).use { assertNull(it.read("assets/ns/a.png", 1024), "a zip behind a linked folder") }
+        } finally {
+            if (fileLinked) Files.deleteIfExists(linkedZip)
+            if (folderLinked) Files.deleteIfExists(linkedFolder)
+        }
     }
 
     @Test
@@ -255,5 +316,21 @@ class PackIconResolverTest {
         assertContentEquals(byteArrayOf(1), both.read("a", 10))
         assertContentEquals(byteArrayOf(2), both.read("b", 10))
         assertNull(both.read("c", 10))
+    }
+
+    @Test
+    fun `closing a chain of sources closes every one, even when the first fails to close`() {
+        val closed = mutableListOf<String>()
+        fun source(name: String, failure: IOException? = null) = object : PackFiles {
+            override fun read(relative: String, maxBytes: Int): ByteArray? = null
+            override fun close() { closed += name; failure?.let { throw it } }
+        }
+
+        val chain = PackFiles.first(listOf(source("a", IOException("busy")), source("b"), source("c", IOException("also"))))
+
+        val failure = assertFailsWith<IOException> { chain.close() }
+        assertEquals(listOf("a", "b", "c"), closed)
+        assertEquals("busy", failure.message)
+        assertEquals(listOf("also"), failure.suppressed.map { it.message })
     }
 }

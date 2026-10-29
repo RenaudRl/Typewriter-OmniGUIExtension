@@ -1,5 +1,6 @@
 package btcrenaud.gui.editor.web
 
+import btcrenaud.gui.resourcepack.reader.PackPlugin
 import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.demo.StagingLock
 import btcrenaud.gui.editor.assets.CustomAssetStore
@@ -67,7 +68,7 @@ internal class EditorApi(
 
     companion object {
         /** The production wiring over the running Typewriter and server. */
-        fun create(plugin: Plugin): EditorApi {
+        fun create(plugin: Plugin, packPlugins: Map<String, PackPlugin>): EditorApi {
             val globalThread = SchedulerGlobalThread(plugin)
             val pack = PackView(GuiTitleTags.registry, globalThread)
             val customAssets = CustomAssetStore(assetsDir(plugin))
@@ -84,8 +85,8 @@ internal class EditorApi(
             // Resolved here, once, on the thread that starts the host: no request thread ever asks Bukkit for the loader.
             val icons = TypewriterIcons(plugin.javaClass.classLoader)
             if (!icons.available) logger.info("[OmniGUI] Typewriter's material icons were not found in its jar: the editor shows placeholders.")
-            // Same rule for the pack plugins: their loaders and data folders are resolved here, once.
-            val packItems = PackItemIcons.discover(globalThread)
+            // Same rule for the pack plugins: [packPlugins] were resolved by the caller before this runs on the IO dispatcher.
+            val packItems = PackItemIcons.discover(globalThread, packPlugins)
             if (packItems.available) logger.info("[OmniGUI] The editor shows the icons of the custom items of the pack plugins found.")
             return EditorApi(dispatcher, hub, assets, pack, access = SchedulerEditorAccess(plugin), icons = icons, packItems = packItems)
         }

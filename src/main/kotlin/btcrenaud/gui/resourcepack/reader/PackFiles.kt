@@ -15,13 +15,24 @@ import java.util.zip.ZipFile
  * safely hold; it throws [IOException] when the source exists but could not be read (a transient failure, which the
  * caller must not remember as an absence). It blocks on the disk: never call it from a game or Ktor thread.
  */
-internal fun interface PackFiles {
+internal fun interface PackFiles : AutoCloseable {
     fun read(relative: String, maxBytes: Int): ByteArray?
+
+    /** Releases what the source keeps open between reads (a zip). A source serves one request, then is closed. */
+    override fun close() {}
 
     companion object {
         /** The first source that holds the file, in order. */
-        fun first(sources: List<PackFiles>): PackFiles = PackFiles { relative, maxBytes ->
-            sources.firstNotNullOfOrNull { it.read(relative, maxBytes) }
+        fun first(sources: List<PackFiles>): PackFiles = object : PackFiles {
+            override fun read(relative: String, maxBytes: Int): ByteArray? =
+                sources.firstNotNullOfOrNull { it.read(relative, maxBytes) }
+
+            override fun close() {
+                val failures = sources.mapNotNull { runCatching { it.close() }.exceptionOrNull() }
+                val first = failures.firstOrNull() ?: return
+                failures.drop(1).forEach(first::addSuppressed)
+                throw first
+            }
         }
     }
 }
@@ -47,15 +58,29 @@ internal class DirectoryPackFiles(private val root: Path, private val confinedTo
 /**
  * A pack zip. One entry is read at a time and never extracted, so no entry name can reach the file system; the read is
  * bounded by [maxBytes] whatever size the entry declares (a zip bomb costs [maxBytes], not its inflated size).
- * A zip that does not exist is an absent source; one that cannot be read throws [IOException].
+ * A zip that does not exist, is a link, or whose real path leaves the real [confinedTo] (the plugin's data folder) is an
+ * absent source; one that cannot be read throws [IOException].
+ *
+ * The archive is opened by the first read and kept until [close], so a request that reads many entries parses the central
+ * directory once. Not thread-safe: one instance per request, which is how the readers hand it out.
  */
-internal class ZipPackFiles(private val zip: Path) : PackFiles {
+internal class ZipPackFiles(private val zip: Path, private val confinedTo: Path) : PackFiles {
+    private var archive: ZipFile? = null
+
     override fun read(relative: String, maxBytes: Int): ByteArray? {
-        if (!Files.isRegularFile(zip)) return null
-        return ZipFile(zip.toFile()).use { archive ->
-            val entry = archive.getEntry(relative)?.takeIf { !it.isDirectory } ?: return@use null
-            archive.getInputStream(entry).use { it.readUpTo(maxBytes) }
-        }
+        val open = archive ?: openOrNull()?.also { archive = it } ?: return null
+        val entry = open.getEntry(relative)?.takeIf { !it.isDirectory } ?: return null
+        return open.getInputStream(entry).use { it.readUpTo(maxBytes) }
+    }
+
+    private fun openOrNull(): ZipFile? {
+        if (!Files.isRegularFile(zip, LinkOption.NOFOLLOW_LINKS) || !PackPathGuard.staysUnder(confinedTo, zip)) return null
+        return ZipFile(zip.toFile())
+    }
+
+    override fun close() {
+        archive?.close()
+        archive = null
     }
 }
 

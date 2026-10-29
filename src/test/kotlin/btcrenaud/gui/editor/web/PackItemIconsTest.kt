@@ -10,6 +10,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.logging.Handler
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -44,11 +47,19 @@ internal class FakeReader(
         return if (id.value in known) PackItemHint() else null
     }
 
+    val closeCalls = AtomicInteger()
+
     override fun files(): PackFiles {
         filesCalls.incrementAndGet()
-        return PackFiles { name, max ->
-            readFailure?.let { throw it }
-            pack[name]?.takeIf { it.size <= max }
+        return object : PackFiles {
+            override fun read(relative: String, maxBytes: Int): ByteArray? {
+                readFailure?.let { throw it }
+                return pack[relative]?.takeIf { it.size <= maxBytes }
+            }
+
+            override fun close() {
+                closeCalls.incrementAndGet()
+            }
         }
     }
 }
@@ -143,6 +154,49 @@ class PackItemIconsTest {
         reader.readFailure = null
         assertNotNull(icons.pngOf("default:cap"))
         assertEquals(1, icons.cachedCount)
+    }
+
+    @Test
+    fun `the files of a lookup are closed once it is over, whether it read or failed`() {
+        val reader = FakeReader()
+        val icons = icons(reader)
+        reader.readFailure = IOException("disk gone")
+
+        icons.pngOf("default:cap")
+        reader.readFailure = null
+        icons.pngOf("default:cap")
+
+        assertEquals(2, reader.filesCalls.get())
+        assertEquals(2, reader.closeCalls.get())
+    }
+
+    @Test
+    fun `a source that keeps failing is reported once, and again only after it read again`() {
+        val warnings = mutableListOf<String>()
+        val handler = object : Handler() {
+            override fun publish(record: LogRecord) { warnings += record.message }
+            override fun flush() = Unit
+            override fun close() = Unit
+        }
+        val log = Logger.getLogger("gui-test")
+        log.addHandler(handler)
+        try {
+            val reader = FakeReader("Damaged", known = setOf("default:cap", "default:other"))
+            val icons = icons(reader)
+            fun reported() = warnings.count { "Damaged" in it && "could not be read" in it }
+            reader.readFailure = IOException("zip END header not found")
+
+            repeat(5) { icons.pngOf("default:other") }
+            assertEquals(1, reported(), warnings.toString())
+
+            reader.readFailure = null
+            assertNotNull(icons.pngOf("default:cap")) // it reads again
+            reader.readFailure = IOException("zip END header not found")
+            repeat(3) { icons.pngOf("default:other") }
+            assertEquals(2, reported(), warnings.toString())
+        } finally {
+            log.removeHandler(handler)
+        }
     }
 
     @Test

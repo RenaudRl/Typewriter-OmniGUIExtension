@@ -7,6 +7,7 @@ import btcrenaud.gui.editor.api.GuiStateProvider
 import btcrenaud.gui.editor.api.GuiStateRegistry
 import btcrenaud.gui.editor.pack.GuiPackService
 import btcrenaud.gui.editor.web.EditorHostService
+import btcrenaud.gui.editor.web.PackItemIcons
 import btcrenaud.gui.editor.validation.MenuValidationService
 import btcrenaud.gui.editor.validation.StartupMenuValidation
 import btcrenaud.gui.inventory.ExtendedInventoryPacketService
@@ -87,7 +88,9 @@ object Initializer : Initializable {
         GuiPackService.start(plugin, onFramesPublished = MenuSessionService::refreshTitleFollowers)
 
         // The web editor host (off by default, gui_editor.yml): reads its file and binds off the game threads.
-        withContext(Dispatchers.IO) { EditorHostService.start(plugin) }
+        // The plugin manager is asked here, before the hop to the IO dispatcher: no IO thread calls Bukkit.
+        val packPlugins = PackItemIcons.resolvePlugins()
+        withContext(Dispatchers.IO) { EditorHostService.start(plugin, packPlugins) }
 
         // Register GUI state providers (discovered via Koin)
         try {

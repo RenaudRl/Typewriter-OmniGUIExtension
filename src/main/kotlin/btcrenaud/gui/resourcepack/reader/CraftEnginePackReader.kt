@@ -26,7 +26,7 @@ internal class CraftEnginePackReader private constructor(
     override fun describe(id: PackItemId): PackItemHint? = if (byId.invoke(null, id.value) != null) PackItemHint() else null
 
     override fun files(): PackFiles = PackFiles.first(
-        listOf<PackFiles>(ZipPackFiles(dataFolder.resolve(GENERATED_ZIP))) +
+        listOf<PackFiles>(ZipPackFiles(dataFolder.resolve(GENERATED_ZIP), confinedTo = dataFolder)) +
             CraftEnginePackRoots.roots(dataFolder).map { DirectoryPackFiles(it, confinedTo = dataFolder) },
     )
 

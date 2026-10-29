@@ -78,12 +78,15 @@ internal class EditorHost(
     private val maxInFlightPerGroup: Int = MAX_IN_FLIGHT_PER_GROUP,
     /** What the socket, the textures, the custom images and the upload route are served from. */
     private val api: EditorApi,
+    /** `GET /item-textures` lookups running at once for one session; beyond, 429. */
+    private val maxItemTexturesPerSession: Int = MAX_ITEM_TEXTURES_PER_SESSION,
 ) : AutoCloseable {
 
     private val guards = RequestGuards(settings.allowedHostNames, settings.publicBase)
     private val openSockets = AtomicInteger()
     private val inFlight = Semaphore(maxInFlight)
     private val inFlightByGroup = ConcurrentHashMap<String, Int>()
+    private val itemTexturesBySession = ConcurrentHashMap<String, Int>()
     private var server: ApplicationEngine? = null
 
     /** What `/api/health` announces: the fixed ones, plus the icons of Typewriter and of the pack plugins only when their source was found. */
@@ -422,14 +425,36 @@ internal class EditorHost(
      * `GET /item-textures?id=<namespace:path>`: the flat icon of a custom item of CraftEngine, Nexo or ItemsAdder (see
      * [PackItemIcons]). The id is parsed to a [PackItemId] BEFORE any reader is asked, so a hostile id (`..`, capitals,
      * a path, a query string) is a 404 that reaches no plugin and no file; there is no listing. Without a reader every
-     * id is a 404.
+     * id is a 404. An unknown id costs global-region tasks and archive reads, so a session has at most
+     * [maxItemTexturesPerSession] lookups running at once; the next one is a 429 (a lookup finishing frees its place).
      */
     private suspend fun serveItemTexture(call: ApplicationCall) {
         admitted(call) ?: return
         if (fromForeignOrigin(call)) return call.respondError(HttpStatusCode.Forbidden)
         val id = PackItemId.parse(call.request.queryParameters["id"]) ?: return call.respondError(HttpStatusCode.NotFound)
-        val png = api.itemTexture(id) ?: return call.respondError(HttpStatusCode.NotFound)
+        val session = call.sessionId() ?: return call.respondError(HttpStatusCode.Unauthorized)
+        // An answer already in memory costs nothing: only a lookup that will ask the plugin and the disk holds a place.
+        val held = !api.packItems.isCached(id)
+        if (held && !enterItemTexture(session)) return call.respondError(HttpStatusCode.TooManyRequests)
+        val png = try {
+            api.itemTexture(id)
+        } finally {
+            if (held) leaveItemTexture(session)
+        } ?: return call.respondError(HttpStatusCode.NotFound)
         respondImage(call, png)
+    }
+
+    private fun enterItemTexture(session: String): Boolean {
+        var granted = false
+        itemTexturesBySession.compute(session) { _, running ->
+            val now = running ?: 0
+            if (now >= maxItemTexturesPerSession) running else { granted = true; now + 1 }
+        }
+        return granted
+    }
+
+    private fun leaveItemTexture(session: String) {
+        itemTexturesBySession.compute(session) { _, running -> if (running == null || running <= 1) null else running - 1 }
     }
 
     /**
@@ -574,6 +599,9 @@ internal class EditorHost(
 
         /** POST and DELETE at once from one address group (a client that never sends its body holds one for [BODY_TIMEOUT_MILLIS]). */
         const val MAX_IN_FLIGHT_PER_GROUP = 8
+
+        /** A grid of custom items asks for a few icons at once; a flood of unknown ids must not queue on the global region. */
+        const val MAX_ITEM_TEXTURES_PER_SESSION = 4
         const val STOP_TIMEOUT_MILLIS = 2_000L
 
         /** How long [close] waits for the reply of a released publish to be written; shorter than [STOP_TIMEOUT_MILLIS]. */
