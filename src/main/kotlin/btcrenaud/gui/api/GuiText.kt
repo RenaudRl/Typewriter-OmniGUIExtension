@@ -8,7 +8,6 @@ import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.pointer.Pointered
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
-import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import net.kyori.adventure.text.minimessage.tag.standard.StandardTags
@@ -91,7 +90,11 @@ object GuiText {
      */
     fun resolvers(): List<TagResolver> = GuiTitleTags.resolvers()
 
-    private val PLACEHOLDER = Regex("%[^%\\s<>]+%")
+    /** As wide as PlaceholderAPI's own (`%[^%]+%`, so `%some placeholder%` resolves), minus what could open or close a tag. */
+    private val PLACEHOLDER = Regex("%[^%<>\\r\\n]+%")
+
+    /** What a value may hold where it lands in a tag argument (`<color:%x%>`): a word, a hex colour, a number. */
+    private val TAG_ARGUMENT_VALUE = Regex("^[A-Za-z0-9#_.+-]*$")
 
     /**
      * [template] with every PlaceholderAPI token outside a tag replaced by `<gui_papi_N>`, whose
@@ -99,9 +102,10 @@ object GuiText {
      * token is given by [valueOf] (PlaceholderAPI in the game), so the rule runs without a server.
      *
      * The "inside a tag" test is a heuristic: a literal `<` earlier in the text (`a < b %x%`) passes
-     * for an open tag. The value then lands in the template as text and MiniMessage would read the
-     * tags it carries, so it is escaped: a tag argument (`<color:%x%>`) is a plain word, which
-     * escaping leaves as it is.
+     * for an open tag. The value then lands in the template as text, where MiniMessage would read the
+     * tags it carries (`escapeTags` only knows the globally registered ones, and never escapes `>`, which
+     * closes the argument). A tag argument is a plain word, so a value that is not one
+     * ([TAG_ARGUMENT_VALUE]) is replaced by nothing rather than escaped.
      */
     internal fun substitutePlaceholders(
         template: String,
@@ -113,7 +117,7 @@ object GuiText {
             val insideTag = template.lastIndexOf('<', match.range.first) > template.lastIndexOf('>', match.range.first)
             when {
                 value == match.value -> match.value
-                insideTag -> MiniMessage.miniMessage().escapeTags(value)
+                insideTag -> if (TAG_ARGUMENT_VALUE.matches(value)) value else ""
                 else -> {
                     val tag = "gui_papi_${into.size}"
                     into += Placeholder.component(tag, LegacyComponentSerializer.legacySection().deserialize(value))

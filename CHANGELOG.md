@@ -8,6 +8,10 @@
   `omnigui_demo_` (the editor builds a menu id from its name, so a menu named "OmniGUI demo shop" was removed); only an
   id of the explicit `RETIRED_IDS` list (empty in v1) is ever removed. The command answers "busy" while Typewriter
   publishes, and the editor drops its cached page list after a run.
+- A PlaceholderAPI value that lands inside a tag argument (`<color:%c%>`, or after a literal `<` in a title) is kept
+  only if it is a plain word (`[A-Za-z0-9#_.+-]*`), otherwise it is dropped: `<shift:N>`, `<gui_line>` and a closing
+  `>` could pass the previous escaping.
+- Placeholders with a space (`%some placeholder%`) are resolved in titles again, as PlaceholderAPI does.
 
 ### New (Vanilla default theme and demo pack)
 

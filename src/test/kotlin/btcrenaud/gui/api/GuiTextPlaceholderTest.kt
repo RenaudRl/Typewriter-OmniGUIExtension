@@ -19,13 +19,52 @@ class GuiTextPlaceholderTest {
     private fun hasStyle(component: Component): Boolean =
         component.color() != null || component.children().any(::hasStyle)
 
+    private fun fonted(component: Component): Int =
+        (if (component.font() != null) 1 else 0) + component.children().sumOf(::fonted)
+
+    /** The whole path: substitution, then the MiniMessage render with the OmniGUI tags (`<shift>`) registered. */
+    private fun render(template: String, values: Map<String, String>): Component =
+        GuiText.parse(template, { values[it] ?: it }) { body, resolvers -> MiniMessage.miniMessage().deserialize(body, *resolvers) }
+
     @Test
     fun `a literal less-than before the token does not let the value be read as MiniMessage`() {
         val body = substitute("a < b %guild%", mapOf("%guild%" to "<red>boom"))
         val parsed = MiniMessage.miniMessage().deserialize(body)
 
-        assertEquals("a < b <red>boom", plain(parsed))
+        assertEquals("a < b ", plain(parsed))
         assertEquals(false, hasStyle(parsed))
+    }
+
+    @Test
+    fun `a shift tag in a value after a literal less-than shifts nothing`() {
+        val parsed = render("a < b %guild%", mapOf("%guild%" to "<shift:-400>FAUX"))
+
+        assertEquals(0, fonted(parsed))
+        assertEquals(false, plain(parsed).contains("FAUX"))
+    }
+
+    @Test
+    fun `a value that closes the tag argument and opens a shift tag shifts nothing`() {
+        val parsed = render("<color:%c%>x", mapOf("%c%" to "red><shift:-400>"))
+
+        // The emptied argument leaves an invalid colour tag, which MiniMessage prints as text: no shift, no font.
+        assertEquals(0, fonted(parsed))
+        assertEquals(false, plain(parsed).contains("-400"))
+    }
+
+    @Test
+    fun `a colour word in a tag argument still colours`() {
+        val parsed = render("<color:%c%>x", mapOf("%c%" to "red"))
+
+        assertEquals("x", plain(parsed))
+        assertEquals(true, hasStyle(parsed))
+    }
+
+    @Test
+    fun `a placeholder with a space resolves, one with a tag bracket or a line break does not`() {
+        assertEquals("hello <gui_papi_0>", substitute("hello %some placeholder%", mapOf("%some placeholder%" to "v")))
+        assertEquals("hello %a<b%", substitute("hello %a<b%", mapOf("%a<b%" to "v")))
+        assertEquals("hello %a\nb%", substitute("hello %a\nb%", mapOf("%a\nb%" to "v")))
     }
 
     @Test
