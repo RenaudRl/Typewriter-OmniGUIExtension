@@ -126,9 +126,12 @@ object VanillaAlphabet {
         val stream = VanillaAlphabet::class.java.getResourceAsStream(RESOURCE)
             ?: error("Missing embedded resource $RESOURCE")
         val root = stream.bufferedReader(Charsets.UTF_8).use { JsonParser.parseReader(it).asJsonObject }
+        // The space provider FIRST, as in the client's `minecraft:default`: the ascii sheet also lists U+0020, an empty
+        // cell the client advances by 1 px, and the first provider that defines a character wins. Last, every space of
+        // a <gui_line> drew 3 px narrower than measured and pushed what followed it to the left (bench 2026-10-30).
         val providers = JsonArray().apply {
-            root.getAsJsonArray("providers").forEach(::add)
             add(root.getAsJsonObject("space"))
+            root.getAsJsonArray("providers").forEach(::add)
         }
         val advances = root.getAsJsonObject("advances").entrySet()
             .associate { (codepoint, advance) -> codepoint.toInt() to advance.asInt } +
