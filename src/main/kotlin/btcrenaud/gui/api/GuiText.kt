@@ -21,8 +21,8 @@ import org.bukkit.entity.Player
  * PlaceholderAPI placeholders, `<shift:N>` and `<gui_line>` together.
  *
  * A PlaceholderAPI value is inserted as a COMPONENT, never read again as MiniMessage: a guild or
- * profile name such as `<shift:-500>` cannot shift a whole title. Legacy `§` codes in a value are
- * honoured. A placeholder that sits inside a tag argument (`<color:%x%>`) has to be a plain string,
+ * profile name such as `<shift:-500>` cannot shift a whole title. Legacy `§` and `&` codes and
+ * hex colours in a value are honoured ([legacyValue]). A placeholder that sits inside a tag argument (`<color:%x%>`) has to be a plain string,
  * so it is replaced textually there.
  */
 object GuiText {
@@ -120,9 +120,20 @@ object GuiText {
                 insideTag -> if (TAG_ARGUMENT_VALUE.matches(value)) value else ""
                 else -> {
                     val tag = "gui_papi_${into.size}"
-                    into += Placeholder.component(tag, LegacyComponentSerializer.legacySection().deserialize(value))
+                    into += Placeholder.component(tag, legacyValue(value))
                     "<$tag>"
                 }
             }
         }
+
+    /** `&` that opens a colour/format code or a `&#rrggbb` hex colour (`&x&r&r&g&g&b&b` is made of plain codes plus `x`). */
+    private val AMPERSAND_CODE = Regex("&(?=[0-9a-fk-orxA-FK-ORX]|#[0-9a-fA-F]{6})")
+
+    /**
+     * A PlaceholderAPI value as styled text: `§` and `&` codes, `&#rrggbb`, `§#rrggbb` and `§x§r§r§g§g§b§b`.
+     * An `&` that opens no code (`Fish & Chips`) stays a character. The result is a component, so its
+     * text is never read as MiniMessage.
+     */
+    internal fun legacyValue(value: String): Component =
+        LegacyComponentSerializer.legacySection().deserialize(AMPERSAND_CODE.replace(value, "§"))
 }
