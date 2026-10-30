@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.1 — 2026-10-31
+
+- Fixed: the web editor failed with `crypto.randomUUID is not a function` when opened over plain HTTP from another
+  machine (browsers only provide it over HTTPS or on `localhost`). Adding buttons, layers or frames and talking to
+  the server work again.
+
 ## 0.21 — 2026-10-30
 
 Summary:

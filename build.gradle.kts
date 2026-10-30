@@ -13,7 +13,7 @@ plugins {
 }
 
 group = "btcrenaud"
-version = "0.21"
+version = "0.21.1"
 
 val typewriterEngineVersion = "0.9.0-beta-177"
 
