@@ -2,20 +2,20 @@ package btcrenaud.gui.resourcepack.adapters
 
 import btcrenaud.gui.resourcepack.AssetInfo
 import btcrenaud.gui.resourcepack.GlyphInfo
-import btcrenaud.gui.resourcepack.PackPathGuard
 import btcrenaud.gui.resourcepack.PluginProbe
 import btcrenaud.gui.resourcepack.ResourcePackProvider
 import btcrenaud.gui.resourcepack.SheetGrid
 import btcrenaud.gui.resourcepack.font.GuiTextFontCache
+import btcrenaud.gui.resourcepack.reader.DecodablePngFiles
+import btcrenaud.gui.resourcepack.reader.DirectoryPackFiles
 import com.typewritermc.engine.paper.logger
-import java.nio.file.Files
 
 /**
  * Bridges Nexo's glyphs to the GUI: the glyphs a title may carry, measured as the client measures them, and the
  * glyph sheets.
  *
- * API: Nexo 1.28.0, `NexoPlugin.instance().fontManager().glyphs()` and `Glyph` (`id`, `texture`, `height`,
- * `unicodes`); docs https://docs.nexomc.com/community-guides/api.md. Nexo is only touched, through
+ * API: Nexo 1.29.1 (javap), `NexoPlugin.instance().fontManager().glyphs()` and `Glyph` (`id`, `texture`, `height`,
+ * `unicodes`); docs https://docs.nexomc.com/configuration/glyphs. Nexo is only touched, through
  * [NexoGlyphReader], once it is found enabled, so the class loads and works without it.
  *
  * Like [CraftEngineRPAdapter], [getGlyphs] and [getSheetGrids] answer from a snapshot that [refresh] builds.
@@ -79,11 +79,24 @@ class NexoRPAdapter internal constructor(
     }
 }
 
-/** Texture `<namespace>:<path>` from the `pack` folder of Nexo (`assets/<namespace>/textures/<path>.png`), or null. */
-private fun readNexoTexture(declaredFile: String): ByteArray? {
-    val root = PluginProbe.dataFolder("Nexo")?.resolve("pack") ?: return null
+private fun readNexoTexture(declaredFile: String): ByteArray? = readNexoTexture(PluginProbe.dataFolder("Nexo"), declaredFile)
+
+/** Largest glyph bitmap read: bytes of the file and pixels of a side (a 4096 x 4096 raster is 64 MiB decoded); more is not a glyph. */
+private const val MAX_GLYPH_BYTES = 8 * 1024 * 1024
+private const val MAX_GLYPH_SIDE = 4096
+
+/**
+ * Texture `<namespace>:<path>` from the `pack` folder of the Nexo data folder [dataFolder]
+ * (`assets/<namespace>/textures/<path>.png`, Nexo's SOURCE tree: the glyph bitmaps the admin dropped, which its
+ * obfuscation never renames), or null when it is not there, is a link leaving the data folder, is too large or is not a
+ * PNG ImageIO decodes. The namespace of a key without one is `minecraft`, as Nexo prints it (`minecraft:required/exit.png`).
+ */
+internal fun readNexoTexture(dataFolder: java.nio.file.Path?, declaredFile: String): ByteArray? {
+    if (dataFolder == null) return null
     val namespace = declaredFile.substringBefore(':', "minecraft")
     val relative = declaredFile.substringAfter(':').removeSuffix(".png")
-    val file = PackPathGuard.resolveUnder(root, "assets/$namespace/textures/$relative.png") ?: return null
-    return if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
+    val pack = dataFolder.resolve("pack")
+    return DecodablePngFiles(DirectoryPackFiles(pack, confinedTo = dataFolder), MAX_GLYPH_SIDE).use {
+        it.read("assets/$namespace/textures/$relative.png", MAX_GLYPH_BYTES)
+    }
 }
