@@ -233,6 +233,12 @@ are) and the console shows one warning naming the placeholder. A vanilla name (`
 command run as the player (none today) would take the value as is, after the line-break rule. `gui:` commands and
 commands of a registered handler are not sent to the console and are not checked.
 
+**Input dialog commands** (`onInputCommands` of an `input`) are run by the console too. `%player%` is filled first,
+then every `{input}` with the text the player typed, under the same rule: line breaks and control characters are
+removed, and a text holding a space or one of `@ ; " ' \ { } [ ] § &` makes that command NOT run (the other commands
+and the triggers of the input still are). The console shows one warning per command naming `{input}`, never the
+typed text, and the player receives the snippet `content.omnigui.input.refused` (editable in `snippets.yml`).
+
 ## Fact leaderboards
 
 Create one `gui_leaderboard` entry and reference it from a `leaderboard` layout in an `open_gui`

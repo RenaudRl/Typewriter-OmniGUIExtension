@@ -20,6 +20,13 @@
   key used to stay literal, so every player shared one storage. Items stored before under the literal key stay in the
   artifact but are no longer shown.
 
+### Fixed (security)
+
+- The `{input}` of an input dialog command (run by the console) follows the console rule of the button commands: line
+  breaks and control characters are removed, and a typed text holding a space or one of `@ ; " ' \ { } [ ] § &` makes
+  the command not run. One warning per command names `{input}` (never the typed text), and the player receives the new
+  snippet `content.omnigui.input.refused`. A typed `%player%` is no longer replaced by the player's name.
+
 ### Fixed (bench pass F)
 
 - Every menu text now takes a PlaceholderAPI value or a leaderboard token as plain text, never as MiniMessage: the
