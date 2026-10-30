@@ -192,6 +192,24 @@ class EditorRequestDispatcherTest {
         assertEquals("STONE", f.ask("fetchVocabulary").data().getAsJsonArray("materials")[0].asString)
     }
 
+    @Test
+    fun `a request whose server hop times out is answered as an error, the socket is not torn down`() {
+        // withTimeout throws a CancellationException: rethrown, it ended the socket handler without a close frame
+        // (browser code 1006), and every request in flight with it.
+        val timingOut = object : GlobalThread {
+            override suspend fun <T> run(block: () -> T): T = withTimeout(1) { delay(10_000); block() }
+        }
+        val vocabulary = EditorVocabularyService(timingOut) { """{"success":true}""" }
+        val dispatcher = EditorRequestDispatcher(f.pack, f.bridge, f.assets, vocabulary, f.inGame, f.hub, audit = {})
+
+        val reply = runBlocking {
+            JsonParser.parseString(dispatcher.dispatch("""{"id":"r1","type":"fetchVocabulary","payload":{}}""", EditorCaller.TOKEN)).asJsonObject
+        }
+
+        assertFalse(reply.ok())
+        assertEquals("r1", reply.get("id").asString)
+    }
+
     // --- States and the unified model -----------------------------------------------------------------------------
 
     @Test

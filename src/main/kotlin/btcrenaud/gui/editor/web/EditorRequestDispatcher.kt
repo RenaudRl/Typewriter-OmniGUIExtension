@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive
 import com.typewritermc.engine.paper.logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 
 /**
@@ -194,9 +195,13 @@ internal class EditorRequestDispatcher(
         }
     }
 
-    /** Cancellation goes on; anything else becomes an error envelope whose detail stays in the log. */
+    /**
+     * Cancellation goes on; anything else becomes an error envelope whose detail stays in the log. A timeout inside the
+     * request (a server hop that did not answer within [GlobalThread.TIMEOUT_MILLIS]) is that request's failure: rethrown,
+     * it ended the socket without a close frame (browser 1006) and failed every request in flight.
+     */
     private fun failed(id: String, type: String, failure: Throwable): String {
-        if (failure is CancellationException) throw failure
+        if (failure is CancellationException && failure !is TimeoutCancellationException) throw failure
         if (failure is VirtualMachineError && failure !is StackOverflowError) throw failure
         logger.warning("[OmniGUI] Editor request '${type.forLog()}' failed: ${failure.javaClass.simpleName}: ${failure.message.orEmpty().forLog()}")
         return errorEnvelope(id, "Internal error")
