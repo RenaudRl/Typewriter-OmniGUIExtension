@@ -103,6 +103,20 @@ kotlin {
     jvmToolchain(21)
 }
 
+// The Paper 26 API and the Adventure it ships, read as class files (never loaded) by PaperLinkageTest: the extension
+// compiles against paper-api 1.21.x and must still link on the 26.x servers it runs on. Pinned, non-transitive jars.
+val paper26Api by configurations.creating { isTransitive = false }
+dependencies {
+    paper26Api("io.papermc.paper:paper-api:26.3.build.227-stable")
+    listOf("api", "key", "text-minimessage", "text-serializer-legacy", "text-serializer-plain", "text-serializer-gson")
+        .forEach { paper26Api("net.kyori:adventure-$it:5.2.0") }
+}
+tasks.test {
+    val api = paper26Api
+    inputs.files(api)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Domnigui.paper26Api=${api.asPath}") })
+}
+
 // The unsuffixed name is the bundled jar, so an accidental copy of build/libs/*.jar deploys the loadable artifact
 // (same swap as the custom GUI extension).
 tasks.jar { archiveClassifier.set("thin") }

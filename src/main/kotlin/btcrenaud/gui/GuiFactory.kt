@@ -69,7 +69,9 @@ object GuiFactory {
             } else {
                 listOf(net.kyori.adventure.text.Component.text(" "))
             }
-            meta.pages(pages)
+            // Not `pages(List)`: on 1.21.x it is Adventure's `Book.pages`, returning `Book`, a method Paper 26 no longer
+            // has (BookMeta stopped extending Book). `addPages` is void on both; a new book has no page to keep.
+            meta.addPages(*pages.toTypedArray())
             book.itemMeta = meta
         }
         player.openBook(book)
