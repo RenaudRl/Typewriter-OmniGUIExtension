@@ -9,7 +9,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<shift:-1><color:#FFFFFF><font:gui:ascent_12>󿯨</font></color><shift:-163><gui_line:8:center:162:minecraft:default><color:#FFFFFF>OMNIGUI DEMO</color></gui_line><shift:1><gui_line:-10:left:160:minecraft:default><color:#404040>TITLES, TEXTURES AND VIEWPORTS</color></gui_line><gui_line:-46:left:160:minecraft:default><color:#404040>VIEWS, LAYOUTS AND CLICKS</color></gui_line><gui_line:-82:left:160:minecraft:default><color:#404040>CONTAINERS AND DATA</color></gui_line><shift:-1><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><shift:-108><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><shift:-126><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:18><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:-125>",
+  "title": "<shift:-1><color:#FFFFFF><font:gui:ascent_12>󿯨</font></color><shift:-163><gui_line:8:center:162:minecraft:default><color:#FFFFFF>OMNIGUI DEMO</color></gui_line><shift:1><gui_line:-10:left:160:minecraft:default><color:#404040>TITLES, TEXTURES, VIEWPORTS</color></gui_line><gui_line:-46:left:160:minecraft:default><color:#404040>VIEWS, LAYOUTS AND CLICKS</color></gui_line><gui_line:-82:left:160:minecraft:default><color:#404040>CONTAINERS AND DATA</color></gui_line><shift:-1><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><shift:-108><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><shift:-126><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:18><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:-125>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -167,7 +167,7 @@
        },
        "displayName": "<aqua>Scrolling viewport",
        "lore": [
-        "<gray>A window over a larger picture,",
+        "<gray>A framed window over a sea chart,",
         "<gray>scrolled by steps of 16 px."
        ],
        "interactionList": [
@@ -200,8 +200,8 @@
        },
        "displayName": "<aqua>Viewport in views",
        "lore": [
-        "<gray>Two views share one scrolled world;",
-        "<gray>buttons sit in the player inventory."
+        "<gray>Two tabs, a skill tree and a map, each",
+        "<gray>keeping its scroll; arrows in your inventory."
        ],
        "interactionList": [
         {
@@ -740,7 +740,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "TITLES, TEXTURES AND VIEWPORTS",
+    "text": "TITLES, TEXTURES, VIEWPORTS",
     "color": "#404040",
     "textFont": "minecraft:default"
    },
@@ -1127,7 +1127,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>scroll_up, scroll_down, slot_highlight</color></gui_line>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
   "mainLayoutId": "root",
   "layoutPool": [
    {
@@ -2096,7 +2096,7 @@
    {
     "id": "buttons",
     "name": "Buttons",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>scroll_up, scroll_down, slot_highlight</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "buttons_content"
@@ -2106,7 +2106,7 @@
    {
     "id": "panel",
     "name": "Panel",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: panel_background 176 x 96</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg5></font></color><shift:-177><gui_line:-47:center:176:minecraft:default><color:#404040>A whole panel drawn by the title</color></gui_line><shift:8>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: the panel, 176 x 96</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg5></font></color><shift:-177><gui_line:-47:center:176:minecraft:default><color:#404040>A whole panel drawn by the title</color></gui_line><shift:8>",
     "parentId": "",
     "frames": {
      "content": "panel_content"
@@ -2126,7 +2126,7 @@
    {
     "id": "ninepatch",
     "name": "Nine-patch sizes",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: one source, three sizes</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󺌼</font></color><shift:-37><gui_line:-12:center:36:minecraft:default><color:#FFFFFF>36x18</color></gui_line><shift:42><color:#FFFFFF><font:gui:ascent_neg7>󺶱</font></color><shift:-73><gui_line:-21:center:72:minecraft:default><color:#FFFFFF>72x36</color></gui_line><shift:-42><color:#FFFFFF><font:gui:ascent_neg47>󽌅</font></color><shift:-161><gui_line:-63:center:160:minecraft:default><color:#FFFFFF>160 x 40, margins of 4 px</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: three sizes</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󺌼</font></color><shift:-37><gui_line:-12:center:36:minecraft:default><color:#FFFFFF>36x18</color></gui_line><shift:42><color:#FFFFFF><font:gui:ascent_neg7>󺶱</font></color><shift:-73><gui_line:-21:center:72:minecraft:default><color:#FFFFFF>72x36</color></gui_line><shift:-42><color:#FFFFFF><font:gui:ascent_neg47>󽌅</font></color><shift:-161><gui_line:-63:center:160:minecraft:default><color:#FFFFFF>160 x 40, margins of 4 px</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "ninepatch_content"
@@ -2136,7 +2136,7 @@
    {
     "id": "modes",
     "name": "Nine-patch modes",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge and center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󵒼</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󺜝</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󰩌</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󻾧</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#404040>empty center</color></gui_line><shift:-82>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge, center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󷿤</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󵼱</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󿲨</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󳭫</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#404040>empty center</color></gui_line><shift:-82>",
     "parentId": "",
     "frames": {
      "content": "modes_content"
@@ -2306,7 +2306,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "scroll_up, scroll_down, slot_highlight",
+    "text": "Arrows and slot highlight",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "buttons"
@@ -2325,7 +2325,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Theme: panel_background 176 x 96",
+    "text": "Theme: the panel, 176 x 96",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "panel"
@@ -2416,7 +2416,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Nine-patch: one source, three sizes",
+    "text": "Nine-patch: three sizes",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "ninepatch"
@@ -2570,7 +2570,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Nine-patch: edge and center modes",
+    "text": "Nine-patch: edge, center modes",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "modes"
@@ -2589,12 +2589,12 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "src": "standalone:button_default",
+    "src": "standalone:demo_frame",
     "ninePatchInsets": {
-     "top": 4,
-     "right": 4,
-     "bottom": 4,
-     "left": 4
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
     },
     "ninePatchEdgeMode": "stretch",
     "ninePatchCenterMode": "stretch",
@@ -2634,12 +2634,12 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "src": "standalone:button_default",
+    "src": "standalone:demo_frame",
     "ninePatchInsets": {
-     "top": 4,
-     "right": 4,
-     "bottom": 4,
-     "left": 4
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
     },
     "ninePatchEdgeMode": "repeat",
     "ninePatchCenterMode": "repeat",
@@ -2679,12 +2679,12 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "src": "standalone:button_default",
+    "src": "standalone:demo_frame",
     "ninePatchInsets": {
-     "top": 4,
-     "right": 4,
-     "bottom": 4,
-     "left": 4
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
     },
     "ninePatchEdgeMode": "round",
     "ninePatchCenterMode": "round",
@@ -2724,12 +2724,12 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "src": "standalone:button_default",
+    "src": "standalone:demo_frame",
     "ninePatchInsets": {
-     "top": 4,
-     "right": 4,
-     "bottom": 4,
-     "left": 4
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
     },
     "ninePatchEdgeMode": "stretch",
     "ninePatchCenterMode": "none",
@@ -2829,30 +2829,30 @@
     "ascent": -47
    },
    {
-    "assetId": "ninepatch:74ee99c5",
-    "file": "gui/ninepatch/74ee99c5.png",
-    "char": "\\uF54BC",
+    "assetId": "ninepatch:040420da",
+    "file": "gui/ninepatch/040420da.png",
+    "char": "\\uF7FE4",
     "height": 40,
     "ascent": -7
    },
    {
-    "assetId": "ninepatch:e85ed45b",
-    "file": "gui/ninepatch/e85ed45b.png",
-    "char": "\\uFA71D",
+    "assetId": "ninepatch:ee26a3d8",
+    "file": "gui/ninepatch/ee26a3d8.png",
+    "char": "\\uF5F31",
     "height": 40,
     "ascent": -7
    },
    {
-    "assetId": "ninepatch:79a4cca9",
-    "file": "gui/ninepatch/79a4cca9.png",
-    "char": "\\uF0A4C",
+    "assetId": "ninepatch:845f395e",
+    "file": "gui/ninepatch/845f395e.png",
+    "char": "\\uFFCA8",
     "height": 40,
     "ascent": -51
    },
    {
-    "assetId": "ninepatch:75c575b8",
-    "file": "gui/ninepatch/75c575b8.png",
-    "char": "\\uFBFA7",
+    "assetId": "ninepatch:1f625a05",
+    "file": "gui/ninepatch/1f625a05.png",
+    "char": "\\uF3B6B",
     "height": 40,
     "ascent": -51
    }
@@ -2868,7 +2868,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Placeholders (PlaceholderAPI)</color></gui_line><color:#FFFFFF><font:gui:ascent_neg9>󷢹</font></color><shift:-161><gui_line:-17:center:160:minecraft:default><color:#FFFFFF>Hello %player_name%</color></gui_line><color:#FFFFFF><font:gui:ascent_neg39>󾦿</font></color><shift:-161><gui_line:-50:center:160:minecraft:default><color:#404040>Ping: %player_ping% ms</color></gui_line>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Placeholders (PlaceholderAPI)</color></gui_line><color:#FFFFFF><font:gui:ascent_neg9>󷢹</font></color><shift:-161><gui_line:-17:center:160:minecraft:default><color:#FFFFFF>Hello %player_name%</color></gui_line><color:#FFFFFF><font:gui:ascent_neg39>󾦿</font></color><shift:-161><gui_line:-50:center:160:minecraft:default><color:#404040>Server time: %server_time_HH:mm:ss%</color></gui_line>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -2895,8 +2895,10 @@
        "displayName": "<aqua>%player_name%",
        "lore": [
         "<gray>Item names and lore resolve placeholders too.",
-        "<gray>Needs the PlaceholderAPI expansion \"Player\":",
+        "<gray>Needs the PlaceholderAPI expansions \"Player\"",
+        "<gray>and \"Server\":",
         "<white>/papi ecloud download Player",
+        "<white>/papi ecloud download Server",
         "<gray>then /papi reload."
        ]
       },
@@ -2919,8 +2921,8 @@
        "displayName": "<aqua>Live title",
        "lore": [
         "<gray>autoRefreshTicks 20 + autoRefreshTitle:",
-        "<gray>the ping in the title is recomputed every",
-        "<gray>second and resent only when it changed."
+        "<gray>the server time in the title is recomputed",
+        "<gray>every second and resent when it changed."
        ]
       },
       {
@@ -3067,7 +3069,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Ping: %player_ping% ms",
+    "text": "Server time: %server_time_HH:mm:ss%",
     "color": "#404040",
     "textFont": "minecraft:default"
    }
@@ -3304,7 +3306,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 1</color></gui_line>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 1</color></gui_line>",
   "mainLayoutId": "root",
   "layoutPool": [
    {
@@ -4684,7 +4686,7 @@
    {
     "id": "room_0_0",
     "name": "Room 1, 1",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 1</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 1</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_0_0_content"
@@ -4694,7 +4696,7 @@
    {
     "id": "room_1_0",
     "name": "Room 2, 1",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 1</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 1</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_1_0_content"
@@ -4704,7 +4706,7 @@
    {
     "id": "room_2_0",
     "name": "Room 3, 1",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 1</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󺙂</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 1</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_2_0_content"
@@ -4714,7 +4716,7 @@
    {
     "id": "room_0_1",
     "name": "Room 1, 2",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 2</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 2</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_0_1_content"
@@ -4724,7 +4726,7 @@
    {
     "id": "room_1_1",
     "name": "Room 2, 2",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 2</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 2</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_1_1_content"
@@ -4734,7 +4736,7 @@
    {
     "id": "room_2_1",
     "name": "Room 3, 2",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 2</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󺙂</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 2</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_2_1_content"
@@ -4744,7 +4746,7 @@
    {
     "id": "room_0_2",
     "name": "Room 1, 3",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 3</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 1, 3</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_0_2_content"
@@ -4754,7 +4756,7 @@
    {
     "id": "room_1_2",
     "name": "Room 2, 3",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 3</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 2, 3</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_1_2_content"
@@ -4764,7 +4766,7 @@
    {
     "id": "room_2_2",
     "name": "Room 3, 3",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world made of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 3</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Camera: a 3 x 3 world of views</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󹔀</font></color><shift:-41><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg11>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg23>󱛱</font></color><shift:-35><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󱛱</font></color><shift:1><color:#FFFFFF><font:gui:ascent_neg35>󺙂</font></color><shift:-155><gui_line:-43:center:112:minecraft:default><color:#404040>Room 3, 3</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "room_2_2_content"
@@ -4792,7 +4794,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_0_0"
@@ -5090,7 +5092,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_1_0"
@@ -5388,7 +5390,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_2_0"
@@ -5686,7 +5688,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_0_1"
@@ -5984,7 +5986,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_1_1"
@@ -6282,7 +6284,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_2_1"
@@ -6580,7 +6582,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_0_2"
@@ -6878,7 +6880,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_1_2"
@@ -7176,7 +7178,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Camera: a 3 x 3 world made of views",
+    "text": "Camera: a 3 x 3 world of views",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "room_2_2"
@@ -7524,7 +7526,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Scrolling viewport</color></gui_line><shift:28><color:#FFFFFF><font:gui:ascent_neg11>󼪃</font></color><shift:-101><gui_viewport:07dfc14c><shift:-32><gui_line:-75:center:160:minecraft:default><color:#404040>A 96 x 48 window over a 352 x 96 world</color></gui_line>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Scrolling viewport: a sea chart</color></gui_line><color:#FFFFFF><font:gui:ascent_neg3>󴄛</font></color><shift:-153><gui_viewport:5144ca4b><shift:-8>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -7550,13 +7552,13 @@
        },
        "displayName": "<aqua>Scroll left",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_world -1 0"
+          "gui:viewport omnigui_demo_map -1 0"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -7582,13 +7584,13 @@
        },
        "displayName": "<aqua>Scroll up",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_world 0 -1"
+          "gui:viewport omnigui_demo_map 0 -1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -7614,13 +7616,13 @@
        },
        "displayName": "<aqua>Scroll down",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_world 0 1"
+          "gui:viewport omnigui_demo_map 0 1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -7646,13 +7648,13 @@
        },
        "displayName": "<aqua>Scroll right",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_world 1 0"
+          "gui:viewport omnigui_demo_map 1 0"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -7678,10 +7680,12 @@
        },
        "displayName": "<white>How it works",
        "lore": [
+        "<gray>A 144 x 64 window over a 256 x 160 map.",
         "<gray>The server bakes one frame per position",
-        "<gray>(17 x 4 = 68 here) into the resource pack;",
+        "<gray>(8 x 7 = 56 here) into the resource pack;",
         "<gray>the title shows the frame of the current one.",
-        "<gray>Each arrow plays the onScroll sound."
+        "<gray>Find the red cross; each arrow plays",
+        "<gray>the onScroll sound."
        ]
       },
       {
@@ -7755,7 +7759,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Scrolling viewport",
+    "text": "Scrolling viewport: a sea chart",
     "color": "#404040",
     "textFont": "minecraft:default"
    },
@@ -7765,164 +7769,91 @@
     "name": "Nine-patch 2",
     "visible": true,
     "locked": false,
-    "x": 36,
-    "y": 24,
-    "width": 104,
-    "height": 56,
+    "x": 8,
+    "y": 16,
+    "width": 160,
+    "height": 80,
     "alignment": "left",
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "src": "standalone:panel_background",
+    "src": "standalone:demo_frame",
     "ninePatchInsets": {
-     "top": 4,
-     "right": 4,
-     "bottom": 4,
-     "left": 4
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
     },
-    "ninePatchEdgeMode": "stretch",
-    "ninePatchCenterMode": "stretch",
+    "ninePatchEdgeMode": "repeat",
+    "ninePatchCenterMode": "none",
     "ninePatchFill": true
    },
    {
-    "id": "viewport-6",
+    "id": "viewport-4",
     "type": "viewport",
-    "name": "Viewport omnigui_demo_world",
+    "name": "Viewport omnigui_demo_map",
     "visible": true,
     "locked": false,
-    "x": 40,
-    "y": 28,
-    "width": 96,
-    "height": 48,
+    "x": 16,
+    "y": 24,
+    "width": 144,
+    "height": 64,
     "alignment": "left",
     "children": [
      {
       "id": "viewport-3",
       "type": "image",
-      "name": "tilemap_grid",
+      "name": "demo_map",
       "visible": true,
       "locked": false,
       "x": 0,
-      "y": 3,
-      "width": 176,
-      "height": 90,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:tilemap_grid"
-     },
-     {
-      "id": "viewport-4",
-      "type": "image",
-      "name": "panel_background",
-      "visible": true,
-      "locked": false,
-      "x": 176,
       "y": 0,
-      "width": 176,
-      "height": 96,
+      "width": 256,
+      "height": 160,
       "alignment": "left",
       "children": [],
       "lockToViewport": false,
       "opacity": 1,
-      "src": "standalone:panel_background"
-     },
-     {
-      "id": "viewport-5",
-      "type": "ninepatch",
-      "name": "Nine-patch 5",
-      "visible": true,
-      "locked": false,
-      "x": 200,
-      "y": 40,
-      "width": 128,
-      "height": 18,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:button_default",
-      "ninePatchInsets": {
-       "top": 4,
-       "right": 4,
-       "bottom": 4,
-       "left": 4
-      },
-      "ninePatchEdgeMode": "stretch",
-      "ninePatchCenterMode": "stretch",
-      "ninePatchFill": true
+      "src": "standalone:demo_map"
      }
     ],
     "lockToViewport": false,
     "opacity": 1,
-    "scrollId": "omnigui_demo_world",
+    "scrollId": "omnigui_demo_map",
     "scrollStepX": 16,
     "scrollStepY": 16,
-    "scrollContentWidth": 352,
-    "scrollContentHeight": 96
-   },
-   {
-    "id": "viewport-7",
-    "type": "text",
-    "name": "Text 7",
-    "visible": true,
-    "locked": false,
-    "x": 8,
-    "y": 88,
-    "width": 160,
-    "height": 8,
-    "alignment": "center",
-    "children": [],
-    "lockToViewport": false,
-    "opacity": 1,
-    "text": "A 96 x 48 window over a 352 x 96 world",
-    "color": "#404040",
-    "textFont": "minecraft:default"
+    "scrollContentWidth": 256,
+    "scrollContentHeight": 160
    }
   ],
   "_gui_states": {},
   "_compiled_font_providers": [
    {
-    "assetId": "ninepatch:6edb6324",
-    "file": "gui/ninepatch/6edb6324.png",
-    "char": "\\uFCA83",
-    "height": 56,
-    "ascent": -11
+    "assetId": "ninepatch:0c5af7b4",
+    "file": "gui/ninepatch/0c5af7b4.png",
+    "char": "\\uF411B",
+    "height": 80,
+    "ascent": -3
    }
   ],
   "_compiled_viewports": [
    {
-    "key": "07dfc14c",
-    "name": "omnigui_demo_world",
-    "width": 96,
-    "height": 48,
-    "ascent": -15,
+    "key": "5144ca4b",
+    "name": "omnigui_demo_map",
+    "width": 144,
+    "height": 64,
+    "ascent": -11,
     "stepX": 16,
     "stepY": 16,
-    "contentWidth": 352,
-    "contentHeight": 96,
+    "contentWidth": 256,
+    "contentHeight": 160,
     "items": [
      {
-      "asset": "standalone:tilemap_grid",
+      "asset": "standalone:demo_map",
       "x": 0,
-      "y": 3,
-      "width": 176,
-      "height": 90
-     },
-     {
-      "asset": "standalone:panel_background",
-      "x": 176,
       "y": 0,
-      "width": 176,
-      "height": 96
-     },
-     {
-      "ninepatch": "695a081b",
-      "x": 200,
-      "y": 40,
-      "width": 128,
-      "height": 18
+      "width": 256,
+      "height": 160
      }
     ]
    }
@@ -7938,7 +7869,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: left</color></gui_line><gui_viewport:477ebb01>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: skill tree</color></gui_line><color:#FFFFFF><font:gui:ascent_neg3>󿻍</font></color><shift:-153><gui_viewport:bfa5e3a6><shift:-8>",
   "mainLayoutId": "root",
   "layoutPool": [
    {
@@ -7960,7 +7891,7 @@
    {
     "case": "simple",
     "value": {
-     "id": "left_content",
+     "id": "tree_content",
      "items": [
       {
        "x": 0,
@@ -7978,7 +7909,7 @@
          ]
         }
        },
-       "displayName": "<green>Window on the left",
+       "displayName": "<green>Skill tree",
        "lore": [
         "<gray>This view."
        ]
@@ -7999,7 +7930,7 @@
          ]
         }
        },
-       "displayName": "<white>Window on the right",
+       "displayName": "<white>Map",
        "lore": [
         "<gray>Click: show this view."
        ],
@@ -8007,7 +7938,7 @@
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:view right"
+          "gui:view map"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8048,38 +7979,6 @@
        ]
       },
       {
-       "x": 3,
-       "y": 7,
-       "item": {
-        "case": "custom_item",
-        "value": {
-         "components": [
-          {
-           "case": "material",
-           "value": {
-            "material": "ARROW"
-           }
-          }
-         ]
-        }
-       },
-       "displayName": "<aqua>Scroll left",
-       "lore": [
-        "<gray>gui:viewport, 1 step."
-       ],
-       "interactionList": [
-        {
-         "type": "LEFT_CLICK",
-         "commands": [
-          "gui:viewport omnigui_demo_shared_world -1 0"
-         ],
-         "triggers": [],
-         "closeMenu": false,
-         "executeReturn": false
-        }
-       ]
-      },
-      {
        "x": 4,
        "y": 6,
        "item": {
@@ -8097,13 +7996,13 @@
        },
        "displayName": "<aqua>Scroll up",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world 0 -1"
+          "gui:viewport omnigui_demo_skill_tree 0 -1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8129,45 +8028,13 @@
        },
        "displayName": "<aqua>Scroll down",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world 0 1"
-         ],
-         "triggers": [],
-         "closeMenu": false,
-         "executeReturn": false
-        }
-       ]
-      },
-      {
-       "x": 5,
-       "y": 7,
-       "item": {
-        "case": "custom_item",
-        "value": {
-         "components": [
-          {
-           "case": "material",
-           "value": {
-            "material": "ARROW"
-           }
-          }
-         ]
-        }
-       },
-       "displayName": "<aqua>Scroll right",
-       "lore": [
-        "<gray>gui:viewport, 1 step."
-       ],
-       "interactionList": [
-        {
-         "type": "LEFT_CLICK",
-         "commands": [
-          "gui:viewport omnigui_demo_shared_world 1 0"
+          "gui:viewport omnigui_demo_skill_tree 0 1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8191,10 +8058,11 @@
          ]
         }
        },
-       "displayName": "<white>One name, two windows",
+       "displayName": "<white>One viewport per tab",
        "lore": [
-        "<gray>Both views show a viewport named \"shared_world\":",
-        "<gray>switch views, the position is kept.",
+        "<gray>This tab scrolls the viewport \"skill_tree\".",
+        "<gray>Each tab keeps its own position: scroll,",
+        "<gray>switch tabs and come back.",
         "<gray>extendToPlayerInventory: these arrows sit",
         "<gray>in your own inventory rows (items untouched)."
        ]
@@ -8205,7 +8073,7 @@
    {
     "case": "simple",
     "value": {
-     "id": "right_content",
+     "id": "map_content",
      "items": [
       {
        "x": 0,
@@ -8223,7 +8091,7 @@
          ]
         }
        },
-       "displayName": "<white>Window on the left",
+       "displayName": "<white>Skill tree",
        "lore": [
         "<gray>Click: show this view."
        ],
@@ -8231,7 +8099,7 @@
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:view left"
+          "gui:view tree"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8255,7 +8123,7 @@
          ]
         }
        },
-       "displayName": "<green>Window on the right",
+       "displayName": "<green>Map",
        "lore": [
         "<gray>This view."
        ]
@@ -8310,13 +8178,13 @@
        },
        "displayName": "<aqua>Scroll left",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world -1 0"
+          "gui:viewport omnigui_demo_map -1 0"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8342,13 +8210,13 @@
        },
        "displayName": "<aqua>Scroll up",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world 0 -1"
+          "gui:viewport omnigui_demo_map 0 -1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8374,13 +8242,13 @@
        },
        "displayName": "<aqua>Scroll down",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world 0 1"
+          "gui:viewport omnigui_demo_map 0 1"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8406,13 +8274,13 @@
        },
        "displayName": "<aqua>Scroll right",
        "lore": [
-        "<gray>gui:viewport, 1 step."
+        "<gray>gui:viewport, 1 step of 16 px."
        ],
        "interactionList": [
         {
          "type": "LEFT_CLICK",
          "commands": [
-          "gui:viewport omnigui_demo_shared_world 1 0"
+          "gui:viewport omnigui_demo_map 1 0"
          ],
          "triggers": [],
          "closeMenu": false,
@@ -8436,10 +8304,11 @@
          ]
         }
        },
-       "displayName": "<white>One name, two windows",
+       "displayName": "<white>One viewport per tab",
        "lore": [
-        "<gray>Both views show a viewport named \"shared_world\":",
-        "<gray>switch views, the position is kept.",
+        "<gray>This tab scrolls the viewport \"map\".",
+        "<gray>Each tab keeps its own position: scroll,",
+        "<gray>switch tabs and come back.",
         "<gray>extendToPlayerInventory: these arrows sit",
         "<gray>in your own inventory rows (items untouched)."
        ]
@@ -8450,27 +8319,27 @@
   ],
   "views": [
    {
-    "id": "left",
-    "name": "Window on the left",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: left</color></gui_line><gui_viewport:477ebb01>",
+    "id": "tree",
+    "name": "Skill tree",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: skill tree</color></gui_line><color:#FFFFFF><font:gui:ascent_neg3>󿻍</font></color><shift:-153><gui_viewport:bfa5e3a6><shift:-8>",
     "parentId": "",
     "frames": {
-     "content": "left_content"
+     "content": "tree_content"
     },
     "criteria": []
    },
    {
-    "id": "right",
-    "name": "Window on the right",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: right</color></gui_line><shift:96><gui_viewport:477ebb01><shift:-96>",
+    "id": "map",
+    "name": "Map",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Viewport in a view: map</color></gui_line><color:#FFFFFF><font:gui:ascent_neg3>󴄛</font></color><shift:-153><gui_viewport:5144ca4b><shift:-8>",
     "parentId": "",
     "frames": {
-     "content": "right_content"
+     "content": "map_content"
     },
     "criteria": []
    }
   ],
-  "defaultViewId": "left",
+  "defaultViewId": "tree",
   "breadcrumbSeparator": " > ",
   "pushHistoryOnViewSwitch": false,
   "autoRefreshTicks": 0,
@@ -8478,7 +8347,7 @@
   "extendToPlayerInventory": true,
   "_visual_layers": [
    {
-    "id": "viewport_views-left-1",
+    "id": "viewport_views-tree-1",
     "type": "text",
     "name": "Text 1",
     "visible": true,
@@ -8491,92 +8360,77 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Viewport in a view: left",
+    "text": "Viewport in a view: skill tree",
     "color": "#404040",
     "textFont": "minecraft:default",
-    "viewId": "left"
+    "viewId": "tree"
    },
    {
-    "id": "viewport_views-left-5",
-    "type": "viewport",
-    "name": "Viewport omnigui_demo_shared_world",
+    "id": "viewport_views-tree-2",
+    "type": "ninepatch",
+    "name": "Nine-patch 2",
     "visible": true,
     "locked": false,
     "x": 8,
-    "y": 28,
-    "width": 64,
-    "height": 64,
+    "y": 16,
+    "width": 160,
+    "height": 88,
+    "alignment": "left",
+    "children": [],
+    "lockToViewport": false,
+    "opacity": 1,
+    "src": "standalone:demo_frame",
+    "ninePatchInsets": {
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
+    },
+    "ninePatchEdgeMode": "repeat",
+    "ninePatchCenterMode": "none",
+    "ninePatchFill": true,
+    "viewId": "tree"
+   },
+   {
+    "id": "viewport_views-tree-4",
+    "type": "viewport",
+    "name": "Viewport omnigui_demo_skill_tree",
+    "visible": true,
+    "locked": false,
+    "x": 16,
+    "y": 24,
+    "width": 144,
+    "height": 72,
     "alignment": "left",
     "children": [
      {
-      "id": "viewport_views-left-2",
+      "id": "viewport_views-tree-3",
       "type": "image",
-      "name": "tilemap_grid",
+      "name": "demo_skill_tree",
       "visible": true,
       "locked": false,
       "x": 0,
-      "y": 3,
-      "width": 176,
-      "height": 90,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:tilemap_grid"
-     },
-     {
-      "id": "viewport_views-left-3",
-      "type": "image",
-      "name": "panel_background",
-      "visible": true,
-      "locked": false,
-      "x": 176,
       "y": 0,
-      "width": 176,
-      "height": 96,
+      "width": 144,
+      "height": 232,
       "alignment": "left",
       "children": [],
       "lockToViewport": false,
       "opacity": 1,
-      "src": "standalone:panel_background"
-     },
-     {
-      "id": "viewport_views-left-4",
-      "type": "ninepatch",
-      "name": "Nine-patch 4",
-      "visible": true,
-      "locked": false,
-      "x": 200,
-      "y": 40,
-      "width": 128,
-      "height": 18,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:button_default",
-      "ninePatchInsets": {
-       "top": 4,
-       "right": 4,
-       "bottom": 4,
-       "left": 4
-      },
-      "ninePatchEdgeMode": "stretch",
-      "ninePatchCenterMode": "stretch",
-      "ninePatchFill": true
+      "src": "standalone:demo_skill_tree"
      }
     ],
     "lockToViewport": false,
     "opacity": 1,
-    "scrollId": "omnigui_demo_shared_world",
+    "scrollId": "omnigui_demo_skill_tree",
     "scrollStepX": 16,
     "scrollStepY": 16,
-    "scrollContentWidth": 352,
-    "scrollContentHeight": 96,
-    "viewId": "left"
+    "scrollContentWidth": 144,
+    "scrollContentHeight": 232,
+    "viewId": "tree"
    },
    {
-    "id": "viewport_views-right-1",
+    "id": "viewport_views-map-1",
     "type": "text",
     "name": "Text 1",
     "visible": true,
@@ -8589,125 +8443,131 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Viewport in a view: right",
+    "text": "Viewport in a view: map",
     "color": "#404040",
     "textFont": "minecraft:default",
-    "viewId": "right"
+    "viewId": "map"
    },
    {
-    "id": "viewport_views-right-5",
-    "type": "viewport",
-    "name": "Viewport omnigui_demo_shared_world",
+    "id": "viewport_views-map-2",
+    "type": "ninepatch",
+    "name": "Nine-patch 2",
     "visible": true,
     "locked": false,
-    "x": 104,
-    "y": 28,
-    "width": 64,
+    "x": 8,
+    "y": 16,
+    "width": 160,
+    "height": 80,
+    "alignment": "left",
+    "children": [],
+    "lockToViewport": false,
+    "opacity": 1,
+    "src": "standalone:demo_frame",
+    "ninePatchInsets": {
+     "top": 8,
+     "right": 8,
+     "bottom": 8,
+     "left": 8
+    },
+    "ninePatchEdgeMode": "repeat",
+    "ninePatchCenterMode": "none",
+    "ninePatchFill": true,
+    "viewId": "map"
+   },
+   {
+    "id": "viewport_views-map-4",
+    "type": "viewport",
+    "name": "Viewport omnigui_demo_map",
+    "visible": true,
+    "locked": false,
+    "x": 16,
+    "y": 24,
+    "width": 144,
     "height": 64,
     "alignment": "left",
     "children": [
      {
-      "id": "viewport_views-right-2",
+      "id": "viewport_views-map-3",
       "type": "image",
-      "name": "tilemap_grid",
+      "name": "demo_map",
       "visible": true,
       "locked": false,
       "x": 0,
-      "y": 3,
-      "width": 176,
-      "height": 90,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:tilemap_grid"
-     },
-     {
-      "id": "viewport_views-right-3",
-      "type": "image",
-      "name": "panel_background",
-      "visible": true,
-      "locked": false,
-      "x": 176,
       "y": 0,
-      "width": 176,
-      "height": 96,
+      "width": 256,
+      "height": 160,
       "alignment": "left",
       "children": [],
       "lockToViewport": false,
       "opacity": 1,
-      "src": "standalone:panel_background"
-     },
-     {
-      "id": "viewport_views-right-4",
-      "type": "ninepatch",
-      "name": "Nine-patch 4",
-      "visible": true,
-      "locked": false,
-      "x": 200,
-      "y": 40,
-      "width": 128,
-      "height": 18,
-      "alignment": "left",
-      "children": [],
-      "lockToViewport": false,
-      "opacity": 1,
-      "src": "standalone:button_default",
-      "ninePatchInsets": {
-       "top": 4,
-       "right": 4,
-       "bottom": 4,
-       "left": 4
-      },
-      "ninePatchEdgeMode": "stretch",
-      "ninePatchCenterMode": "stretch",
-      "ninePatchFill": true
+      "src": "standalone:demo_map"
      }
     ],
     "lockToViewport": false,
     "opacity": 1,
-    "scrollId": "omnigui_demo_shared_world",
+    "scrollId": "omnigui_demo_map",
     "scrollStepX": 16,
     "scrollStepY": 16,
-    "scrollContentWidth": 352,
-    "scrollContentHeight": 96,
-    "viewId": "right"
+    "scrollContentWidth": 256,
+    "scrollContentHeight": 160,
+    "viewId": "map"
    }
   ],
   "_gui_states": {},
-  "_compiled_font_providers": [],
+  "_compiled_font_providers": [
+   {
+    "assetId": "ninepatch:b21ef83c",
+    "file": "gui/ninepatch/b21ef83c.png",
+    "char": "\\uFFECD",
+    "height": 88,
+    "ascent": -3
+   },
+   {
+    "assetId": "ninepatch:0c5af7b4",
+    "file": "gui/ninepatch/0c5af7b4.png",
+    "char": "\\uF411B",
+    "height": 80,
+    "ascent": -3
+   }
+  ],
   "_compiled_viewports": [
    {
-    "key": "477ebb01",
-    "name": "omnigui_demo_shared_world",
-    "width": 64,
-    "height": 64,
-    "ascent": -15,
+    "key": "bfa5e3a6",
+    "name": "omnigui_demo_skill_tree",
+    "width": 144,
+    "height": 72,
+    "ascent": -11,
     "stepX": 16,
     "stepY": 16,
-    "contentWidth": 352,
-    "contentHeight": 96,
+    "contentWidth": 144,
+    "contentHeight": 232,
     "items": [
      {
-      "asset": "standalone:tilemap_grid",
+      "asset": "standalone:demo_skill_tree",
       "x": 0,
-      "y": 3,
-      "width": 176,
-      "height": 90
-     },
-     {
-      "asset": "standalone:panel_background",
-      "x": 176,
       "y": 0,
-      "width": 176,
-      "height": 96
-     },
+      "width": 144,
+      "height": 232
+     }
+    ]
+   },
+   {
+    "key": "5144ca4b",
+    "name": "omnigui_demo_map",
+    "width": 144,
+    "height": 64,
+    "ascent": -11,
+    "stepX": 16,
+    "stepY": 16,
+    "contentWidth": 256,
+    "contentHeight": 160,
+    "items": [
      {
-      "ninepatch": "695a081b",
-      "x": 200,
-      "y": 40,
-      "width": 128,
-      "height": 18
+      "asset": "standalone:demo_map",
+      "x": 0,
+      "y": 0,
+      "width": 256,
+      "height": 160
      }
     ]
    }
@@ -10019,7 +9879,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<color:#FFFFFF><font:gui:ascent_neg6>󴎙</font></color><shift:-161><gui_line:-10:center:160:minecraft:default><color:#FFFFFF>Paginated layout: 30 entries, 14 per page</color></gui_line>",
+  "title": "<color:#FFFFFF><font:gui:ascent_neg6>󴎙</font></color><shift:-161><gui_line:-10:center:160:minecraft:default><color:#FFFFFF>Pages: 30 entries, 14 per page</color></gui_line>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -10848,7 +10708,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Paginated layout: 30 entries, 14 per page",
+    "text": "Pages: 30 entries, 14 per page",
     "color": "#FFFFFF",
     "textFont": "minecraft:default"
    }

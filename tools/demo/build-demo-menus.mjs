@@ -46,6 +46,10 @@ const THEME = {
   scroll_up: { w: 18, h: 18, adv: 17 },
   scroll_down: { w: 18, h: 18, adv: 17 },
   tilemap_grid: { w: 176, h: 90, adv: 177 },
+  // The demo pictures (DemoPictures.kt): opaque, so the advance is the width + 1.
+  demo_frame: { w: 26, h: 26, adv: 27 },
+  demo_map: { w: 256, h: 160, adv: 257 },
+  demo_skill_tree: { w: 144, h: 232, adv: 145 },
 }
 
 // Stable codepoints U+E800-EFFF by asset id: StandaloneRPProvider.stableCodepoints, probed over every file
@@ -279,8 +283,8 @@ function indexMenu() {
     cell(1, 1, 'NAME_TAG', '<aqua>Placeholders', ['<gray>PlaceholderAPI values centered in', '<gray>frames of the title, refreshed live.'], 'placeholders'),
     cell(2, 1, 'WRITABLE_BOOK', '<aqua>LuckPerms prefix test', ['<gray>Injection test: a prefix with tags', '<gray>must not break the title.'], 'luckperms'),
     cell(3, 1, 'MAP', '<aqua>Camera (views)', ['<gray>A 3 x 3 world walked with arrows:', '<gray>one view per room, title redrawn.'], 'camera'),
-    cell(4, 1, 'FILLED_MAP', '<aqua>Scrolling viewport', ['<gray>A window over a larger picture,', '<gray>scrolled by steps of 16 px.'], 'viewport'),
-    cell(5, 1, 'RECOVERY_COMPASS', '<aqua>Viewport in views', ['<gray>Two views share one scrolled world;', '<gray>buttons sit in the player inventory.'], 'viewport_views'),
+    cell(4, 1, 'FILLED_MAP', '<aqua>Scrolling viewport', ['<gray>A framed window over a sea chart,', '<gray>scrolled by steps of 16 px.'], 'viewport'),
+    cell(5, 1, 'RECOVERY_COMPASS', '<aqua>Viewport in views', ['<gray>Two tabs, a skill tree and a map, each', '<gray>keeping its scroll; arrows in your inventory.'], 'viewport_views'),
   ]
   const row3 = [
     cell(0, 3, 'COMPASS', '<green>Views and history', ['<gray>Tabs, a sub-view with a breadcrumb', '<gray>and a back button that walks history.'], 'views'),
@@ -304,7 +308,7 @@ function indexMenu() {
   const elements = [
     np('button_default', 7, 1, 162, 14),
     txt('OMNIGUI DEMO', 7, 5, 162),
-    txt('TITLES, TEXTURES AND VIEWPORTS', 8, 23, 160, 'left', DARK),
+    txt('TITLES, TEXTURES, VIEWPORTS', 8, 23, 160, 'left', DARK),
     txt('VIEWS, LAYOUTS AND CLICKS', 8, 59, 160, 'left', DARK),
     txt('CONTAINERS AND DATA', 8, 95, 160, 'left', DARK),
     ...slots.filter((s) => s.y !== 5 || s.x < 8).map((s) => img('slot_highlight', 7 + 18 * s.x, 17 + 18 * s.y)),
@@ -328,10 +332,10 @@ function themeMenu() {
       img('button_default', 0, 20), txt('button_default 176 x 18', 0, 25, 176),
       img('button_hover', 0, 42), txt('button_hover 176 x 18', 0, 47, 176),
       img('scroll_up', 8, 66), img('scroll_down', 30, 66), img('slot_highlight', 52, 66),
-      txt('scroll_up, scroll_down, slot_highlight', 8, 88, 160, 'left', DARK),
+      txt('Arrows and slot highlight', 8, 88, 160, 'left', DARK),
     ] },
     { id: 'panel', name: 'Panel', elements: [
-      heading('Theme: panel_background 176 x 96'),
+      heading('Theme: the panel, 176 x 96'),
       img('panel_background', 0, 18), txt('A whole panel drawn by the title', 0, 60, 176, 'center', DARK),
     ] },
     { id: 'grid', name: 'Slot grid', elements: [
@@ -339,17 +343,18 @@ function themeMenu() {
       img('tilemap_grid', 7, 17),
     ] },
     { id: 'ninepatch', name: 'Nine-patch sizes', elements: [
-      heading('Nine-patch: one source, three sizes'),
+      heading('Nine-patch: three sizes'),
       np('button_default', 8, 20, 36, 18), txt('36x18', 8, 25, 36),
       np('button_default', 50, 20, 72, 36), txt('72x36', 50, 34, 72),
       np('button_default', 8, 60, 160, 40), txt('160 x 40, margins of 4 px', 8, 76, 160),
     ] },
+    // demo_frame: gem corners (never stretched), edges cut in 10 px tiles, a checkered centre, 8 px margins.
     { id: 'modes', name: 'Nine-patch modes', elements: [
-      heading('Nine-patch: edge and center modes'),
-      np('button_default', 6, 20, 80, 40), txt('stretch', 6, 36, 80),
-      np('button_default', 90, 20, 80, 40, { edge: 'repeat', center: 'repeat' }), txt('repeat', 90, 36, 80),
-      np('button_default', 6, 64, 80, 40, { edge: 'round', center: 'round' }), txt('round', 6, 80, 80),
-      np('button_default', 90, 64, 80, 40, { center: 'none' }), txt('empty center', 90, 80, 80, 'center', DARK),
+      heading('Nine-patch: edge, center modes'),
+      np('demo_frame', 6, 20, 80, 40, { ins: 8 }), txt('stretch', 6, 36, 80),
+      np('demo_frame', 90, 20, 80, 40, { ins: 8, edge: 'repeat', center: 'repeat' }), txt('repeat', 90, 36, 80),
+      np('demo_frame', 6, 64, 80, 40, { ins: 8, edge: 'round', center: 'round' }), txt('round', 6, 80, 80),
+      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('empty center', 90, 80, 80, 'center', DARK),
     ] },
   ]
   return viewsMenu('theme', specs.map((s) => ({ ...s, slots: nav(s.id) })))
@@ -359,19 +364,21 @@ function placeholdersMenu() {
   const elements = [
     heading('Placeholders (PlaceholderAPI)'),
     np('button_default', 8, 22, 160, 24), txt('Hello %player_name%', 8, 30, 160),
-    np('panel_background', 8, 52, 160, 30), txt('Ping: %player_ping% ms', 8, 63, 160, 'center', DARK),
+    np('panel_background', 8, 52, 160, 30), txt('Server time: %server_time_HH:mm:ss%', 8, 63, 160, 'center', DARK),
   ]
   const slots = [
     slot(0, 5, 'NAME_TAG', '<aqua>%player_name%', [
       '<gray>Item names and lore resolve placeholders too.',
-      '<gray>Needs the PlaceholderAPI expansion "Player":',
+      '<gray>Needs the PlaceholderAPI expansions "Player"',
+      '<gray>and "Server":',
       '<white>/papi ecloud download Player',
+      '<white>/papi ecloud download Server',
       '<gray>then /papi reload.',
     ]),
     slot(1, 5, 'CLOCK', '<aqua>Live title', [
       '<gray>autoRefreshTicks 20 + autoRefreshTitle:',
-      '<gray>the ping in the title is recomputed every',
-      '<gray>second and resent only when it changed.',
+      '<gray>the server time in the title is recomputed',
+      '<gray>every second and resent when it changed.',
     ]),
     back(8, 5),
   ]
@@ -425,7 +432,7 @@ function cameraMenu() {
       id,
       name: `Room ${c + 1}, ${r + 1}`,
       elements: [
-        heading('Camera: a 3 x 3 world made of views'),
+        heading('Camera: a 3 x 3 world of views'),
         np('panel_background', 8, 20, 160, 80),
         ...minimap,
         txt(`Room ${c + 1}, ${r + 1}`, 8, 56, 112, 'center', DARK),
@@ -436,41 +443,49 @@ function cameraMenu() {
   return viewsMenu('camera', specs)
 }
 
-/** The picture scrolled by the viewport menus: theme textures laid side by side (352 x 96). */
-const WORLD = {
-  w: 352,
-  h: 96,
-  children: [
-    img('tilemap_grid', 0, 3),
-    img('panel_background', 176, 0),
-    np('button_default', 200, 40, 128, 18),
-  ],
+/**
+ * The pictures scrolled by the viewport menus (DemoPictures.kt), each behind a window framed by demo_frame:
+ * a sea chart scrolled both ways, a skill tree scrolled down. Same window, same name in both menus, so the
+ * map frames are baked once.
+ */
+const MAP = { name: `${P}map`, w: 144, h: 64, contentW: 256, contentH: 160, picture: 'demo_map' }
+const TREE = { name: `${P}skill_tree`, w: 144, h: 72, contentW: 144, contentH: 232, picture: 'demo_skill_tree' }
+const WINDOW_X = 16
+const WINDOW_Y = 24
+const FRAME_MARGIN = 8
+const SCROLL_STEP = 16
+
+/** Positions of a window over its picture along one axis (ViewportSpec: the last step stops at the edge). */
+const positions = (content, window) => Math.ceil((content - window) / SCROLL_STEP) + 1
+
+/** The framed window over [pic]. */
+function framedWindow(pic) {
+  return [
+    np('demo_frame', WINDOW_X - FRAME_MARGIN, WINDOW_Y - FRAME_MARGIN, pic.w + 2 * FRAME_MARGIN, pic.h + 2 * FRAME_MARGIN, { ins: FRAME_MARGIN, edge: 'repeat', center: 'none' }),
+    vp(pic.name, WINDOW_X, WINDOW_Y, pic.w, pic.h, SCROLL_STEP, pic.contentW, pic.contentH, [img(pic.picture, 0, 0)]),
+  ]
 }
 
 function viewportButtons(name, cells) {
-  return [
-    slot(cells.left[0], cells.left[1], 'ARROW', '<aqua>Scroll left', ['<gray>gui:viewport, 1 step.'], [`gui:viewport ${name} -1 0`]),
-    slot(cells.up[0], cells.up[1], 'ARROW', '<aqua>Scroll up', ['<gray>gui:viewport, 1 step.'], [`gui:viewport ${name} 0 -1`]),
-    slot(cells.down[0], cells.down[1], 'ARROW', '<aqua>Scroll down', ['<gray>gui:viewport, 1 step.'], [`gui:viewport ${name} 0 1`]),
-    slot(cells.right[0], cells.right[1], 'ARROW', '<aqua>Scroll right', ['<gray>gui:viewport, 1 step.'], [`gui:viewport ${name} 1 0`]),
-  ]
+  const arrow = (key, label, dx, dy) => cells[key] && slot(cells[key][0], cells[key][1], 'ARROW', `<aqua>Scroll ${label}`, ['<gray>gui:viewport, 1 step of 16 px.'], [`gui:viewport ${name} ${dx} ${dy}`])
+  return [arrow('left', 'left', -1, 0), arrow('up', 'up', 0, -1), arrow('down', 'down', 0, 1), arrow('right', 'right', 1, 0)].filter(Boolean)
 }
 
 function viewportMenu() {
-  const name = `${P}world`
+  const frames = positions(MAP.contentW, MAP.w) * positions(MAP.contentH, MAP.h)
   const elements = [
-    heading('Scrolling viewport'),
-    np('panel_background', 36, 24, 104, 56),
-    vp(name, 40, 28, 96, 48, 16, WORLD.w, WORLD.h, WORLD.children),
-    txt('A 96 x 48 window over a 352 x 96 world', 8, 88, 160, 'center', DARK),
+    heading('Scrolling viewport: a sea chart'),
+    ...framedWindow(MAP),
   ]
   const slots = [
-    ...viewportButtons(name, { left: [2, 5], up: [3, 5], down: [5, 5], right: [6, 5] }),
+    ...viewportButtons(MAP.name, { left: [2, 5], up: [3, 5], down: [5, 5], right: [6, 5] }),
     slot(4, 5, 'SPYGLASS', '<white>How it works', [
+      `<gray>A ${MAP.w} x ${MAP.h} window over a ${MAP.contentW} x ${MAP.contentH} map.`,
       '<gray>The server bakes one frame per position',
-      '<gray>(17 x 4 = 68 here) into the resource pack;',
+      `<gray>(${positions(MAP.contentW, MAP.w)} x ${positions(MAP.contentH, MAP.h)} = ${frames} here) into the resource pack;`,
       '<gray>the title shows the frame of the current one.',
-      '<gray>Each arrow plays the onScroll sound.',
+      '<gray>Find the red cross; each arrow plays',
+      '<gray>the onScroll sound.',
     ]),
     back(8, 5),
   ]
@@ -478,25 +493,27 @@ function viewportMenu() {
 }
 
 function viewportViewsMenu() {
-  const name = `${P}shared_world`
-  const buttons = viewportButtons(name, { left: [3, 7], up: [4, 6], down: [4, 8], right: [5, 7] })
-  const tab = (id, label, current) => id === current
-    ? slot(id === 'left' ? 0 : 1, 5, 'LIME_DYE', `<green>${label}`, ['<gray>This view.'])
-    : slot(id === 'left' ? 0 : 1, 5, 'GRAY_DYE', `<white>${label}`, ['<gray>Click: show this view.'], [`gui:view ${id}`])
-  const info = slot(4, 7, 'SPYGLASS', '<white>One name, two windows', [
-    '<gray>Both views show a viewport named "shared_world":',
-    '<gray>switch views, the position is kept.',
+  const tabs = [['tree', 'Skill tree', TREE], ['map', 'Map', MAP]]
+  const tab = (i, id, label, current) => id === current
+    ? slot(i, 5, 'LIME_DYE', `<green>${label}`, ['<gray>This view.'])
+    : slot(i, 5, 'GRAY_DYE', `<white>${label}`, ['<gray>Click: show this view.'], [`gui:view ${id}`])
+  const info = (pic) => slot(4, 7, 'SPYGLASS', '<white>One viewport per tab', [
+    `<gray>This tab scrolls the viewport "${pic.name.slice(P.length)}".`,
+    '<gray>Each tab keeps its own position: scroll,',
+    '<gray>switch tabs and come back.',
     '<gray>extendToPlayerInventory: these arrows sit',
     '<gray>in your own inventory rows (items untouched).',
   ])
-  const specs = ['left', 'right'].map((id) => ({
+  const specs = tabs.map(([id, name, pic]) => ({
     id,
-    name: id === 'left' ? 'Window on the left' : 'Window on the right',
-    elements: [
-      heading(id === 'left' ? 'Viewport in a view: left' : 'Viewport in a view: right'),
-      vp(name, id === 'left' ? 8 : 104, 28, 64, 64, 16, WORLD.w, WORLD.h, WORLD.children),
+    name,
+    elements: [heading(`Viewport in a view: ${name.toLowerCase()}`), ...framedWindow(pic)],
+    slots: [
+      ...tabs.map(([other, label], i) => tab(i, other, label, id)),
+      back(8, 5),
+      ...viewportButtons(pic.name, pic === TREE ? { up: [4, 6], down: [4, 8] } : { left: [3, 7], up: [4, 6], down: [4, 8], right: [5, 7] }),
+      info(pic),
     ],
-    slots: [tab('left', 'Window on the left', id), tab('right', 'Window on the right', id), back(8, 5), ...buttons, info],
   }))
   return viewsMenu('viewport_views', specs, { extra: { extendToPlayerInventory: true } })
 }
@@ -564,7 +581,7 @@ function paginatedMenu() {
     ],
   } }
   // The title is drawn over the items: pictures stay off the rows that hold entries.
-  const elements = banner('Paginated layout: 30 entries, 14 per page')
+  const elements = banner('Pages: 30 entries, 14 per page')
   const c = compile(elements, CHEST, 'paginated')
   return menu('paginated', {
     title: c.title, layers: c.layers, providers: c.providers, main: 'main',

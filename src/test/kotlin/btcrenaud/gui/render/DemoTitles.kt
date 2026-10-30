@@ -122,6 +122,11 @@ object DemoTitles {
             if (element.x != expected) {
                 problems += "${scope.name}: $type $label at x=${element.x + origin}, author x=${expected + origin} (${element.x - expected} px)"
             }
+            // The last glyph's advance holds 1 px of spacing; a placeholder is measured once resolved, not here.
+            val ink = element.width - 1
+            if (type == "text" && '%' !in layer.get("text").asString && ink > layer.get("width").asInt) {
+                problems += "${scope.name}: text $label is $ink px wide, its box ${layer.get("width").asInt} px"
+            }
         }
         return problems
     }

@@ -20,13 +20,14 @@ class VanillaThemeTest {
     private fun pixel(name: String, x: Int, y: Int): Int = images.getValue(name).getRGB(x, y)
 
     @Test
-    fun `the theme draws the nine base textures at the sizes the pack expects`() {
+    fun `the theme draws the nine base textures and the three demo pictures at the sizes the pack expects`() {
         val sizes = images.mapValues { (_, image) -> image.width to image.height }
         assertEquals(
             mapOf(
                 "button_default" to (176 to 18), "button_hover" to (176 to 18), "panel_background" to (176 to 96),
                 "slot_highlight" to (18 to 18), "scroll_up" to (18 to 18), "scroll_down" to (18 to 18),
                 "tilemap_grid" to (176 to 90), "padding_1" to (1 to 8), "padding_8" to (8 to 8),
+                "demo_frame" to (26 to 26), "demo_map" to (256 to 160), "demo_skill_tree" to (144 to 232),
             ),
             sizes,
         )
@@ -74,6 +75,24 @@ class VanillaThemeTest {
         for (name in listOf("padding_1", "padding_8")) {
             val image = images.getValue(name)
             for (y in 0 until image.height) for (x in 0 until image.width) assertEquals(0, image.getRGB(x, y) ushr 24)
+        }
+    }
+
+    @Test
+    fun `the demo frame has four distinct corners and edges that are not one flat colour`() {
+        val corners = listOf(5 to 5, 20 to 5, 5 to 20, 20 to 20).map { (x, y) -> pixel("demo_frame", x, y) }
+        assertEquals(4, corners.toSet().size, "one colour per corner")
+        // Top edge between the corners (x 8..17, y 3): a groove and a rivet break the gold.
+        assertTrue((8..17).map { pixel("demo_frame", it, 3) }.toSet().size > 1)
+        // Centre: a checker, two colours.
+        assertEquals(2, (8..17).flatMap { x -> (8..17).map { y -> pixel("demo_frame", x, y) } }.toSet().size)
+    }
+
+    @Test
+    fun `the demo pictures are opaque, so a scrolled frame never shows the container through`() {
+        for (name in listOf("demo_frame", "demo_map", "demo_skill_tree")) {
+            val image = images.getValue(name)
+            for (y in 0 until image.height) for (x in 0 until image.width) assertEquals(255, image.getRGB(x, y) ushr 24, "$name ($x, $y)")
         }
     }
 

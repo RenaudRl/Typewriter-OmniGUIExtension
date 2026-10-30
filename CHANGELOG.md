@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed (titles)
+
+- A text of a compiled title (`<gui_line>`) no longer shifts what follows it to the left by 3 px per space. The line
+  fonts built from the vanilla alphabet listed the `space` provider after the `ascii` sheet, whose empty cell the client
+  advances by 1 px where the server measured 4 (the first provider that defines a character wins). The `space` provider
+  now comes first, as in the client's `minecraft:default`; the pack built at the next load or publish carries it.
+
+### Changed (demo)
+
+- The demo draws three more pictures in code (`demo_frame`, `demo_map`, `demo_skill_tree`, written next to the theme
+  textures): the nine-patch modes use a patterned frame, the scrolling viewport shows a sea chart, the viewport-in-views
+  menu has a skill tree tab and a map tab, each keeping its scroll. The placeholders menu shows the server time
+  (`%server_time_HH:mm:ss%`, PlaceholderAPI expansion `Server`) refreshed every second. Headings that ran past their
+  box are shortened.
+
 ### Added (fact tiers, storage and leaderboard)
 
 - The menu validation warns about a reference to nothing: a slot criteria or modifier fact (`slot.fact.unresolved`), a

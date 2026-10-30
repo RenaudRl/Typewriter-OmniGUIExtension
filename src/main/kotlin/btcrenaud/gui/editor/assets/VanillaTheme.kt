@@ -39,6 +39,7 @@ internal object VanillaTheme {
     val NAMES: List<String> = listOf(
         "button_default", "button_hover", "panel_background", "slot_highlight",
         "scroll_up", "scroll_down", "tilemap_grid", "padding_1", "padding_8",
+        "demo_frame", "demo_map", "demo_skill_tree",
     )
 
     /** Every base texture, by name. */
@@ -52,6 +53,10 @@ internal object VanillaTheme {
         "tilemap_grid" to tilemap(),
         "padding_1" to spacer(1, 8),
         "padding_8" to spacer(8, 8),
+        // The pictures the demo menus scroll and stretch ([DemoPictures]); a server may use or replace them like the rest.
+        "demo_frame" to DemoPictures.frame(),
+        "demo_map" to DemoPictures.map(),
+        "demo_skill_tree" to DemoPictures.skillTree(),
     )
 
     /** [images] as PNG bytes. */

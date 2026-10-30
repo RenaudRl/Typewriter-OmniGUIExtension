@@ -7,6 +7,26 @@ public extension: English text, ids `omnigui_demo_*`, Vanilla theme textures onl
 standard PlaceholderAPI placeholders, and titles compiled the way the web editor compiles them
 (`_visual_layers`, `_compiled_font_providers`, `_compiled_viewports`).
 
+## Prerequisites on the test server
+
+PlaceholderAPI with the expansions the demo titles and items read, then `/papi reload`:
+
+| Expansion | Install | Used by |
+|---|---|---|
+| Player | `/papi ecloud download Player` | `%player_name%` (placeholders, LuckPerms test) |
+| Server | `/papi ecloud download Server` | `%server_time_HH:mm:ss%`, the live title of `omnigui_demo_placeholders` (refreshed every second) |
+| LuckPerms | `/papi ecloud download LuckPerms` | `%luckperms_prefix%` (`omnigui_demo_luckperms`) |
+| Typewriter | provided by Typewriter | `%typewriter_omnigui_demo_level%` (fact tiers, leaderboard) |
+
+A missing expansion leaves its placeholder as typed; nothing else breaks.
+
+## Demo pictures
+
+Besides the nine base textures, `VanillaTheme` writes three pictures drawn by `DemoPictures.kt` (no pixel of any game
+texture): `demo_frame` (26 x 26, 8 px margins: four gem corners, edges cut in 10 px tiles, a checkered centre, so the
+nine-patch modes stretch, repeat, round and empty center look different), `demo_map` (a 256 x 160 sea chart) and
+`demo_skill_tree` (a 144 x 232 skill tree). An admin may replace them like any theme texture (same name, same size).
+
 ## Showcase menu to public menu
 
 | Showcase entry | Public menu | Notes |
@@ -14,11 +34,11 @@ standard PlaceholderAPI placeholders, and titles compiled the way the web editor
 | `gui_vitrine_sommaire` | `omnigui_demo_index` | One button per category; every demo menu is reachable from it. |
 | `gui_vitrine_e0` | `omnigui_demo_views`, `omnigui_demo_interactions` | Views with history, breadcrumb and `gui:back`; the free `allowPickup` item is replaced by an `isGhost` item. |
 | `gui_vitrine_decale` | `omnigui_demo_camera` | 3 x 3 views of one world, four arrows switching views. |
-| `gui_vitrine_viewport` | `omnigui_demo_viewport` | Scrolling viewport, 96 x 48 window over a 352 x 96 world, step 16, scroll sound. |
-| `gui_vitrine_viewport2` | `omnigui_demo_viewport_views` | The same viewport shown by two view titles. |
+| `gui_vitrine_viewport` | `omnigui_demo_viewport` | Scrolling viewport: a 144 x 64 window, framed by `demo_frame`, over the 256 x 160 `demo_map`, step 16 (8 x 7 = 56 frames), scroll sound. |
+| `gui_vitrine_viewport2` | `omnigui_demo_viewport_views` | Two tabs, two viewports: `skill_tree` (144 x 72 window over the 144 x 232 tree, vertical, 11 frames) and `map` (the same window as `omnigui_demo_viewport`, so the same frames). Each tab keeps its scroll position. |
 | `gui_vitrine_viewport2e` | `omnigui_demo_viewport_views` | Merged: `extendToPlayerInventory` with the arrows in the player inventory. |
-| `gui_vitrine_theme` | `omnigui_demo_theme` | Views: buttons, panel, slot grid at (7, 17), nine-patch sizes, nine-patch modes. |
-| `gui_vitrine_dynamique` | `omnigui_demo_placeholders`, `omnigui_demo_luckperms`, `omnigui_demo_fact_tiers` | Title lines with `%player_name%` / `%luckperms_prefix%`, `autoRefreshTitle`. The tiers moved to their own menu. |
+| `gui_vitrine_theme` | `omnigui_demo_theme` | Views: buttons, panel, slot grid at (7, 17), nine-patch sizes, nine-patch modes (on `demo_frame`). |
+| `gui_vitrine_dynamique` | `omnigui_demo_placeholders`, `omnigui_demo_luckperms`, `omnigui_demo_fact_tiers` | Title lines with `%player_name%` / `%server_time_HH:mm:ss%` / `%luckperms_prefix%`, `autoRefreshTitle`. The tiers moved to their own menu. |
 | `gui_vitrine_conteneurs` | `omnigui_demo_containers` | One button per container menu. |
 | `gui_vitrine_c_chest1` .. `c_chest6` | `omnigui_demo_c_chest1` .. `c_chest6` | CUSTOM, 9 to 54 slots. |
 | `gui_vitrine_c_chest`, `c_barrel`, `c_ender_chest`, `c_shulker_box` | `omnigui_demo_c_chest`, `c_barrel`, `c_ender_chest`, `c_shulker_box` | |
@@ -48,7 +68,7 @@ The pack is 48 menus and 3 other entries.
 | Showcase feature | Reason |
 |---|---|
 | Custom PNGs (`recette_*`, favicon) and BTC icons | Not shipped: only the Vanilla theme drawn in code is allowed. |
-| Big 128 px image with margin | Needed a custom PNG; the theme has no such texture. |
+| Big 128 px image with margin | Needed a custom PNG; the demo pictures drawn in code take its place in the viewports. |
 | UiCore text alphabet | BTC dependency; title lines use `minecraft:default`. |
 | `<typewriter_gui_vitrine_niveau>` tag | BTC MiniPlaceholders tag; replaced by the PlaceholderAPI placeholder. |
 | Shortcut commands (`on_run_command`) | Need BasicExtension. |
