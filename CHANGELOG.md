@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Added (fact tiers, storage and leaderboard)
+
+- The menu validation warns about a reference to nothing: a slot criteria or modifier fact (`slot.fact.unresolved`), a
+  storage layout without entry or with an unknown one (`storage.entry.missing`, `.unresolved`, `.wrongType`), a
+  leaderboard that names an unknown entry (`leaderboard.entry.unresolved`, `.wrongType`). Warnings only: the menu still
+  opens, the criteria reads 0, the layout shows nothing.
+- `/tw omnigui demo` writes 48 menus and the 3 entries they use: the fact `omnigui_demo_level` (`permanent_fact`, needs
+  BasicExtension), the storage `omnigui_demo_chest` and the leaderboard `omnigui_demo_board`. New menus: fact tiers
+  (buttons that change the fact, tier slots with criteria, a `_gui_states` state at level 20), a personal chest, and the
+  leaderboard of the demo level, linked from the index. An entry whose type no loaded extension declares is not written
+  and is named in a new reply (snippet `content.omnigui.demo.skipped`); the menus are still written.
+
+### Fixed (storage)
+
+- A storage `groupKey` of `%player_uuid%` (the default) is now one storage per player without PlaceholderAPI too: the
+  key used to stay literal, so every player shared one storage. Items stored before under the literal key stay in the
+  artifact but are no longer shown.
+
 ### Changed (complete demo pack)
 
 - `/tw omnigui demo` now writes 45 menus instead of 4: an index by category, Vanilla theme textures and nine-patches,

@@ -17,21 +17,29 @@ import kotlin.test.Test
 
 class DemoPackTest {
 
-    private fun menu(id: String, title: String = "T") = JsonObject().apply {
+    private fun entry(id: String, type: String, title: String = "T") = JsonObject().apply {
         addProperty("id", id)
         addProperty("name", id)
+        addProperty("type", type)
         addProperty("title", title)
     }
+
+    private fun menu(id: String, title: String = "T") = entry(id, "open_gui", title)
 
     private val pack = listOf(menu("omnigui_demo_index"), menu("omnigui_demo_a"))
     private val noError: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = { _, _ -> MenuValidationService.Result(emptyList()) }
 
     private fun installer(
         staging: FakeStaging,
-        menus: List<JsonObject> = pack,
+        entries: List<JsonObject> = pack,
         validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = noError,
         retired: Set<String> = emptySet(),
-    ) = DemoPackInstaller(staging = { staging }, menus = { menus }, validate = validate, retiredIds = retired)
+        typeLoaded: (String) -> Boolean = { true },
+    ) = DemoPackInstaller(staging = { staging }, entries = { entries }, validate = validate, retiredIds = retired, typeLoaded = typeLoaded)
+
+    private fun shipped() = DemoPackResources.load()
+
+    private fun shippedMenus() = shipped().filter { it.get("type")?.asString == "open_gui" }
 
     private fun ids(staging: FakeStaging) =
         staging.pages.getValue(DemoPackNames.PAGE_ID).getAsJsonArray("entries").map { it.asJsonObject.get("id").asString }
@@ -87,7 +95,7 @@ class DemoPackTest {
     fun `a user menu whose editor id starts with the demo prefix survives two runs`() {
         val staging = FakeStaging()
         staging.page(DemoPackNames.PAGE_ID, menu("omnigui_demo_boutique_3fa9c1"))
-        val real = DemoPackInstaller(staging = { staging }, menus = { pack }, validate = noError)
+        val real = DemoPackInstaller(staging = { staging }, entries = { pack }, validate = noError, typeLoaded = { true })
 
         assertEquals(DemoPackResult.Installed(created = 2, updated = 0, unchanged = 0, removed = 0), real.install())
         assertEquals(DemoPackResult.Installed(created = 0, updated = 0, unchanged = 2, removed = 0), real.install())
@@ -161,6 +169,47 @@ class DemoPackTest {
     }
 
     @Test
+    fun `an entry of a type no extension declares is skipped and reported, the menus are still written`() {
+        val staging = FakeStaging()
+        val fact = entry("omnigui_demo_level", "permanent_fact")
+
+        val result = installer(staging, entries = pack + fact, typeLoaded = { it != "permanent_fact" }).install()
+
+        assertEquals(DemoPackResult.Installed(2, 0, 0, 0, skipped = listOf("omnigui_demo_level (permanent_fact)")), result)
+        assertEquals(listOf("omnigui_demo_index", "omnigui_demo_a"), ids(staging))
+    }
+
+    @Test
+    fun `an entry that is not a menu is written without the menu validation, and twice gives the same page`() {
+        val staging = FakeStaging()
+        val validated = mutableListOf<String>()
+        val recording: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = { menu, lookup ->
+            validated += menu.get("id").asString
+            assertNotNull(lookup("omnigui_demo_chest"), "a menu sees the other entries of the pack")
+            MenuValidationService.Result(emptyList())
+        }
+        val entries = pack + entry("omnigui_demo_chest", "gui_storage")
+
+        assertEquals(DemoPackResult.Installed(3, 0, 0, 0), installer(staging, entries = entries, validate = recording).install())
+        val before = staging.pages.mapValues { it.value.deepCopy() }
+        assertEquals(DemoPackResult.Installed(0, 0, 3, 0), installer(staging, entries = entries, validate = recording).install())
+
+        assertEquals(listOf("omnigui_demo_index", "omnigui_demo_a", "omnigui_demo_index", "omnigui_demo_a"), validated)
+        assertEquals(before, staging.pages.toMap())
+    }
+
+    @Test
+    fun `an entry that is not a menu whose id is used on another page refuses everything`() {
+        val staging = FakeStaging()
+        staging.page("somewhere", entry("omnigui_demo_chest", "gui_storage"))
+
+        val result = installer(staging, entries = pack + entry("omnigui_demo_chest", "gui_storage")).install() as DemoPackResult.Refused
+
+        assertEquals(DemoPackResult.Reason.ID_TAKEN, result.reason)
+        assertNull(staging.pages[DemoPackNames.PAGE_ID])
+    }
+
+    @Test
     fun `a busy staging is answered, not waited for, and the textures are not touched`() {
         val staging = FakeStaging()
         val lock = Mutex(locked = true)
@@ -200,10 +249,15 @@ class DemoPackTest {
 
     @Test
     fun `the shipped menus follow the naming contract`() {
-        val menus = DemoPackResources.load()
-        val ids = menus.map { it.get("id").asString }
-        assertEquals(45, menus.size)
-        assertTrue(menus.all { DemoPackNames.isOwnName(it.get("id").asString) })
+        val entries = shipped()
+        val ids = entries.map { it.get("id").asString }
+        assertEquals(48, shippedMenus().size)
+        // The entries the menus name: the fact of the tiers, the storage and the leaderboard.
+        assertEquals(
+            mapOf("omnigui_demo_level" to "permanent_fact", "omnigui_demo_chest" to "gui_storage", "omnigui_demo_board" to "gui_leaderboard"),
+            (entries - shippedMenus().toSet()).associate { it.get("id").asString to it.get("type").asString },
+        )
+        assertTrue(entries.all { DemoPackNames.isOwnName(it.get("id").asString) })
         // The four menus of the first demo keep their ids, so nothing has to be retired.
         assertTrue(ids.containsAll(listOf("omnigui_demo_index", "omnigui_demo_styles", "omnigui_demo_views", "omnigui_demo_hopper")))
     }
@@ -211,11 +265,15 @@ class DemoPackTest {
     @Test
     fun `the shipped menus pass the validation without a blocking error and install twice identically`() {
         EngineLoggerStub.install()
-        val menus = DemoPackResources.load()
-        val byId = menus.associateBy { it.get("id").asString }
-        for (menu in menus) {
-            val errors = MenuValidationService.validate(menu, byId::get).errors
+        val entries = shipped()
+        val byId = entries.associateBy { it.get("id").asString }
+        for (menu in shippedMenus()) {
+            val issues = MenuValidationService.validate(menu, byId::get).issues
+            val errors = issues.filter { it.severity == MenuValidationService.Severity.ERROR }
             assertTrue(errors.isEmpty(), "${menu.get("id").asString}: ${errors.map { "${it.code} ${it.path}" }}")
+            // Every fact, storage and leaderboard a demo menu names is shipped with it.
+            val dangling = issues.filter { it.code.startsWith("slot.fact.") || it.code.startsWith("storage.entry.") || it.code.startsWith("leaderboard.entry.") }
+            assertTrue(dangling.isEmpty(), "${menu.get("id").asString}: ${dangling.map { "${it.code} ${it.path}" }}")
         }
 
         // The validator really runs here (not vacuous): a broken menu is caught.
@@ -223,10 +281,10 @@ class DemoPackTest {
         assertTrue(MenuValidationService.validate(broken) { null }.errors.any { it.code == "menu.guiType.unknown" })
 
         val staging = FakeStaging()
-        val real = DemoPackInstaller(staging = { staging })
-        assertEquals(DemoPackResult.Installed(menus.size, 0, 0, 0), real.install())
+        val real = DemoPackInstaller(staging = { staging }, typeLoaded = { true })
+        assertEquals(DemoPackResult.Installed(entries.size, 0, 0, 0), real.install())
         val before = staging.pages.mapValues { it.value.deepCopy() }
-        assertEquals(DemoPackResult.Installed(0, 0, menus.size, 0), real.install())
+        assertEquals(DemoPackResult.Installed(0, 0, entries.size, 0), real.install())
         assertEquals(before, staging.pages.toMap())
     }
 
@@ -248,12 +306,14 @@ class DemoPackTest {
         // SlotOverlay needs Bukkit items, so the cells are expanded from the JSON with the same SlotRepetition the render uses.
         fun JsonObject.int(key: String, default: Int) = get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: default
         val overlaps = mutableListOf<String>()
-        for (menu in DemoPackResources.load()) {
+        // A slot with criteria is a tier: tiers share a cell on purpose, one shows at a time.
+        fun JsonObject.isTier() = getAsJsonArray("criteria")?.isEmpty == false
+        for (menu in shippedMenus()) {
             for (layout in menu.getAsJsonArray("layoutPool").map { it.asJsonObject }) {
                 if (layout.get("case").asString != "simple") continue
                 val value = layout.getAsJsonObject("value")
                 val seen = HashSet<Pair<Int, Int>>()
-                for (slot in value.getAsJsonArray("items").map { it.asJsonObject }) {
+                for (slot in value.getAsJsonArray("items").map { it.asJsonObject }.filterNot { it.isTier() }) {
                     val cells = SlotRepetition.expand(
                         slot.int("x", 0), slot.int("y", 0), slot.get("direction")?.asString,
                         slot.int("count", 1), slot.int("gap", 1), slot.int("repeatY", 1),

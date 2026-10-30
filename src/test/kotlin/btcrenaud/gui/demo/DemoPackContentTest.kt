@@ -23,7 +23,10 @@ import kotlin.test.assertTrue
  */
 class DemoPackContentTest {
 
-    private val menus = DemoPackResources.load()
+    private val entries = DemoPackResources.load()
+
+    /** The menus; the other entries (fact, storage, leaderboard) have no title, layout or link. */
+    private val menus = entries.filter { it.get("type")?.asString == "open_gui" }
     private val ids = menus.map { it.get("id").asString }.toSet()
 
     private fun JsonObject.id() = get("id").asString
@@ -188,7 +191,7 @@ class DemoPackContentTest {
     @Test
     fun `no shipped menu raises a title warning`() {
         EngineLoggerStub.install()
-        val byId = menus.associateBy { it.id() }
+        val byId = entries.associateBy { it.id() }
         val warnings = menus.flatMap { menu ->
             MenuValidationService.validate(menu, byId::get).issues
                 .filter { it.code.startsWith("title.") }

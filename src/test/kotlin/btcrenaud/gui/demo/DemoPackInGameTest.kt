@@ -31,7 +31,10 @@ class DemoPackInGameTest {
 
     private val dir = createTempDirectory("omnigui-demo-pack")
     private val assetsDir = dir.resolve("assets")
-    private val menus = DemoPackResources.load()
+    private val entries = DemoPackResources.load()
+
+    /** The menus; the page written to disk keeps every entry, as the published page does. */
+    private val menus = entries.filter { it.get("type")?.asString == "open_gui" }
 
     @BeforeTest
     fun stubEngine() = EngineLoggerStub.install()
@@ -44,7 +47,7 @@ class DemoPackInGameTest {
     private fun pack(): Pair<GuiPackContent, List<String>> {
         StandalonePackGenerator.ensureDefaultAssets(assetsDir)
         val pages = Files.createDirectories(dir.resolve("pages"))
-        val page = JsonObject().apply { add("entries", JsonArray().apply { menus.forEach(::add) }) }
+        val page = JsonObject().apply { add("entries", JsonArray().apply { entries.forEach(::add) }) }
         Files.writeString(pages.resolve("${DemoPackNames.PAGE_ID}.json"), page.toString())
         val warnings = mutableListOf<String>()
         val content = GuiPackAssembler.assemble(

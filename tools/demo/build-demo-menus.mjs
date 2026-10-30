@@ -223,7 +223,7 @@ function menu(key, o) {
     baseMenuId: o.baseMenuId ?? '',
     ...(o.extra ?? {}),
     _visual_layers: o.layers ?? [],
-    _gui_states: {},
+    _gui_states: o.states ?? {},
     _compiled_font_providers: o.providers ?? [],
   })
   if (o.viewports && o.viewports.length > 0) m._compiled_viewports = o.viewports
@@ -293,6 +293,9 @@ function indexMenu() {
     cell(0, 5, 'CHEST', '<gold>Every container type', ['<gray>One menu per window type: chests,', '<gray>furnaces, anvil, merchant, book...'], 'containers'),
     cell(1, 5, 'WRITTEN_BOOK', '<gold>Book', ['<gray>A two-page book menu.'], 'c_book'),
     cell(2, 5, 'EMERALD', '<gold>Merchant', ['<gray>A trade window with two offers.'], 'c_merchant'),
+    cell(4, 5, 'EXPERIENCE_BOTTLE', '<gold>Fact tiers', ['<gray>Slots and a menu state that follow', '<gray>a Typewriter fact you can change.'], 'fact_tiers'),
+    cell(5, 5, 'ENDER_CHEST', '<gold>Storage', ['<gray>A personal chest saved in a', '<gray>gui_storage artifact.'], 'storage'),
+    cell(6, 5, 'OAK_SIGN', '<gold>Leaderboard', ['<gray>Online players ranked by', '<gray>the demo fact.'], 'leaderboard'),
     slot(8, 5, 'BARRIER', '<red>Close', ['<gray>Closes the demo.'], ['gui:close']),
   ]
   const slots = [...row1, ...row3, ...row5]
@@ -301,7 +304,7 @@ function indexMenu() {
     txt('OMNIGUI DEMO', 7, 5, 162),
     txt('TITLES, TEXTURES AND VIEWPORTS', 8, 23, 160, 'left', DARK),
     txt('VIEWS, LAYOUTS AND CLICKS', 8, 59, 160, 'left', DARK),
-    txt('CONTAINERS', 8, 95, 160, 'left', DARK),
+    txt('CONTAINERS AND DATA', 8, 95, 160, 'left', DARK),
     ...slots.filter((s) => s.y !== 5 || s.x < 8).map((s) => img('slot_highlight', 7 + 18 * s.x, 17 + 18 * s.y)),
   ]
   return titledMenu('index', elements, { pool: [simple('main', slots)] })
@@ -737,6 +740,123 @@ function containersMenu() {
   return titledMenu('containers', banner(`EVERY CONTAINER: ${CONTAINER_ROWS.length} MENUS`, 1), { pool: [simple('main', slots)] })
 }
 
+// ─── Facts, storage, leaderboard ─────────────────────────────────────────────────────────────────
+
+// The entries these menus name. DemoPackInstaller writes them with the menus; the fact needs BasicExtension
+// (`permanent_fact`) and is skipped and reported when it is not loaded: its menus still open, the fact reads 0.
+const LEVEL = `${P}level`
+const CHEST_ENTRY = `${P}chest`
+const BOARD = `${P}board`
+const LEVEL_TEXT = `%typewriter_${LEVEL}%`
+
+const dataEntries = [
+  { id: LEVEL, name: LEVEL, type: 'permanent_fact', comment: 'Level of the OmniGUI demo: the fact tier menu reads and changes it.', group: '' },
+  // A fixed artifactId: running the demo again keeps the chests already filled.
+  { id: CHEST_ENTRY, name: CHEST_ENTRY, type: 'gui_storage', artifactId: CHEST_ENTRY },
+  {
+    id: BOARD, name: BOARD, type: 'gui_leaderboard', source: '', facts: [LEVEL], scope: 'PLAYER', group: '', population: '',
+    worlds: [], scoreMode: 'SUM', order: 'DESCENDING', limit: 100, includeZero: true, rowItem: stack('EXPERIENCE_BOTTLE'),
+    rowName: '<white>{rank}. {name}', rowLore: [`<gray>Demo level: <white>{score}`],
+  },
+]
+
+const criterion = (operator, value) => ({ fact: LEVEL, operator, value })
+const modifier = (operator, value) => ({ fact: LEVEL, operator, value })
+
+function factTiersMenu() {
+  const TIER = [4, 1]
+  const tier = (material, name, lore, criteria) => slot(TIER[0], TIER[1], material, name, lore, [], { criteria })
+  const change = (x, material, name, operator, value) =>
+    slot(x, 3, material, name, [`<gray>Click: ${LEVEL} ${operator} ${value}.`, '<gray>A slot modifier writes the fact.'], [], { modifiers: [modifier(operator, value)] })
+  const slots = [
+    slot(2, 1, 'EXPERIENCE_BOTTLE', `<aqua>Demo level: <white>${LEVEL_TEXT}`, [
+      `<gray>The fact ${LEVEL} (permanent_fact).`,
+      '<gray>The number comes from PlaceholderAPI',
+      '<gray>(typewriter_ followed by the fact id).',
+    ]),
+    // Three slots on one cell: the criteria keep exactly one visible.
+    tier('COPPER_INGOT', '<gold>Tier: beginner', ['<gray>Level below 5.', '<gray>Slot criteria: level < 5.'], [criterion('<', 5)]),
+    tier('IRON_INGOT', '<white>Tier: confirmed', ['<gray>Level 5 to 9.', '<gray>Slot criteria: level >= 5 and < 10.'], [criterion('>=', 5), criterion('<', 10)]),
+    tier('GOLD_INGOT', '<yellow>Tier: expert', ['<gray>Level 10 or more.', '<gray>At 20 a menu state takes over this slot.'], [criterion('>=', 10)]),
+    slot(6, 1, 'WRITABLE_BOOK', '<white>How it works', [
+      '<gray>The buttons below change the fact; the menu',
+      '<gray>rebuilds every half second, so the tier and',
+      '<gray>the level follow. An admin can also run:',
+      `<white>/tw facts set ${LEVEL} \\<value> [player]`,
+    ]),
+    change(2, 'RED_DYE', '<red>-1', '-', 1),
+    change(3, 'LIME_DYE', '<green>+1', '+', 1),
+    change(5, 'GLOWSTONE_DUST', '<yellow>x2', '*', 2),
+    change(6, 'BARRIER', '<gray>Reset', '=', 0),
+    slot(0, 5, 'OAK_SIGN', '<gold>Leaderboard', ['<gray>Online players ranked by this level.'], [`gui:open ${P}leaderboard`]),
+    back(8, 5),
+  ]
+  const master = {
+    id: 'master', name: 'Master', description: `${LEVEL} >= 20: replaces the tier slot.`, priority: 10,
+    conditions: [{ type: 'fact', factKey: LEVEL, operator: 'GTE', value: 20 }],
+    layerOverrides: {
+      [`${TIER[0]}:${TIER[1]}`]: {
+        material: 'NETHER_STAR', text: '<light_purple>Tier: master',
+        lore: ['<gray>Level 20 or more.', '<gray>A menu state (_gui_states) replaced', '<gray>the expert slot: no slot criteria here.'],
+      },
+    },
+    subStates: [],
+  }
+  return menu('fact_tiers', {
+    title: '<dark_gray>Fact tiers: criteria, modifiers, states',
+    pool: [simple('main', slots)],
+    states: { master },
+    // The rebuild re-reads the slot criteria; a title without placeholder is never resent.
+    autoRefreshTicks: 10,
+    extra: { autoRefreshTitle: true },
+  })
+}
+
+function storageMenu() {
+  const cells = Array.from({ length: 7 }, (_, i) => ({ x: 1 + i, y: 2, maxStack: 64, temporary: false, dropOnClose: false }))
+  return menu('storage', {
+    title: '<dark_gray>Storage: your own chest',
+    main: 'main',
+    pool: [
+      { case: 'composite', value: { id: 'main', children: ['chest', 'nav'] } },
+      { case: 'storage', value: { id: 'chest', entry: CHEST_ENTRY, groupKey: '%player_uuid%', slots: cells } },
+      simple('nav', [
+        filler(0, 1, 9),
+        filler(0, 2), filler(8, 2),
+        filler(0, 3, 9),
+        slot(0, 5, 'ENDER_CHEST', '<white>How it works', [
+          '<gray>The 7 slots of the middle row keep their items',
+          `<gray>after closing, in the gui_storage ${CHEST_ENTRY}.`,
+          '<gray>groupKey %player_uuid%: one chest per player.',
+          '<gray>A fixed groupKey would share one chest.',
+        ]),
+        back(8, 5),
+      ]),
+    ],
+  })
+}
+
+function leaderboardMenu() {
+  const page = (x, name) => slot(x, 5, 'ARROW', `<yellow>${name}`, ['<gray>Shown when there is another page.'])
+  return menu('leaderboard', {
+    title: '<dark_gray>Leaderboard: the demo level',
+    main: 'main',
+    pool: [
+      { case: 'composite', value: { id: 'main', children: ['board', 'nav'] } },
+      { case: 'leaderboard', value: { id: 'board', leaderboard: BOARD, x: 0, y: 1, width: 9, height: 3, previousButton: page(3, 'Previous page'), nextButton: page(5, 'Next page') } },
+      simple('nav', [
+        filler(0, 0, 9),
+        slot(0, 5, 'EXPERIENCE_BOTTLE', '<aqua>Change your level', ['<gray>Opens the fact tier menu.'], [`gui:open ${P}fact_tiers`]),
+        slot(4, 5, 'OAK_SIGN', '<white>How it works', [
+          `<gray>The gui_leaderboard ${BOARD} ranks the`,
+          `<gray>online players by ${LEVEL}, zero included.`,
+        ]),
+        back(8, 5),
+      ]),
+    ],
+  })
+}
+
 // ─── Output ──────────────────────────────────────────────────────────────────────────────────────
 
 const menus = [
@@ -756,12 +876,16 @@ const menus = [
   ...templateMenus(),
   containersMenu(),
   ...CONTAINER_ROWS.map(containerMenu),
+  factTiersMenu(),
+  storageMenu(),
+  leaderboardMenu(),
 ]
+const entries = [...menus, ...dataEntries]
 
 const ids = new Set()
-for (const m of menus) {
-  if (!/^[a-z0-9_]+$/.test(m.id) || ids.has(m.id)) throw new Error(`bad or duplicate id ${m.id}`)
-  ids.add(m.id)
+for (const e of entries) {
+  if (!/^[a-z0-9_]+$/.test(e.id) || !e.id.startsWith(P) || e.name !== e.id || ids.has(e.id)) throw new Error(`bad or duplicate id ${e.id}`)
+  ids.add(e.id)
 }
-writeFileSync(OUT, `${JSON.stringify(menus, null, 1)}\n`, 'utf8')
-console.log(`${menus.length} menus written to ${OUT}`)
+writeFileSync(OUT, `${JSON.stringify(entries, null, 1)}\n`, 'utf8')
+console.log(`${menus.length} menus and ${dataEntries.length} other entries written to ${OUT}`)

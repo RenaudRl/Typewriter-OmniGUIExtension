@@ -18,7 +18,7 @@ standard PlaceholderAPI placeholders, and titles compiled the way the web editor
 | `gui_vitrine_viewport2` | `omnigui_demo_viewport_views` | The same viewport shown by two view titles. |
 | `gui_vitrine_viewport2e` | `omnigui_demo_viewport_views` | Merged: `extendToPlayerInventory` with the arrows in the player inventory. |
 | `gui_vitrine_theme` | `omnigui_demo_theme` | Views: buttons, panel, slot grid at (7, 17), nine-patch sizes, nine-patch modes. |
-| `gui_vitrine_dynamique` | `omnigui_demo_placeholders`, `omnigui_demo_luckperms` | Title lines with `%player_name%` / `%luckperms_prefix%`, `autoRefreshTitle`. Tiers are not portable (below). |
+| `gui_vitrine_dynamique` | `omnigui_demo_placeholders`, `omnigui_demo_luckperms`, `omnigui_demo_fact_tiers` | Title lines with `%player_name%` / `%luckperms_prefix%`, `autoRefreshTitle`. The tiers moved to their own menu. |
 | `gui_vitrine_conteneurs` | `omnigui_demo_containers` | One button per container menu. |
 | `gui_vitrine_c_chest1` .. `c_chest6` | `omnigui_demo_c_chest1` .. `c_chest6` | CUSTOM, 9 to 54 slots. |
 | `gui_vitrine_c_chest`, `c_barrel`, `c_ender_chest`, `c_shulker_box` | `omnigui_demo_c_chest`, `c_barrel`, `c_ender_chest`, `c_shulker_box` | |
@@ -29,7 +29,7 @@ standard PlaceholderAPI placeholders, and titles compiled the way the web editor
 | `gui_vitrine_c_beacon` | `omnigui_demo_c_beacon` | Plain title (the beacon screen draws none). |
 | `gui_vitrine_c_merchant`, `c_villager_trade` | `omnigui_demo_c_merchant`, `c_villager_trade` | Two trades each; centered title (end 227). |
 | `gui_vitrine_c_book` | `omnigui_demo_c_book` | Two pages, plain title. |
-| `gui_vitrine_niveau` (fact) | none | Not portable: facts are not part of the public extension. |
+| `gui_vitrine_niveau` (fact) | `omnigui_demo_level` | A `permanent_fact` (BasicExtension), read with `%typewriter_omnigui_demo_level%`; skipped and reported by `/tw omnigui demo` when BasicExtension is not loaded. |
 | `gui_vitrine_cmd_*` (38 `on_run_command`) | none | Not portable: shortcut commands need BasicExtension; the admin runs `/tw trigger omnigui_demo_index`. |
 
 ## Public menus with no showcase counterpart
@@ -38,6 +38,11 @@ standard PlaceholderAPI placeholders, and titles compiled the way the web editor
 `omnigui_demo_scrollable` (frame plus `gui:scroll`), `omnigui_demo_flex` (three flex frames),
 `omnigui_demo_template_base` / `omnigui_demo_template_child` (`baseMenuId`).
 
+Fact tiers, storage and leaderboard (see `docs/facts-storage-port.md`): `omnigui_demo_fact_tiers` (slot criteria and
+modifiers on `omnigui_demo_level`, a `_gui_states` state), `omnigui_demo_storage` (`gui_storage`
+`omnigui_demo_chest`, one chest per player), `omnigui_demo_leaderboard` (`gui_leaderboard` `omnigui_demo_board`).
+The pack is 48 menus and 3 other entries.
+
 ## Not portable
 
 | Showcase feature | Reason |
@@ -45,10 +50,9 @@ standard PlaceholderAPI placeholders, and titles compiled the way the web editor
 | Custom PNGs (`recette_*`, favicon) and BTC icons | Not shipped: only the Vanilla theme drawn in code is allowed. |
 | Big 128 px image with margin | Needed a custom PNG; the theme has no such texture. |
 | UiCore text alphabet | BTC dependency; title lines use `minecraft:default`. |
-| Tiers by fact (modifiers, criteria, `_gui_states`) | Need facts (BasicExtension). |
+| `<typewriter_gui_vitrine_niveau>` tag | BTC MiniPlaceholders tag; replaced by the PlaceholderAPI placeholder. |
 | Shortcut commands (`on_run_command`) | Need BasicExtension. |
 | Baked viewport texts and dynamic overlays | No server-side viewport text in the public extension. |
 | Free `allowPickup` item | An unlimited item supply outside a storage; replaced by `isGhost`. |
 | `<btcui_world_time>` | Hud extension tag. |
 | Padding textures as spacers | Transparent, advance 1: useless as spacers. |
-| Storage and leaderboard layouts | Need entry references to content the demo does not ship. |

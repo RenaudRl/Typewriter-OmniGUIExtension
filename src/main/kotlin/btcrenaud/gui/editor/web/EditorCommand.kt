@@ -50,6 +50,12 @@ private val demoRefusedMessage: String by snippet(
     "${EditorNames.DEMO_SNIPPET_PREFIX}.refused",
     "<red>The OmniGUI demo was not fully written: <detail>. Fix this and run the command again.</red>",
 )
+// Tag: <skipped>, the entries left out as `id (type)`.
+private val demoSkippedMessage: String by snippet(
+    "${EditorNames.DEMO_SNIPPET_PREFIX}.skipped",
+    "<yellow>Not written, no loaded extension declares their type: <skipped>. " +
+        "The fact tier menu needs BasicExtension for its fact; its buttons and tiers do nothing without it.</yellow>",
+)
 private val demoBusyMessage: String by snippet(
     "${EditorNames.DEMO_SNIPPET_PREFIX}.busy",
     "<red>The staging is in use (an editor save or a publish): run the command again in a moment.</red>",
@@ -59,19 +65,26 @@ private fun CommandSender.sendDemoMessage(template: String, vararg tags: TagReso
     sendMessage(MiniMessage.miniMessage().deserialize(template, *tags))
 
 private fun CommandSender.reply(result: DemoPackResult) = when (result) {
-    is DemoPackResult.Installed -> sendDemoMessage(
-        demoDoneMessage,
-        Placeholder.unparsed("page", DemoPackNames.PAGE_ID),
-        Placeholder.unparsed("created", result.created.toString()),
-        Placeholder.unparsed("updated", result.updated.toString()),
-        Placeholder.unparsed("unchanged", result.unchanged.toString()),
-        Placeholder.unparsed("removed", result.removed.toString()),
-        Placeholder.unparsed("entry", DemoPackNames.INDEX_ENTRY),
-    )
+    is DemoPackResult.Installed -> {
+        if (result.skipped.isNotEmpty()) {
+            sendDemoMessage(demoSkippedMessage, Placeholder.unparsed("skipped", result.skipped.joinToString(", ")))
+        }
+        replyDone(result)
+    }
     is DemoPackResult.Refused ->
         if (result.reason == DemoPackResult.Reason.BUSY) sendDemoMessage(demoBusyMessage)
         else sendDemoMessage(demoRefusedMessage, Placeholder.unparsed("detail", result.detail))
 }
+
+private fun CommandSender.replyDone(result: DemoPackResult.Installed) = sendDemoMessage(
+    demoDoneMessage,
+    Placeholder.unparsed("page", DemoPackNames.PAGE_ID),
+    Placeholder.unparsed("created", result.created.toString()),
+    Placeholder.unparsed("updated", result.updated.toString()),
+    Placeholder.unparsed("unchanged", result.unchanged.toString()),
+    Placeholder.unparsed("removed", result.removed.toString()),
+    Placeholder.unparsed("entry", DemoPackNames.INDEX_ENTRY),
+)
 
 /** The production wiring of the demo: the engine's staging, the staging lock shared with the editor, the theme textures of the pack folder. */
 private fun productionDemoRun() = DemoPackRun(

@@ -9,7 +9,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<shift:-1><color:#FFFFFF><font:gui:ascent_12>󿯨</font></color><shift:-163><gui_line:8:center:162:minecraft:default><color:#FFFFFF>OMNIGUI DEMO</color></gui_line><shift:1><gui_line:-10:left:160:minecraft:default><color:#404040>TITLES, TEXTURES AND VIEWPORTS</color></gui_line><gui_line:-46:left:160:minecraft:default><color:#404040>VIEWS, LAYOUTS AND CLICKS</color></gui_line><gui_line:-82:left:160:minecraft:default><color:#404040>CONTAINERS</color></gui_line><shift:-1><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><shift:-108><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><shift:-126><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:-53>",
+  "title": "<shift:-1><color:#FFFFFF><font:gui:ascent_12>󿯨</font></color><shift:-163><gui_line:8:center:162:minecraft:default><color:#FFFFFF>OMNIGUI DEMO</color></gui_line><shift:1><gui_line:-10:left:160:minecraft:default><color:#404040>TITLES, TEXTURES AND VIEWPORTS</color></gui_line><gui_line:-46:left:160:minecraft:default><color:#404040>VIEWS, LAYOUTS AND CLICKS</color></gui_line><gui_line:-82:left:160:minecraft:default><color:#404040>CONTAINERS AND DATA</color></gui_line><shift:-1><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><color:#FFFFFF><font:gui:ascent_neg22></font></color><shift:-108><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><color:#FFFFFF><font:gui:ascent_neg58></font></color><shift:-126><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:18><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><color:#FFFFFF><font:gui:ascent_neg94></font></color><shift:-125>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -542,6 +542,105 @@
        ]
       },
       {
+       "x": 4,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "EXPERIENCE_BOTTLE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gold>Fact tiers",
+       "lore": [
+        "<gray>Slots and a menu state that follow",
+        "<gray>a Typewriter fact you can change."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_fact_tiers"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      },
+      {
+       "x": 5,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "ENDER_CHEST"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gold>Storage",
+       "lore": [
+        "<gray>A personal chest saved in a",
+        "<gray>gui_storage artifact."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_storage"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      },
+      {
+       "x": 6,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "OAK_SIGN"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gold>Leaderboard",
+       "lore": [
+        "<gray>Online players ranked by",
+        "<gray>the demo fact."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_leaderboard"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      },
+      {
        "x": 8,
        "y": 5,
        "item": {
@@ -677,7 +776,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "CONTAINERS",
+    "text": "CONTAINERS AND DATA",
     "color": "#404040",
     "textFont": "minecraft:default"
    },
@@ -928,6 +1027,54 @@
     "visible": true,
     "locked": false,
     "x": 43,
+    "y": 107,
+    "width": 18,
+    "height": 18,
+    "alignment": "left",
+    "children": [],
+    "lockToViewport": false,
+    "opacity": 1,
+    "src": "standalone:slot_highlight"
+   },
+   {
+    "id": "index-22",
+    "type": "image",
+    "name": "slot_highlight",
+    "visible": true,
+    "locked": false,
+    "x": 79,
+    "y": 107,
+    "width": 18,
+    "height": 18,
+    "alignment": "left",
+    "children": [],
+    "lockToViewport": false,
+    "opacity": 1,
+    "src": "standalone:slot_highlight"
+   },
+   {
+    "id": "index-23",
+    "type": "image",
+    "name": "slot_highlight",
+    "visible": true,
+    "locked": false,
+    "x": 97,
+    "y": 107,
+    "width": 18,
+    "height": 18,
+    "alignment": "left",
+    "children": [],
+    "lockToViewport": false,
+    "opacity": 1,
+    "src": "standalone:slot_highlight"
+   },
+   {
+    "id": "index-24",
+    "type": "image",
+    "name": "slot_highlight",
+    "visible": true,
+    "locked": false,
+    "x": 115,
     "y": 107,
     "width": 18,
     "height": 18,
@@ -18280,5 +18427,870 @@
   "_visual_layers": [],
   "_gui_states": {},
   "_compiled_font_providers": []
+ },
+ {
+  "id": "omnigui_demo_fact_tiers",
+  "name": "omnigui_demo_fact_tiers",
+  "type": "open_gui",
+  "criteria": [],
+  "modifiers": [],
+  "triggers": [],
+  "containerType": "CHEST_6_ROW",
+  "guiType": "CUSTOM",
+  "size": "SIZE_54",
+  "title": "<dark_gray>Fact tiers: criteria, modifiers, states",
+  "mainLayoutId": "main",
+  "layoutPool": [
+   {
+    "case": "simple",
+    "value": {
+     "id": "main",
+     "items": [
+      {
+       "x": 2,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "EXPERIENCE_BOTTLE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<aqua>Demo level: <white>%typewriter_omnigui_demo_level%",
+       "lore": [
+        "<gray>The fact omnigui_demo_level (permanent_fact).",
+        "<gray>The number comes from PlaceholderAPI",
+        "<gray>(typewriter_ followed by the fact id)."
+       ]
+      },
+      {
+       "x": 4,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "COPPER_INGOT"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gold>Tier: beginner",
+       "lore": [
+        "<gray>Level below 5.",
+        "<gray>Slot criteria: level < 5."
+       ],
+       "criteria": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "<",
+         "value": 5
+        }
+       ]
+      },
+      {
+       "x": 4,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "IRON_INGOT"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<white>Tier: confirmed",
+       "lore": [
+        "<gray>Level 5 to 9.",
+        "<gray>Slot criteria: level >= 5 and < 10."
+       ],
+       "criteria": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": ">=",
+         "value": 5
+        },
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "<",
+         "value": 10
+        }
+       ]
+      },
+      {
+       "x": 4,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GOLD_INGOT"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<yellow>Tier: expert",
+       "lore": [
+        "<gray>Level 10 or more.",
+        "<gray>At 20 a menu state takes over this slot."
+       ],
+       "criteria": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": ">=",
+         "value": 10
+        }
+       ]
+      },
+      {
+       "x": 6,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "WRITABLE_BOOK"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<white>How it works",
+       "lore": [
+        "<gray>The buttons below change the fact; the menu",
+        "<gray>rebuilds every half second, so the tier and",
+        "<gray>the level follow. An admin can also run:",
+        "<white>/tw facts set omnigui_demo_level \\<value> [player]"
+       ]
+      },
+      {
+       "x": 2,
+       "y": 3,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "RED_DYE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<red>-1",
+       "lore": [
+        "<gray>Click: omnigui_demo_level - 1.",
+        "<gray>A slot modifier writes the fact."
+       ],
+       "modifiers": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "-",
+         "value": 1
+        }
+       ]
+      },
+      {
+       "x": 3,
+       "y": 3,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "LIME_DYE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<green>+1",
+       "lore": [
+        "<gray>Click: omnigui_demo_level + 1.",
+        "<gray>A slot modifier writes the fact."
+       ],
+       "modifiers": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "+",
+         "value": 1
+        }
+       ]
+      },
+      {
+       "x": 5,
+       "y": 3,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GLOWSTONE_DUST"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<yellow>x2",
+       "lore": [
+        "<gray>Click: omnigui_demo_level * 2.",
+        "<gray>A slot modifier writes the fact."
+       ],
+       "modifiers": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "*",
+         "value": 2
+        }
+       ]
+      },
+      {
+       "x": 6,
+       "y": 3,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "BARRIER"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gray>Reset",
+       "lore": [
+        "<gray>Click: omnigui_demo_level = 0.",
+        "<gray>A slot modifier writes the fact."
+       ],
+       "modifiers": [
+        {
+         "fact": "omnigui_demo_level",
+         "operator": "=",
+         "value": 0
+        }
+       ]
+      },
+      {
+       "x": 0,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "OAK_SIGN"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<gold>Leaderboard",
+       "lore": [
+        "<gray>Online players ranked by this level."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_leaderboard"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      },
+      {
+       "x": 8,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "COMPASS"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<yellow>Back to the index",
+       "lore": [
+        "<gray>Opens the previous demo menu."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_index"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "views": [],
+  "defaultViewId": "",
+  "breadcrumbSeparator": " > ",
+  "pushHistoryOnViewSwitch": false,
+  "autoRefreshTicks": 10,
+  "baseMenuId": "",
+  "autoRefreshTitle": true,
+  "_visual_layers": [],
+  "_gui_states": {
+   "master": {
+    "id": "master",
+    "name": "Master",
+    "description": "omnigui_demo_level >= 20: replaces the tier slot.",
+    "priority": 10,
+    "conditions": [
+     {
+      "type": "fact",
+      "factKey": "omnigui_demo_level",
+      "operator": "GTE",
+      "value": 20
+     }
+    ],
+    "layerOverrides": {
+     "4:1": {
+      "material": "NETHER_STAR",
+      "text": "<light_purple>Tier: master",
+      "lore": [
+       "<gray>Level 20 or more.",
+       "<gray>A menu state (_gui_states) replaced",
+       "<gray>the expert slot: no slot criteria here."
+      ]
+     }
+    },
+    "subStates": []
+   }
+  },
+  "_compiled_font_providers": []
+ },
+ {
+  "id": "omnigui_demo_storage",
+  "name": "omnigui_demo_storage",
+  "type": "open_gui",
+  "criteria": [],
+  "modifiers": [],
+  "triggers": [],
+  "containerType": "CHEST_6_ROW",
+  "guiType": "CUSTOM",
+  "size": "SIZE_54",
+  "title": "<dark_gray>Storage: your own chest",
+  "mainLayoutId": "main",
+  "layoutPool": [
+   {
+    "case": "composite",
+    "value": {
+     "id": "main",
+     "children": [
+      "chest",
+      "nav"
+     ]
+    }
+   },
+   {
+    "case": "storage",
+    "value": {
+     "id": "chest",
+     "entry": "omnigui_demo_chest",
+     "groupKey": "%player_uuid%",
+     "slots": [
+      {
+       "x": 1,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 2,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 3,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 4,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 5,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 6,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      },
+      {
+       "x": 7,
+       "y": 2,
+       "maxStack": 64,
+       "temporary": false,
+       "dropOnClose": false
+      }
+     ]
+    }
+   },
+   {
+    "case": "simple",
+    "value": {
+     "id": "nav",
+     "items": [
+      {
+       "x": 0,
+       "y": 1,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GRAY_STAINED_GLASS_PANE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<dark_gray> ",
+       "lore": [],
+       "count": 9,
+       "direction": "right"
+      },
+      {
+       "x": 0,
+       "y": 2,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GRAY_STAINED_GLASS_PANE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<dark_gray> ",
+       "lore": []
+      },
+      {
+       "x": 8,
+       "y": 2,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GRAY_STAINED_GLASS_PANE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<dark_gray> ",
+       "lore": []
+      },
+      {
+       "x": 0,
+       "y": 3,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GRAY_STAINED_GLASS_PANE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<dark_gray> ",
+       "lore": [],
+       "count": 9,
+       "direction": "right"
+      },
+      {
+       "x": 0,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "ENDER_CHEST"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<white>How it works",
+       "lore": [
+        "<gray>The 7 slots of the middle row keep their items",
+        "<gray>after closing, in the gui_storage omnigui_demo_chest.",
+        "<gray>groupKey %player_uuid%: one chest per player.",
+        "<gray>A fixed groupKey would share one chest."
+       ]
+      },
+      {
+       "x": 8,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "COMPASS"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<yellow>Back to the index",
+       "lore": [
+        "<gray>Opens the previous demo menu."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_index"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "views": [],
+  "defaultViewId": "",
+  "breadcrumbSeparator": " > ",
+  "pushHistoryOnViewSwitch": false,
+  "autoRefreshTicks": 0,
+  "baseMenuId": "",
+  "_visual_layers": [],
+  "_gui_states": {},
+  "_compiled_font_providers": []
+ },
+ {
+  "id": "omnigui_demo_leaderboard",
+  "name": "omnigui_demo_leaderboard",
+  "type": "open_gui",
+  "criteria": [],
+  "modifiers": [],
+  "triggers": [],
+  "containerType": "CHEST_6_ROW",
+  "guiType": "CUSTOM",
+  "size": "SIZE_54",
+  "title": "<dark_gray>Leaderboard: the demo level",
+  "mainLayoutId": "main",
+  "layoutPool": [
+   {
+    "case": "composite",
+    "value": {
+     "id": "main",
+     "children": [
+      "board",
+      "nav"
+     ]
+    }
+   },
+   {
+    "case": "leaderboard",
+    "value": {
+     "id": "board",
+     "leaderboard": "omnigui_demo_board",
+     "x": 0,
+     "y": 1,
+     "width": 9,
+     "height": 3,
+     "previousButton": {
+      "x": 3,
+      "y": 5,
+      "item": {
+       "case": "custom_item",
+       "value": {
+        "components": [
+         {
+          "case": "material",
+          "value": {
+           "material": "ARROW"
+          }
+         }
+        ]
+       }
+      },
+      "displayName": "<yellow>Previous page",
+      "lore": [
+       "<gray>Shown when there is another page."
+      ]
+     },
+     "nextButton": {
+      "x": 5,
+      "y": 5,
+      "item": {
+       "case": "custom_item",
+       "value": {
+        "components": [
+         {
+          "case": "material",
+          "value": {
+           "material": "ARROW"
+          }
+         }
+        ]
+       }
+      },
+      "displayName": "<yellow>Next page",
+      "lore": [
+       "<gray>Shown when there is another page."
+      ]
+     }
+    }
+   },
+   {
+    "case": "simple",
+    "value": {
+     "id": "nav",
+     "items": [
+      {
+       "x": 0,
+       "y": 0,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "GRAY_STAINED_GLASS_PANE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<dark_gray> ",
+       "lore": [],
+       "count": 9,
+       "direction": "right"
+      },
+      {
+       "x": 0,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "EXPERIENCE_BOTTLE"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<aqua>Change your level",
+       "lore": [
+        "<gray>Opens the fact tier menu."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_fact_tiers"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      },
+      {
+       "x": 4,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "OAK_SIGN"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<white>How it works",
+       "lore": [
+        "<gray>The gui_leaderboard omnigui_demo_board ranks the",
+        "<gray>online players by omnigui_demo_level, zero included."
+       ]
+      },
+      {
+       "x": 8,
+       "y": 5,
+       "item": {
+        "case": "custom_item",
+        "value": {
+         "components": [
+          {
+           "case": "material",
+           "value": {
+            "material": "COMPASS"
+           }
+          }
+         ]
+        }
+       },
+       "displayName": "<yellow>Back to the index",
+       "lore": [
+        "<gray>Opens the previous demo menu."
+       ],
+       "interactionList": [
+        {
+         "type": "LEFT_CLICK",
+         "commands": [
+          "gui:open omnigui_demo_index"
+         ],
+         "triggers": [],
+         "closeMenu": false,
+         "executeReturn": false
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "views": [],
+  "defaultViewId": "",
+  "breadcrumbSeparator": " > ",
+  "pushHistoryOnViewSwitch": false,
+  "autoRefreshTicks": 0,
+  "baseMenuId": "",
+  "_visual_layers": [],
+  "_gui_states": {},
+  "_compiled_font_providers": []
+ },
+ {
+  "id": "omnigui_demo_level",
+  "name": "omnigui_demo_level",
+  "type": "permanent_fact",
+  "comment": "Level of the OmniGUI demo: the fact tier menu reads and changes it.",
+  "group": ""
+ },
+ {
+  "id": "omnigui_demo_chest",
+  "name": "omnigui_demo_chest",
+  "type": "gui_storage",
+  "artifactId": "omnigui_demo_chest"
+ },
+ {
+  "id": "omnigui_demo_board",
+  "name": "omnigui_demo_board",
+  "type": "gui_leaderboard",
+  "source": "",
+  "facts": [
+   "omnigui_demo_level"
+  ],
+  "scope": "PLAYER",
+  "group": "",
+  "population": "",
+  "worlds": [],
+  "scoreMode": "SUM",
+  "order": "DESCENDING",
+  "limit": 100,
+  "includeZero": true,
+  "rowItem": {
+   "case": "custom_item",
+   "value": {
+    "components": [
+     {
+      "case": "material",
+      "value": {
+       "material": "EXPERIENCE_BOTTLE"
+      }
+     }
+    ]
+   }
+  },
+  "rowName": "<white>{rank}. {name}",
+  "rowLore": [
+   "<gray>Demo level: <white>{score}"
+  ]
  }
 ]

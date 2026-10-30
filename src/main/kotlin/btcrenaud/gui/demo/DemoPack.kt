@@ -1,5 +1,6 @@
 package btcrenaud.gui.demo
 
+import btcrenaud.gui.editor.api.EntrySchemaRegistry
 import btcrenaud.gui.editor.validation.MenuValidationService
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -36,7 +37,7 @@ internal object DemoPackNames {
     fun isOwnName(name: String): Boolean = OWN_NAME.matches(name)
 }
 
-/** The menus shipped in the jar, as the staging stores them. */
+/** The entries shipped in the jar (the menus and the entries they reference), as the staging stores them. */
 internal object DemoPackResources {
 
     /** Fails with [IllegalStateException] on a resource that breaks the naming contract: a defect of the jar, not of the admin. */
@@ -54,8 +55,17 @@ internal object DemoPackResources {
 }
 
 internal sealed interface DemoPackResult {
-    /** Entries written to the staging page; none of the counters includes an entry that was already identical. */
-    data class Installed(val created: Int, val updated: Int, val unchanged: Int, val removed: Int) : DemoPackResult
+    /**
+     * Entries written to the staging page; none of the counters includes an entry that was already identical.
+     * [skipped] holds the entries left out because no loaded extension declares their type (`id (type)`).
+     */
+    data class Installed(
+        val created: Int,
+        val updated: Int,
+        val unchanged: Int,
+        val removed: Int,
+        val skipped: List<String> = emptyList(),
+    ) : DemoPackResult
 
     /** Nothing, or only part of the pack, was written; running the command again finishes the job. [detail] is for the admin. */
     data class Refused(val reason: Reason, val detail: String) : DemoPackResult
@@ -65,7 +75,10 @@ internal sealed interface DemoPackResult {
 
 /**
  * Writes the demo pack into Typewriter's staging, through the engine's own [StagingManager] (the API the web editor
- * uses too): one page, [DemoPackNames.PAGE_ID], holding the menus of the jar.
+ * uses too): one page, [DemoPackNames.PAGE_ID], holding the entries of the jar. The menus (`open_gui`) go through the
+ * menu validation first. Another entry (the fact of the tier demo) is written only when a loaded extension declares
+ * its type: an entry of an unknown type would not load, so it is skipped and reported, and the menus naming it still
+ * open (a criteria on a missing fact reads 0).
  *
  * Running it again rewrites its own entries and nothing else: ids are stable, an entry already identical is not
  * touched (so the staging does not turn "unpublished" for nothing), and only an id listed in
@@ -78,15 +91,18 @@ internal sealed interface DemoPackResult {
  */
 internal class DemoPackInstaller(
     private val staging: () -> StagingManager,
-    private val menus: () -> List<JsonObject> = DemoPackResources::load,
+    private val entries: () -> List<JsonObject> = DemoPackResources::load,
     private val validate: (JsonObject, (String) -> JsonObject?) -> MenuValidationService.Result = MenuValidationService::validate,
     private val retiredIds: Set<String> = DemoPackNames.RETIRED_IDS,
+    /** Whether a loaded extension declares this entry type; asked for the entries that are not menus only. */
+    private val typeLoaded: (String) -> Boolean = EntrySchemaRegistry()::declares,
 ) {
     fun install(): DemoPackResult {
-        val pack = menus()
+        val (pack, left) = entries().partition { isMenu(it) || typeLoaded(typeOf(it)) }
+        val skipped = left.map { "${it.get("id").asString} (${typeOf(it)})" }
         val byId = pack.associateBy { it.get("id").asString }
 
-        val blocking = pack.flatMap { menu ->
+        val blocking = pack.filter(::isMenu).flatMap { menu ->
             validate(menu, byId::get).errors.map { "${menu.get("id").asString}: ${it.code} ${it.path}".trim() }
         }
         if (blocking.isNotEmpty()) return DemoPackResult.Refused(DemoPackResult.Reason.INVALID_MENU, blocking.joinToString("; "))
@@ -127,8 +143,12 @@ internal class DemoPackInstaller(
         }
         // A publication that began during the writes did not save them: not a success.
         if (engine.stagingState == StagingState.PUBLISHING) return publishing()
-        return DemoPackResult.Installed(created, updated, unchanged, stale.size)
+        return DemoPackResult.Installed(created, updated, unchanged, stale.size, skipped)
     }
+
+    private fun typeOf(entry: JsonObject): String = entry.get("type")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+
+    private fun isMenu(entry: JsonObject): Boolean = typeOf(entry) == EntrySchemaRegistry.OPEN_GUI
 
     private fun publishing() = DemoPackResult.Refused(DemoPackResult.Reason.BUSY, "a publication is in progress")
 

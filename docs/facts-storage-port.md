@@ -53,7 +53,22 @@ What is missing:
 | `<typewriter_gui_vitrine_niveau>` tag in texts | BTC MiniPlaceholders tag; the public demo uses the engine's PlaceholderAPI expansion `%typewriter_<fact id>%`. |
 | A fact entry shipped by OmniGUI | Concrete fact types live in BasicExtension (official). OmniGUI does not duplicate them; the demo fact is a `permanent_fact` and is skipped without BasicExtension. |
 
-## Known risk (not changed here)
+## Fixed on the way: per-player storage
 
-The storage `groupKey` default `%player_uuid%` is a `Var<String>` read as is: without PlaceholderAPI and its Player
-expansion the key stays literal and every player shares one storage.
+The storage `groupKey` default `%player_uuid%` was a `Var<String>` read as is: without PlaceholderAPI and its Player
+expansion the key stayed literal and every player shared one storage. `StorageGroupKey` now replaces
+`%player_uuid%` with the player's UUID itself, then lets PlaceholderAPI resolve the rest. A storage published before
+this fix under the literal key keeps its items in the artifact, but no player reads that key any more.
+
+## Demo entries
+
+| Entry | Type | Role |
+|---|---|---|
+| `omnigui_demo_level` | `permanent_fact` (BasicExtension) | The demo fact; skipped and reported when BasicExtension is not loaded. |
+| `omnigui_demo_chest` | `gui_storage` | Artifact of the storage menu, fixed `artifactId`. |
+| `omnigui_demo_board` | `gui_leaderboard` | Online players ranked by the demo fact, zero included. |
+| `omnigui_demo_fact_tiers` | menu | Level shown by `%typewriter_omnigui_demo_level%`; buttons -1, +1, x2, reset (slot `modifiers`); three tier slots on one cell (slot `criteria`); state `master` (level >= 20) overrides that cell; `autoRefreshTicks` 10 with `autoRefreshTitle`, since the slot criteria are only read when the menu is rebuilt. |
+| `omnigui_demo_storage` | menu | 7 storage slots, `groupKey` `%player_uuid%`. |
+| `omnigui_demo_leaderboard` | menu | `leaderboard` layout 9 x 3 with previous and next buttons. |
+
+All six sit on the demo page, which is a `sequence` page: the engine loads every entry of a page whatever its type.

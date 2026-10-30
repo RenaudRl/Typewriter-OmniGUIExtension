@@ -115,6 +115,13 @@ internal class EntrySchemaRegistry(
         }
     }
 
+    /**
+     * Whether a loaded extension declares the entry type [type] (namespace ignored, as in [forType]). True when the
+     * engine cannot be read: the caller then behaves as before the check existed.
+     */
+    fun declares(type: String): Boolean =
+        type.isNotBlank() && runCatching { forType(type).size() > 0 }.getOrDefault(true)
+
     private fun copyPrimitive(source: JsonObject, target: JsonObject, name: String) {
         source.get(name)?.takeIf { it.isJsonPrimitive }?.let { target.add(name, it.deepCopy()) }
     }
