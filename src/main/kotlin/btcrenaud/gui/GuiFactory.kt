@@ -2,7 +2,6 @@ package btcrenaud.gui
 
 import com.typewritermc.engine.paper.logger
 import org.bukkit.Bukkit
-import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.bukkit.inventory.BeaconInventory
 import org.bukkit.inventory.CartographyInventory
@@ -208,14 +207,16 @@ object GuiFactory {
         val type = requireNotNull(definition.type.inventoryType) { "No inventory type for ${definition.type}" }
         val title = definition.title ?: ComponentHolder.none()
 
-        val view = when (definition.type) {
-            GuiType.GRINDSTONE -> player.openGrindstoneCompat(null)
-            GuiType.CARTOGRAPHY_TABLE -> player.openCartographyTableCompat(null)
-            GuiType.ENCHANTING_TABLE -> player.openEnchantingCompat(null)
-            GuiType.ANVIL -> player.openAnvilCompat(null)
-            GuiType.LOOM -> player.openLoomCompat(null)
-            GuiType.SMITHING_TABLE -> player.openSmithingCompat(null)
-            GuiType.STONECUTTER -> player.openStonecutterCompat(null)
+        // Workstations are opened through their MenuType, which carries the menu's title: the legacy `openStonecutter`
+        // family has no title parameter, so the client showed `container.stonecutter` (L7 bench).
+        val view: InventoryView? = when (definition.type) {
+            GuiType.GRINDSTONE -> player.openTitled(MenuType.GRINDSTONE, definition.title)
+            GuiType.CARTOGRAPHY_TABLE -> player.openTitled(MenuType.CARTOGRAPHY_TABLE, definition.title)
+            GuiType.ENCHANTING_TABLE -> player.openTitled(MenuType.ENCHANTMENT, definition.title)
+            GuiType.ANVIL -> player.openTitled(MenuType.ANVIL, definition.title)
+            GuiType.LOOM -> player.openTitled(MenuType.LOOM, definition.title)
+            GuiType.SMITHING_TABLE -> player.openTitled(MenuType.SMITHING, definition.title)
+            GuiType.STONECUTTER -> player.openTitled(MenuType.STONECUTTER, definition.title)
             else -> null
         }
 
@@ -223,7 +224,7 @@ object GuiFactory {
             ?: createOwned(title) { holder -> Bukkit.createInventory(holder, type, title) }
                 .also { player.openInventory(it) }
 
-        // Compat-opened views can't carry our holder — register them so isOwned() knows them.
+        // MenuType views can't carry our holder — register them so isOwned() knows them.
         ownedViews.add(inventory)
 
         applySlots(inventory, definition)
@@ -359,142 +360,17 @@ private object ComponentHolder {
     fun none(): net.kyori.adventure.text.Component = net.kyori.adventure.text.Component.empty()
 }
 
-private object InventoryOpenBridge {
-    private val reasonClass: Class<*>? = runCatching {
-        Class.forName("org.bukkit.event.inventory.InventoryOpenEvent\$Reason")
-    }.getOrNull()
-
-    private val pluginReason: Any? = reasonClass?.let { clazz ->
-        @Suppress("UNCHECKED_CAST")
-        (clazz as? Class<out Enum<*>>)?.let { enumClass -> java.lang.Enum.valueOf(enumClass, "PLUGIN") }
-    }
-
-    private val merchantMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openMerchant", Merchant::class.java, clazz) }.getOrNull()
-    }
-
-    private val grindstoneMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openGrindstone", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val cartographyMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openCartographyTable", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val enchantingMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openEnchanting", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val anvilMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openAnvil", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val loomMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openLoom", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val smithingMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openSmithingTable", Location::class.java, clazz) }.getOrNull()
-    }
-
-    private val stonecutterMethod = reasonClass?.let { clazz ->
-        runCatching { Player::class.java.getMethod("openStonecutter", Location::class.java, clazz) }.getOrNull()
-    }
-
-    fun Player.openMerchantCompat(merchant: Merchant): InventoryView? {
-        return invokeWithReason(merchantMethod, merchant) {
-            @Suppress("DEPRECATION")
-            openMerchant(merchant, true)
-        }
-    }
-
-    fun Player.openGrindstoneCompat(location: Location?): InventoryView? {
-        return invokeWithReason(grindstoneMethod, location) {
-            @Suppress("DEPRECATION")
-            openGrindstone(location, true)
-        }
-    }
-
-    fun Player.openCartographyTableCompat(location: Location?): InventoryView? {
-        return invokeWithReason(cartographyMethod, location) {
-            @Suppress("DEPRECATION")
-            openCartographyTable(location, true)
-        }
-    }
-
-    fun Player.openEnchantingCompat(location: Location?): InventoryView? {
-        return invokeWithReason(enchantingMethod, location) {
-            @Suppress("DEPRECATION")
-            openEnchanting(location, true)
-        }
-    }
-
-    fun Player.openAnvilCompat(location: Location?): InventoryView? {
-        return invokeWithReason(anvilMethod, location) {
-            @Suppress("DEPRECATION")
-            openAnvil(location, true)
-        }
-    }
-
-    fun Player.openLoomCompat(location: Location?): InventoryView? {
-        return invokeWithReason(loomMethod, location) {
-            @Suppress("DEPRECATION")
-            openLoom(location, true)
-        }
-    }
-
-    fun Player.openSmithingCompat(location: Location?): InventoryView? {
-        return invokeWithReason(smithingMethod, location) {
-            @Suppress("DEPRECATION")
-            openSmithingTable(location, true)
-        }
-    }
-
-    fun Player.openStonecutterCompat(location: Location?): InventoryView? {
-        return invokeWithReason(stonecutterMethod, location) {
-            @Suppress("DEPRECATION")
-            openStonecutter(location, true)
-        }
-    }
-
-    private fun Player.invokeWithReason(method: java.lang.reflect.Method?, arg: Any?, fallback: () -> InventoryView?): InventoryView? {
-        val reason = pluginReason ?: return fallback()
-        val targetMethod = method ?: return fallback()
-        return runCatching { targetMethod.invoke(this, arg, reason) as? InventoryView }
-            .getOrElse { fallback() }
-    }
-}
-
-private fun Player.openMerchantCompat(merchant: Merchant): InventoryView? = InventoryOpenBridge.run {
-    openMerchantCompat(merchant)
-}
-
-private fun Player.openGrindstoneCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openGrindstoneCompat(location)
-}
-
-private fun Player.openCartographyTableCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openCartographyTableCompat(location)
-}
-
-private fun Player.openEnchantingCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openEnchantingCompat(location)
-}
-
-private fun Player.openAnvilCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openAnvilCompat(location)
-}
-
-private fun Player.openLoomCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openLoomCompat(location)
-}
-
-private fun Player.openSmithingCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openSmithingCompat(location)
-}
-
-private fun Player.openStonecutterCompat(location: Location?): InventoryView? = InventoryOpenBridge.run {
-    openStonecutterCompat(location)
+/**
+ * Opens the workstation [menu] with [title] (its vanilla name when null), away from any block: `checkReachable(false)`
+ * keeps it open wherever the player stands, as the merchant view below.
+ */
+private fun <V : InventoryView> Player.openTitled(
+    menu: MenuType.Typed<V, org.bukkit.inventory.view.builder.LocationInventoryViewBuilder<V>>,
+    title: net.kyori.adventure.text.Component?,
+): V {
+    val builder = menu.builder().checkReachable(false)
+    if (title != null) builder.title(title)
+    return builder.build(this).also { openInventory(it) }
 }
 
 private fun Player.openMerchantView(merchant: Merchant, title: net.kyori.adventure.text.Component?): InventoryView? {

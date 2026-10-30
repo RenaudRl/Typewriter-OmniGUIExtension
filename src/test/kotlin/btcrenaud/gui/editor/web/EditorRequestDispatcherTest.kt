@@ -218,25 +218,17 @@ class EditorRequestDispatcherTest {
     }
 
     @Test
-    fun `fetchMenu writes the missing editor ids once, as the menu opens`() {
-        f.staging.page(
-            "pool",
-            f.menu("legacy") { add("layoutPool", JsonParser.parseString("""[{"case":"simple","value":{"items":[{"x":0}]}}]""")) },
-        )
+    fun `fetchMenu writes nothing to staging, even for a menu without editor ids`() {
+        val pool = """[{"case":"simple","value":{"items":[{"x":0}]}}]"""
+        f.staging.page("pool", f.menu("legacy") { add("layoutPool", JsonParser.parseString(pool)) })
 
-        val first = f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""", caller = EditorFixture.BOUND).data()
-        val second = f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""").data()
+        val data = f.ask("fetchMenu", """{"pageId":"pool","entryId":"legacy"}""", caller = EditorFixture.BOUND).data()
 
-        val value = f.staging.entry("pool", "legacy")!!.getAsJsonArray("layoutPool")[0].asJsonObject.getAsJsonObject("value")
-        assertTrue(value.has("editorId"))
-        assertTrue(value.getAsJsonArray("items")[0].asJsonObject.has("editorId"))
-        assertEquals(2, first.get("editorIdsWritten").asInt)
-        assertFalse(second.has("editorIdsWritten"))
-        // The write a read made is audited once; the read that writes nothing is not.
-        assertEquals(
-            listOf("Editor audit: fetchMenu(editorId backfill) entry=legacy by=${EditorFixture.PLAYER} result=ok"),
-            f.audits.toList(),
-        )
+        assertEquals(JsonParser.parseString(pool), f.staging.entry("pool", "legacy")!!.get("layoutPool"), "a read leaves the staging as it was")
+        assertEquals(JsonParser.parseString(pool), data.getAsJsonObject("entry").get("layoutPool"), "the editor gets the entry as it is staged")
+        assertEquals("missingIds", data.get("migrationReason").asString)
+        assertFalse(data.has("editorIdsWritten"))
+        assertTrue(f.audits.isEmpty(), "a read is not audited")
     }
 
     @Test

@@ -35,6 +35,10 @@ private val offMessage: String by snippet(
     "${EditorNames.SNIPPET_PREFIX}.off",
     "<red>The OmniGUI editor is off: set editor.enabled to true in plugins/Typewriter/gui_editor.yml, then reload Typewriter.</red>",
 )
+private val failedMessage: String by snippet(
+    "${EditorNames.SNIPPET_PREFIX}.failed",
+    "<red>The OmniGUI editor is enabled but did not start: the server log says why (lines with [OmniGUI] or [GUI]). Fix the cause, then reload Typewriter.</red>",
+)
 private val playersOnlyMessage: String by snippet(
     "${EditorNames.SNIPPET_PREFIX}.players-only",
     "<red>Run this command in game: the link is personal, and the console output is written to the server log.</red>",
@@ -106,12 +110,13 @@ internal fun CommandTree.omniGuiCommand() = literal(EditorNames.COMMAND) {
                 return@executes
             }
             val link = EditorHostService.issueLink(player.uniqueId) ?: run {
-                player.sendMessage(MiniMessage.miniMessage().deserialize(offMessage))
+                val reason = if (EditorHostService.state == EditorHostService.State.DISABLED) offMessage else failedMessage
+                player.sendMessage(MiniMessage.miniMessage().deserialize(reason))
                 return@executes
             }
             player.sendMessage(
                 MiniMessage.miniMessage().deserialize(
-                    linkMessage,
+                    withReachableLink(linkMessage),
                     Placeholder.styling("link", ClickEvent.openUrl(link)),
                     Placeholder.unparsed("url", link),
                     Placeholder.unparsed("seconds", (EditorSessions.CODE_LIFETIME_MILLIS / 1000).toString()),

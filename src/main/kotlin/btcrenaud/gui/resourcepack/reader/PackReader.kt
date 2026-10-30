@@ -45,5 +45,7 @@ internal object PackReaders {
             null
         } catch (_: LinkageError) {
             null
+        } catch (_: RuntimeException) {
+            null // the closed loader of a plugin disabled meanwhile, or a refused reflective access
         }
 }

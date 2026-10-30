@@ -53,6 +53,9 @@ internal class PackItemIcons(
     /** True when [png] answers [id] from memory, without asking a plugin or reading a file. */
     fun isCached(id: PackItemId): Boolean = synchronized(cache) { id in cache }
 
+    /** Drops every answer, found or not: the pack plugin rebuilt its pack, so a texture may have appeared or changed. */
+    fun forget() = synchronized(cache) { cache.clear() }
+
     /** The PNG of the icon of [id], or null when there is none or [available] is false. */
     suspend fun png(id: PackItemId): ByteArray? {
         if (!available) return null

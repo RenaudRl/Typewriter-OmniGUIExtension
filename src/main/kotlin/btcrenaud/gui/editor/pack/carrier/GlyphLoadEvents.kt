@@ -35,7 +35,7 @@ internal object GlyphLoadEvents {
         listener: Listener,
         onLoaded: (pluginName: String) -> Unit,
         warn: (String) -> Unit = { logger.warning(it) },
-        loaderOf: (String) -> ClassLoader? = { name -> Bukkit.getPluginManager().getPlugin(name)?.javaClass?.classLoader },
+        loaderOf: (String) -> ClassLoader? = { name -> Bukkit.getPluginManager().getPlugin(name)?.takeIf { it.isEnabled }?.javaClass?.classLoader },
         registerEvent: (Class<out Event>, EventExecutor) -> Unit = { type, executor ->
             Bukkit.getPluginManager().registerEvent(type, listener, EventPriority.MONITOR, executor, plugin)
         },
@@ -50,6 +50,11 @@ internal object GlyphLoadEvents {
                 null
             } catch (_: LinkageError) {
                 null
+            } catch (failure: RuntimeException) {
+                // The loader of a plugin disabled during startup is closed: Paper throws "The plugin classloader for
+                // ItemsAdder has thrown a zip file error" (L7 bench, ItemsAdder 5 without NativePackets). Never fatal.
+                warn("[GUI] $pluginName cannot be read now ($failure): its glyphs are read at the next pack build only.")
+                continue
             }
             if (type == null) {
                 warn("[GUI] $pluginName lacks $eventName (an older version?): its glyphs are read at the next pack build only.")

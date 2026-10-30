@@ -1,6 +1,8 @@
 package btcrenaud.gui.resourcepack.reader
 
+import btcrenaud.gui.editor.assets.PngHeader
 import btcrenaud.gui.resourcepack.PackPathGuard
+import btcrenaud.gui.viewport.SafeImages
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
@@ -19,14 +21,30 @@ import java.util.zip.ZipFile
 internal fun interface PackFiles : AutoCloseable {
     fun read(relative: String, maxBytes: Int): ByteArray?
 
+    /** [read], kept only when [accept] takes the bytes: a chain built by [first] then asks its next source. */
+    fun read(relative: String, maxBytes: Int, accept: (ByteArray) -> Boolean): ByteArray? =
+        read(relative, maxBytes)?.takeIf(accept)
+
     /** Releases what the source keeps open between reads (a zip). A source serves one request, then is closed. */
     override fun close() {}
 
     companion object {
+        /**
+         * True when [bytes] are a PNG of at most [PngHeader.MAX_SIDE] pixels a side that really decodes. The header is
+         * judged first, so no decoder allocates what a forged size announces; then the image is decoded, because a pack
+         * zip protected by its plugin (ItemsAdder's `generated.zip`) hands out entries whose header is intact and whose
+         * data is not, and the editor must never be served an image it cannot draw.
+         */
+        fun isServablePng(bytes: ByteArray): Boolean =
+            PngHeader.dimensions(bytes)?.withinLimits == true && SafeImages.read(bytes, PngHeader.MAX_SIDE) != null
+
         /** The first source that holds the file, in order. */
         fun first(sources: List<PackFiles>): PackFiles = object : PackFiles {
             override fun read(relative: String, maxBytes: Int): ByteArray? =
                 sources.firstNotNullOfOrNull { it.read(relative, maxBytes) }
+
+            override fun read(relative: String, maxBytes: Int, accept: (ByteArray) -> Boolean): ByteArray? =
+                sources.firstNotNullOfOrNull { it.read(relative, maxBytes, accept) }
 
             override fun close() {
                 val failures = sources.mapNotNull { runCatching { it.close() }.exceptionOrNull() }
@@ -86,23 +104,35 @@ internal class ZipPackFiles(private val zip: Path, private val confinedTo: Path)
 }
 
 /**
- * The content folders of ItemsAdder, `contents/<namespace>/`, seen as a pack: `assets/<namespace>/<rest>` is
- * `contents/<namespace>/<rest>` or, for a raw resource pack, `contents/<namespace>/resourcepack/<namespace>/<rest>`.
- * Everything stays confined to [confinedTo] (the plugin's data folder, which holds [contents]): a linked namespace
- * folder is refused, and so is a linked [contents] itself.
+ * The content folders of ItemsAdder seen as one pack: each `contents/<pack>/resourcepack/` holds `assets/<namespace>/...`
+ * exactly as a resource pack does (read on ItemsAdder 5.0.0-beta-2: `contents/_iainternal/resourcepack/assets/_iainternal/
+ * textures/...`; wiki https://wiki.itemsadder.com/adding-content/merge-resourcepacks). The folder of a pack is not always
+ * named after the namespaces it holds, so every pack folder is looked in: the one named after the namespace first, then
+ * the others in name order. Everything stays confined to [confinedTo] (the plugin's data folder, which holds [contents]):
+ * a linked pack folder is refused, and so is a linked [contents] itself.
  */
 internal class ItemsAdderContentFiles(private val contents: Path, private val confinedTo: Path = contents) : PackFiles {
-    override fun read(relative: String, maxBytes: Int): ByteArray? {
-        val match = ASSET.matchEntire(relative) ?: return null
-        val namespace = match.groupValues[1]
-        val rest = match.groupValues[2]
-        val folder = PackPathGuard.resolveUnder(contents, namespace)?.takeUnless(::isLink) ?: return null
-        val raw = folder.resolve("resourcepack").resolve(namespace)
-        return DirectoryPackFiles(folder, confinedTo).read(rest, maxBytes)
-            ?: raw.takeUnless(::isLink)?.let { DirectoryPackFiles(it, confinedTo).read(rest, maxBytes) }
+    override fun read(relative: String, maxBytes: Int): ByteArray? = read(relative, maxBytes) { true }
+
+    override fun read(relative: String, maxBytes: Int, accept: (ByteArray) -> Boolean): ByteArray? {
+        val namespace = ASSET.matchEntire(relative)?.groupValues?.get(1) ?: return null
+        for (pack in packFolders(namespace)) {
+            val root = pack.resolve(RESOURCE_PACK).takeUnless(::isLink) ?: continue
+            DirectoryPackFiles(root, confinedTo).read(relative, maxBytes)?.takeIf(accept)?.let { return it }
+        }
+        return null
+    }
+
+    private fun packFolders(namespace: String): List<Path> {
+        if (isLink(contents) || !Files.isDirectory(contents, LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        val folders = Files.list(contents).use { listed ->
+            listed.filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) && !isLink(it) }.toList()
+        }
+        return folders.sortedWith(compareBy<Path>({ it.fileName.toString() != namespace }, { it.fileName.toString() }))
     }
 
     private companion object {
+        const val RESOURCE_PACK = "resourcepack"
         val ASSET = Regex("^assets/([a-z0-9_.-]+)/(.+)$")
 
         /** A symbolic link or a junction (a reparse point reads as "other"): staying inside the data folder does not make it acceptable. */

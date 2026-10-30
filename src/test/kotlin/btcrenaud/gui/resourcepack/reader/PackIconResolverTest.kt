@@ -125,7 +125,8 @@ class PackIconResolverTest {
         val files = mapOf(
             "assets/ns/textures/item/fake.png" to json("<html>not a png</html>"),
             "assets/ns/textures/item/signature_only.png" to icon.copyOf(8),
-            "assets/ns/textures/item/exact.png" to header + ByteArray(PackIconResolver.MAX_PNG_BYTES - header.size),
+            // a real PNG padded after IEND: decodable, and exactly at the limit
+            "assets/ns/textures/item/exact.png" to icon + ByteArray(PackIconResolver.MAX_PNG_BYTES - icon.size),
             "assets/ns/textures/item/over.png" to header + ByteArray(PackIconResolver.MAX_PNG_BYTES - header.size + 1),
         )
 
@@ -141,7 +142,7 @@ class PackIconResolverTest {
             "assets/ns/textures/item/bomb.png" to PackTestFixtures.pngAnnouncing(30_000, 30_000),
             "assets/ns/textures/item/tall.png" to PackTestFixtures.pngAnnouncing(1, PngHeader.MAX_SIDE + 1),
             "assets/ns/textures/item/empty.png" to PackTestFixtures.pngAnnouncing(0, 0),
-            "assets/ns/textures/item/edge.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE),
+            "assets/ns/textures/item/edge.png" to PackTestFixtures.pngOfSide(PngHeader.MAX_SIDE),
         )
 
         assertTrue(files.getValue("assets/ns/textures/item/bomb.png").size < PackIconResolver.MAX_PNG_BYTES)
@@ -286,25 +287,37 @@ class PackIconResolverTest {
     }
 
     @Test
-    fun `the ItemsAdder content folders are read as assets, confined to the contents folder`() {
+    fun `the ItemsAdder 5 content packs are read as assets, confined to the contents folder`() {
         val contents = folder.resolve("contents")
         PackTestFixtures.writeFolder(
             contents,
             mapOf(
-                "ns/textures/item/a.png" to icon,
-                "raw/resourcepack/raw/textures/item/b.png" to icon,
+                // ItemsAdder 5 (L7 bench): contents/<pack>/resourcepack/assets/<namespace>/...
+                "_iainternal/resourcepack/assets/_iainternal/textures/icons/icon_search.png" to icon,
+                "mypack/resourcepack/assets/other/textures/item/b.png" to icon,
             ),
         )
         Files.write(folder.resolve("outside.png"), icon)
         val files = ItemsAdderContentFiles(contents)
 
-        assertContentEquals(icon, files.read("assets/ns/textures/item/a.png", 1024))
-        assertContentEquals(icon, files.read("assets/raw/textures/item/b.png", 1024))
-        assertNull(files.read("assets/ns/textures/item/missing.png", 1024))
+        assertContentEquals(icon, files.read("assets/_iainternal/textures/icons/icon_search.png", 1024))
+        assertContentEquals(icon, files.read("assets/other/textures/item/b.png", 1024), "a namespace in a pack of another name")
+        assertNull(files.read("assets/_iainternal/textures/icons/missing.png", 1024))
         assertNull(files.read("assets/../outside.png", 1024))
         assertNull(files.read("assets/ns/../../outside.png", 1024))
         assertNull(files.read("assets/ns", 1024))
         assertNull(files.read("textures/item/a.png", 1024))
+    }
+
+    @Test
+    fun `an undecodable PNG is passed over for the next source, and never served`() {
+        val path = "assets/ns/textures/item/a.png"
+        val broken = PackFiles { name, _ -> PackTestFixtures.pngUndecodable().takeIf { name == path } }
+        val good = PackFiles { name, _ -> icon.takeIf { name == path } }
+
+        assertNotNull(PngHeader.dimensions(PackTestFixtures.pngUndecodable()), "its header alone looks fine")
+        assertContentEquals(icon, PackIconResolver.icon(PackFiles.first(listOf(broken, good)), id("ns:a"), PackItemHint()))
+        assertNull(PackIconResolver.icon(broken, id("ns:a"), PackItemHint()), "no other source: absent, not a broken image")
     }
 
     @Test

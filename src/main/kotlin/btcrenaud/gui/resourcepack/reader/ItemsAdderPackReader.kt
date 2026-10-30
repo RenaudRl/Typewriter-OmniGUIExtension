@@ -11,9 +11,10 @@ import java.nio.file.Path
  * `getNamespace()`, `getModelPath()` and `getTextures()` (a raw `List` of texture paths) of the instance. They give the
  * model and the textures the item declares; both are looked up in the pack, never on the strength of what the client sent.
  *
- * Files: `contents/<namespace>/...` ([ItemsAdderContentFiles]) then `output/generated.zip`. The place of the generated
- * pack and the exact form of `getModelPath()` / `getTextures()` are known from ItemsAdder's documentation, not from a
- * run: the L7 bench has to confirm them.
+ * Files: `contents/<pack>/resourcepack/assets/...` ([ItemsAdderContentFiles], the sources) then `output/generated.zip`.
+ * The zip comes last: ItemsAdder protects it, and on the L7 bench its entries kept their PNG header but no longer decoded
+ * (the PNG reads check that they decode, see [PackFiles.isServablePng]). The exact form of `getModelPath()` /
+ * `getTextures()` is known from ItemsAdder's documentation, not from a run.
  */
 internal class ItemsAdderPackReader private constructor(
     private val isInRegistry: Method,

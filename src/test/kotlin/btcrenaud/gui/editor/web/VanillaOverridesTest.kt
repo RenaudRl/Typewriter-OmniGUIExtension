@@ -151,12 +151,22 @@ class VanillaOverridesTest {
         assertEquals(setOf("generic_54.png"), overrides(broken, plugin).keys())
     }
 
+    @Test
+    fun `a PNG whose header is fine but whose image does not decode is passed over, and never served alone`() {
+        val locked = FakePack("ItemsAdder", mapOf(chestFile to PackTestFixtures.pngUndecodable()))
+        val plugin = FakePack("CraftEngine", mapOf(chestFile to pluginPng))
+
+        assertContentEquals(pluginPng, overrides(locked, plugin).png(chest))
+        assertNull(overrides(locked).png(chest))
+        assertEquals(emptySet(), overrides(locked).keys())
+    }
+
     // --- Bounds ----------------------------------------------------------------------------------------------------
 
     @Test
     fun `a PNG announcing more than the side limit is refused, the limit itself is served`() {
         val bomb = PackTestFixtures.pngAnnouncing(30_000, 30_000)
-        val edge = PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE)
+        val edge = PackTestFixtures.pngOfSide(PngHeader.MAX_SIDE)
         val wide = PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE + 1, 1)
         val flat = PackTestFixtures.pngAnnouncing(0, 16)
         val pack = FakePack(
@@ -178,11 +188,10 @@ class VanillaOverridesTest {
 
     @Test
     fun `a texture of exactly the size limit is served, one byte more is not`() {
-        val header = pluginPng.copyOf(PngHeader.LENGTH)
         val limit = VanillaOverrides.MAX_PNG_BYTES
         val pack = FakePack(
             "Pack",
-            mapOf(chestFile to header + ByteArray(limit - header.size), hopperFile to header + ByteArray(limit - header.size + 1)),
+            mapOf(chestFile to pluginPng + ByteArray(limit - pluginPng.size), hopperFile to pluginPng + ByteArray(limit - pluginPng.size + 1)),
         )
         val sources = overrides(pack)
 

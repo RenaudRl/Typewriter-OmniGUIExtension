@@ -414,6 +414,30 @@ class EditorHostTest {
         }
     }
 
+    @Test
+    fun `cswsh - signing out in another tab ends the open socket of that session at once, without waiting for a request`() {
+        val host = host()
+        val session = login(host)
+        val other = login(host)
+        val (_, socket) = http.openSocket(http.ownOrigin, session)
+        val (_, kept) = http.openSocket(http.ownOrigin, other)
+        socket.use { closed ->
+            kept.use {
+                val deadline = System.nanoTime() + 5_000_000_000L
+                while (fixture.api.hub.connectedCount < 2 && System.nanoTime() < deadline) Thread.sleep(10)
+                val answer = http.send(
+                    "DELETE", "/api/session",
+                    headers = mapOf("Origin" to http.ownOrigin, EditorNames.REQUEST_HEADER to "1", "Cookie" to "${EditorNames.SESSION_COOKIE}=$session"),
+                )
+                assertEquals(204, answer.status)
+                val (opcode, payload) = RawHttp.readFrame(closed)
+                assertEquals(RawHttp.OPCODE_CLOSE, opcode)
+                assertEquals(1008, RawHttp.closeCode(payload))
+                assertEquals(1, fixture.api.hub.connectedCount, "the socket of the other session stays open")
+            }
+        }
+    }
+
     private fun loginAs(host: EditorHost): String =
         assertNotNull(http.post("/api/session", """{"code":"${codeOf(host.issueLink(EditorFixture.PLAYER))}"}""").sessionCookie)
 

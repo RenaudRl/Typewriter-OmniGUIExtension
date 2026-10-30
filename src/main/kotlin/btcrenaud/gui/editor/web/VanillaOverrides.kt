@@ -73,9 +73,9 @@ internal class VanillaOverrides(private val sources: List<Source>) {
         return found
     }
 
-    /** The PNG of a texture path, or null: absent, over [MAX_PNG_BYTES], not a PNG, or announcing more than [PngHeader.MAX_SIDE] pixels a side. */
+    /** The PNG of a texture path, or null: absent, over [MAX_PNG_BYTES], or not a PNG that decodes within [PngHeader.MAX_SIDE] pixels a side. */
     private fun read(files: PackFiles, path: String): ByteArray? =
-        files.read("assets/minecraft/textures/$path.png", MAX_PNG_BYTES)?.takeIf { PngHeader.dimensions(it)?.withinLimits == true }
+        files.read("assets/minecraft/textures/$path.png", MAX_PNG_BYTES) { PackFiles.isServablePng(it) }
 
     /** Once per source until it reads again: a damaged pack.zip would otherwise log one line per request. */
     private fun reportReadFailure(source: Source, failure: IOException) {

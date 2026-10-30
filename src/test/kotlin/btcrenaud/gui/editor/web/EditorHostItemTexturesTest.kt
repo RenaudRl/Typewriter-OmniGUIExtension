@@ -204,7 +204,7 @@ class EditorHostItemTexturesTest {
         PackTestFixtures.writeFolder(
             pack,
             mapOf(
-                "assets/ns/textures/item/exact.png" to header + ByteArray(64 * 1024 - header.size),
+                "assets/ns/textures/item/exact.png" to cap + ByteArray(64 * 1024 - cap.size), // decodable, padded after IEND
                 "assets/ns/textures/item/over.png" to header + ByteArray(64 * 1024 - header.size + 1),
             ),
         )
@@ -245,7 +245,7 @@ class EditorHostItemTexturesTest {
             pack,
             mapOf(
                 "assets/ns/textures/item/bomb.png" to PackTestFixtures.pngAnnouncing(30_000, 30_000),
-                "assets/ns/textures/item/edge.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE),
+                "assets/ns/textures/item/edge.png" to PackTestFixtures.pngOfSide(PngHeader.MAX_SIDE),
                 "assets/ns/textures/item/wide.png" to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE + 1, 1),
                 "assets/ns/textures/item/flat.png" to PackTestFixtures.pngAnnouncing(0, 16),
             ),

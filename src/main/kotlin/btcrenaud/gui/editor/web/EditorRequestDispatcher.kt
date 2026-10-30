@@ -95,12 +95,6 @@ internal class EditorRequestDispatcher(
 
     /** One info line per write and per test: the request type, the entry it names, who asked, and how it ended. */
     private fun auditIfNeeded(type: String, payload: String, caller: EditorCaller, reply: String) {
-        // Opening a menu is a read, unless it wrote the missing editorIds to staging.
-        if (type == "fetchMenu") {
-            val written = runCatching { BoundedJson.parseObject(unwrapData(reply)).get("editorIdsWritten")?.asInt }.getOrNull()
-            if (written == null || written <= 0) return
-            return auditLine("fetchMenu(editorId backfill)", payload, caller, reply)
-        }
         if (type !in AUDITED) return
         auditLine(type, payload, caller, reply)
     }
