@@ -20,6 +20,20 @@
   key used to stay literal, so every player shared one storage. Items stored before under the literal key stay in the
   artifact but are no longer shown.
 
+### Fixed (bench pass E)
+
+- A menu plays its sounds (open, close, click, scroll): the key sent to the player was the text of the sound id
+  object, not a key, and the error was swallowed. They now go through the engine's own sound playback (source, track,
+  volume and pitch included), and a sound that cannot play is logged once per key.
+- The first editor after a restart receives its server lists (materials, sounds, worlds...): building them tested the
+  500 legacy materials, which initialises Bukkit's legacy support on the server thread for more than 5 s. Legacy
+  materials are skipped, the material list is prepared at server start, and a build that finished after its request
+  timed out is kept for the next request. If the first request still times out, the page keeps empty lists until it
+  asks again (the front is shared and unchanged).
+- A PlaceholderAPI value with `&` codes or an `&#rrggbb` hex colour (a LuckPerms prefix such as `&#18a514`) is shown
+  styled instead of as `#18a514` text. `§#rrggbb` and `§x§r§r§g§g§b§b` keep working, and an `&` that opens no code
+  (`Fish & Chips`) stays as it is. The value is still plain text for MiniMessage.
+
 ### Fixed (bench pass D, full demo)
 
 - The demo menus that play a sound (viewport scroll, open, close, click) open again: their sounds were written as
