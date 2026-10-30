@@ -10,6 +10,7 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.Material
 import com.typewritermc.engine.paper.utils.asMini
+import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
 
 object LayoutParser {
 
@@ -291,7 +292,7 @@ object LayoutParser {
             }
             is StorageLayoutData -> {
                 val storageEntry = data.entry.get() ?: return EmptyLayout
-                val groupKey = data.groupKey.get(player, context)
+                val groupKey = StorageGroupKey.resolve(data.groupKey.get(player, context), player.uniqueId) { it.parsePlaceholders(player) }
                 val slotConfigs = data.slots.map { slot ->
                     StorageSlotConfig(
                         x = slot.x, y = slot.y,

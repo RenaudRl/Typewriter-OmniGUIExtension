@@ -197,7 +197,7 @@ object MenuValidationService {
     )
 
     /** A normalized layout pool element. */
-    private data class PoolLayout(
+    internal data class PoolLayout(
         val case: String,
         val value: JsonObject,
         val id: String,
@@ -297,6 +297,7 @@ object MenuValidationService {
 
         // ── Layout pool ─────────────────────────────────────────────────────
         val pool = parsePool(entry, issues)
+        EntryReferenceValidator.validate(pool, lookupEntry, issues)
         val poolById = mutableMapOf<String, PoolLayout>()
         for (layout in pool) {
             if (layout.id.isBlank()) {
