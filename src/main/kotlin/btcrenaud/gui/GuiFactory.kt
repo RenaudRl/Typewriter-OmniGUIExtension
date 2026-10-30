@@ -16,6 +16,7 @@ import org.bukkit.inventory.Merchant
 import org.bukkit.inventory.MenuType
 import org.bukkit.inventory.MerchantRecipe
 import org.bukkit.inventory.meta.BookMeta
+import org.bukkit.inventory.view.builder.LocationInventoryViewBuilder
 import org.bukkit.plugin.Plugin
 import org.bukkit.Material
 import org.bukkit.event.inventory.InventoryType
@@ -209,18 +210,7 @@ object GuiFactory {
         val type = requireNotNull(definition.type.inventoryType) { "No inventory type for ${definition.type}" }
         val title = definition.title ?: ComponentHolder.none()
 
-        // Workstations are opened through their MenuType, which carries the menu's title: the legacy `openStonecutter`
-        // family has no title parameter, so the client showed `container.stonecutter` (L7 bench).
-        val view: InventoryView? = when (definition.type) {
-            GuiType.GRINDSTONE -> player.openTitled(MenuType.GRINDSTONE, definition.title)
-            GuiType.CARTOGRAPHY_TABLE -> player.openTitled(MenuType.CARTOGRAPHY_TABLE, definition.title)
-            GuiType.ENCHANTING_TABLE -> player.openTitled(MenuType.ENCHANTMENT, definition.title)
-            GuiType.ANVIL -> player.openTitled(MenuType.ANVIL, definition.title)
-            GuiType.LOOM -> player.openTitled(MenuType.LOOM, definition.title)
-            GuiType.SMITHING_TABLE -> player.openTitled(MenuType.SMITHING, definition.title)
-            GuiType.STONECUTTER -> player.openTitled(MenuType.STONECUTTER, definition.title)
-            else -> null
-        }
+        val view: InventoryView? = workstationMenu(definition.type)?.let { player.openTitled(it, definition.title) }
 
         val inventory: Inventory = view?.topInventory
             ?: createOwned(title) { holder -> Bukkit.createInventory(holder, type, title) }
@@ -231,6 +221,24 @@ object GuiFactory {
 
         applySlots(inventory, definition)
         player.updateInventory()
+    }
+
+    /**
+     * The menu type [type] is opened through, or null for the types opened from `Bukkit.createInventory`. Workstations
+     * go through their MenuType because it carries the menu's title: the legacy `openStonecutter` family has no title
+     * parameter, so the client showed `container.stonecutter` (L7 bench). The brewing stand too, for another reason:
+     * `createInventory(BREWING)` builds its menu with 3 data slots where Paper 26 checks for 4 and throws.
+     */
+    internal fun workstationMenu(type: GuiType): MenuType.Typed<*, out LocationInventoryViewBuilder<*>>? = when (type) {
+        GuiType.GRINDSTONE -> MenuType.GRINDSTONE
+        GuiType.CARTOGRAPHY_TABLE -> MenuType.CARTOGRAPHY_TABLE
+        GuiType.ENCHANTING_TABLE -> MenuType.ENCHANTMENT
+        GuiType.ANVIL -> MenuType.ANVIL
+        GuiType.LOOM -> MenuType.LOOM
+        GuiType.SMITHING_TABLE -> MenuType.SMITHING
+        GuiType.STONECUTTER -> MenuType.STONECUTTER
+        GuiType.BREWING_STAND -> MenuType.BREWING_STAND
+        else -> null
     }
 
     private fun openSized(player: Player, definition: GuiDefinition) {
@@ -366,10 +374,10 @@ private object ComponentHolder {
  * Opens the workstation [menu] with [title] (its vanilla name when null), away from any block: `checkReachable(false)`
  * keeps it open wherever the player stands, as the merchant view below.
  */
-private fun <V : InventoryView> Player.openTitled(
-    menu: MenuType.Typed<V, org.bukkit.inventory.view.builder.LocationInventoryViewBuilder<V>>,
+private fun Player.openTitled(
+    menu: MenuType.Typed<*, out LocationInventoryViewBuilder<*>>,
     title: net.kyori.adventure.text.Component?,
-): V {
+): InventoryView {
     val builder = menu.builder().checkReachable(false)
     if (title != null) builder.title(title)
     return builder.build(this).also { openInventory(it) }
