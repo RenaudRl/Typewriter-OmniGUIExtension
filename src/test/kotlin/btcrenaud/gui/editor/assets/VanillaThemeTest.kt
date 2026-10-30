@@ -1,6 +1,7 @@
 package btcrenaud.gui.editor.assets
 
 import btcrenaud.gui.EngineLoggerStub
+import btcrenaud.gui.editor.validation.TextContrast
 import java.io.ByteArrayInputStream
 import btcrenaud.gui.resourcepack.reader.PackTestFixtures
 import org.junit.Assume
@@ -86,6 +87,10 @@ class VanillaThemeTest {
         assertTrue((8..17).map { pixel("demo_frame", it, 3) }.toSet().size > 1)
         // Centre: a checker, two colours.
         assertEquals(2, (8..17).flatMap { x -> (8..17).map { y -> pixel("demo_frame", x, y) } }.toSet().size)
+        // The validator averages a nine-patch's whole source: white text on the frame must pass the 4.5:1 default.
+        val frame = images.getValue("demo_frame")
+        val backdrop = TextContrast.averageLuminance(frame, 0, 0, frame.width, frame.height)!!
+        assertTrue(TextContrast.ratio(TextContrast.relativeLuminance(0xFFFFFF), backdrop.luminance) >= 4.5)
     }
 
     @Test

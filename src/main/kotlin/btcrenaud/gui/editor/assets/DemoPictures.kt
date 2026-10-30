@@ -189,9 +189,10 @@ internal object DemoPictures {
     // ─── Palette ─────────────────────────────────────────────────────────────────────────────────
 
     private val OUTLINE = argb(0x2B1D0E)
-    private val GOLD = argb(0xC8A040)
-    private val GOLD_LIGHT = argb(0xE8C870)
-    private val GOLD_DARK = argb(0x7A5A18)
+    // Dark bronze: the text validator averages a nine-patch's whole source, and white text must stay above 4.5:1 on it.
+    private val GOLD = argb(0x8C6A2E)
+    private val GOLD_LIGHT = argb(0xC8A040)
+    private val GOLD_DARK = argb(0x5A4318)
     private val WOOD = argb(0x4A3520)
     private val WOOD_LIGHT = argb(0x6A4E30)
     private val SHINE = argb(0xFFFFFF)
