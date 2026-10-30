@@ -16,6 +16,9 @@ import kotlin.coroutines.resumeWithException
 internal interface GlobalThread {
     suspend fun <T> run(block: () -> T): T
 
+    /** Schedules [block] on the global region and returns; no time limit, nobody waits for the result. Inline by default (tests). */
+    fun fire(block: () -> Unit) = block()
+
     /** Runs the block where it is called: for tests, which have no server. */
     object Inline : GlobalThread {
         override suspend fun <T> run(block: () -> T): T = block()
@@ -28,6 +31,10 @@ internal interface GlobalThread {
 }
 
 internal class SchedulerGlobalThread(private val plugin: Plugin) : GlobalThread {
+    override fun fire(block: () -> Unit) {
+        plugin.server.globalRegionScheduler.run(plugin) { _ -> block() }
+    }
+
     override suspend fun <T> run(block: () -> T): T = withTimeout(GlobalThread.TIMEOUT_MILLIS) {
         suspendCancellableCoroutine { continuation ->
             val task = plugin.server.globalRegionScheduler.run(plugin) { _ ->

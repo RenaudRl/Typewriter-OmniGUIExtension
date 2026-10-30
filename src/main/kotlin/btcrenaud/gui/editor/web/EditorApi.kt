@@ -93,11 +93,13 @@ internal class EditorApi(
             val hub = EditorSessionHub()
             // [packPlugins] were resolved by the caller before this runs on the IO dispatcher: no request thread asks Bukkit.
             val vanilla = VanillaOverrides.discover(packPlugins)
+            // Warmed on the first global tick: the first editor after a restart must not pay for it on the server thread.
+            val vocabulary = EditorVocabularyService(globalThread).also { it.warmUp() }
             val dispatcher = EditorRequestDispatcher(
                 pack = pack,
                 entryBridge = EntryBridgeService(stagingLock = StagingLock.shared),
                 assetBridge = assets,
-                vocabulary = EditorVocabularyService(globalThread),
+                vocabulary = vocabulary,
                 inGame = InGameTestService(plugin),
                 hub = hub,
                 vanilla = vanilla,

@@ -20,17 +20,47 @@ import org.bukkit.Registry
  */
 internal class EditorVocabularyService(
     private val globalThread: GlobalThread,
+    private val warm: () -> Unit = { itemMaterialNames },
     private val build: () -> String = { buildPayload(EntrySchemaRegistry()) },
 ) {
     @Volatile
     private var payload: String? = null
 
-    suspend fun handleFetchVocabulary(): String = payload ?: globalThread.run(build).also { payload = it }
+    /**
+     * The payload is stored by the build itself, on the global thread: a request that gave up after
+     * [GlobalThread.TIMEOUT_MILLIS] no longer drops the result, so the editor's next request is served at once
+     * instead of paying for a second build.
+     */
+    suspend fun handleFetchVocabulary(): String =
+        payload ?: globalThread.run { payload ?: build().also { payload = it } }
 
-    private companion object {
+    /**
+     * Pays the slow part of the build at server start, on the first global tick, before any editor asks: the first
+     * request after a restart used to build the material list on the server thread and outlast the 5 s limit.
+     * Only the immutable part is warmed (the payload itself reads worlds and permissions, which plugins add later).
+     */
+    fun warmUp() = globalThread.fire {
+        try {
+            warm()
+        } catch (failure: Exception) {
+            logger.warning("[OmniGUI] Editor vocabulary warm-up failed (${failure.message}); the first editor request builds it.")
+        }
+    }
+
+    internal companion object {
+        /**
+         * Item materials by name. A legacy material (`LEGACY_*`, about 500) is never offered, and testing it is
+         * costly: `Material.isItem` converts it through `UnsafeValues.fromLegacy`, which initialises CraftLegacy
+         * ("Initializing Legacy Material Support") on the server thread, seconds long on a cold start.
+         */
+        fun itemNames(materials: Collection<Material>, isItem: (Material) -> Boolean = Material::isItem): List<String> =
+            materials.filter { !it.isLegacy && isItem(it) }.map { it.name }
+
+        val itemMaterialNames: List<String> by lazy { itemNames(Material.entries) }
+
         fun buildPayload(schemas: EntrySchemaRegistry): String {
             val result = JsonObject().apply {
-                add("materials", namesOf { Material.entries.filter { material -> material.isItem }.map { it.name } })
+                add("materials", namesOf { itemMaterialNames })
                 add("sounds", namesOf { Registry.SOUNDS.map { it.key.toString() } })
                 add("worlds", namesOf { Bukkit.getWorlds().map { it.name } })
                 add("potionEffects", namesOf { Registry.EFFECT.map { it.key.toString() } })
