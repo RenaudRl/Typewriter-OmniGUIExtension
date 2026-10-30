@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.21 — 2026-10-30
+
+Summary:
+
+- New visual web editor (`/tw omnigui editor`): a one-time link opens a session-bound editor served by the extension,
+  with live menu requests, image upload, pack item icons and in-game testing. Off by default.
+- Compiled titles: layers, nine-patch frames and the baked `<gui_viewport>` sheets, built into a GUI resource pack at
+  every load and reload; open menus keep their title in step.
+- Views, menu states, fact tiers, storage layouts and leaderboards, with validation warnings for references to nothing.
+- Textures and glyphs from CraftEngine, ItemsAdder and Nexo: a pack plugin carries the GUI pack in its own pack
+  (Nexo supported through its API); pack item icons appear in the editor.
+- New Vanilla default theme drawn by code, so the jar embeds no Mojang asset.
+- New demo pack: `/tw omnigui demo` writes 48 menus and the 3 entries they use into Typewriter's staging.
+- Behaviour changes: menu states are three-valued (no passing state shows the base layout, an undecidable condition is
+  false); PlaceholderAPI values are inserted as literal text, never as MiniMessage; console commands are refused when a
+  value holds a space or a risky character.
+- Recommended CraftEngine settings: `network.intercept-packets.container: false` and `item: false`, so a placeholder
+  value cannot shift a title or an item after OmniGUI built it.
+
+Detail:
 
 ### Fixed (titles)
 
