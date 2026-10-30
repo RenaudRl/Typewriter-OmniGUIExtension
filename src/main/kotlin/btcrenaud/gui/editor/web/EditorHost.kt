@@ -219,6 +219,8 @@ internal class EditorHost(
             post(SESSION_PATH) { openSession(call) }
             delete(SESSION_PATH) {
                 sessions.close(call.sessionId())
+                // Another tab of this browser may hold a socket on this session: it learns now, not at its next request.
+                api.hub.closeSession(call.sessionId())
                 call.response.header(HttpHeaders.CacheControl, NO_STORE)
                 call.response.header(HttpHeaders.SetCookie, sessionCookie("", maxAgeSeconds = 0))
                 call.respondText("", status = HttpStatusCode.NoContent)
@@ -235,7 +237,7 @@ internal class EditorHost(
                     close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "too many editor connections"))
                     return@webSocket
                 }
-                val socketId = api.hub.register(this)
+                val socketId = api.hub.register(this, sessionId)
                 try {
                     for (frame in incoming) {
                         if (frame !is Frame.Text) continue
@@ -250,7 +252,7 @@ internal class EditorHost(
                                 } else if (admission.verdict == EditorAccess.Verdict.OWNER_OFFLINE) {
                                     close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, OWNER_OFFLINE))
                                 } else {
-                                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "session closed"))
+                                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, EditorSessionHub.SESSION_CLOSED))
                                 }
                                 break
                             }

@@ -84,12 +84,10 @@ internal object PackIconResolver {
     private fun concreteTexture(value: JsonElement): String? =
         value.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString?.takeIf { !it.startsWith("#") }
 
-    /** The PNG of a texture location, or null: absent, too large, not a PNG, or announcing more than [PngHeader.MAX_SIDE] pixels a side. */
+    /** The PNG of a texture location, or null: absent, too large, or not a PNG that decodes within [PngHeader.MAX_SIDE] pixels a side. */
     private fun texture(files: PackFiles, location: String): ByteArray? {
         val (namespace, path) = split(location.removeSuffix(".png")) ?: return null
-        val bytes = files.read("assets/$namespace/textures/$path.png", MAX_PNG_BYTES) ?: return null
-        // The header is judged before any decoder sees the bytes: 64 KiB can announce 30000 x 30000 pixels.
-        return bytes.takeIf { PngHeader.dimensions(it)?.withinLimits == true }
+        return files.read("assets/$namespace/textures/$path.png", MAX_PNG_BYTES) { PackFiles.isServablePng(it) }
     }
 
     private fun json(files: PackFiles, name: String): JsonElement? {

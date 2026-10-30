@@ -429,11 +429,11 @@ internal class EntryBridgeService(
         val pageId = json.str("pageId") ?: return@handle errorResult("Missing pageId")
         val entryId = json.str("entryId") ?: return@handle errorResult("Missing entryId")
         val found = findRawEntry(st, pageId, entryId)
-        // Before the backfill: it writes, and only a menu may be written.
         menuScope().checkExisting(found)?.let { return@handle refusalJson(it) }
-        // The backfill writes by id too: never over several entries sharing it.
+        // Every save writes by id: an entry whose id is shared is refused before it can be edited.
         duplicateIdJson(st, pageId, entryId)?.let { return@handle it }
-        val (entry, written) = backfilledOnOpen(st, pageId, found!!)
+        // Opening writes nothing (L7 bench): the editor gives the missing `editorId`s itself, and its first save writes them.
+        val entry = found!!
 
         // Template chain, cycle-guarded, closest ancestor first.
         val templates = JsonArray()
@@ -464,8 +464,6 @@ internal class EntryBridgeService(
             add("validation", validation.toJson())
             addProperty("needsMigration", migrationReason(entry) != null)
             migrationReason(entry)?.let { addProperty("migrationReason", it) }
-            // What the dispatcher audits: opening the menu wrote to staging.
-            if (written > 0) addProperty("editorIdsWritten", written)
         })
     }
 
@@ -554,29 +552,6 @@ internal class EntryBridgeService(
             !value.has("editorId") || poolChildObjects(value).any { !it.has("editorId") }
         }
         return if (missing) "missingIds" else null
-    }
-
-    /**
-     * Writes the missing `editorId`s to staging as the menu opens, and returns the entry that holds them. Asking for a
-     * click did nothing useful: the whole fleet showed the migration banner and nobody migrated. Ids that exist only in
-     * the response would break the `test` guards of the first delta save. If the write fails, the entry goes out
-     * unchanged and the manual banner stays.
-     */
-    private fun backfilledOnOpen(st: StagingManager, pageId: String, entry: JsonObject): Pair<JsonObject, Int> {
-        val copy = entry.deepCopy()
-        val added = backfillEditorIds(copy)
-        if (added == 0) return entry to 0
-        return st.updateEntry(pageId, copy).fold(
-            onSuccess = {
-                invalidateCache()
-                logger.info("[OmniGUI] ${copy.str("id")}: $added editorId(s) written on open")
-                copy to added
-            },
-            onFailure = {
-                logger.warning("[OmniGUI] editorId backfill not written: ${it.message.orEmpty().forLog()}")
-                entry to 0
-            },
-        )
     }
 
     /** Gives an `editorId` to every pool element and pool child lacking one; returns how many were added. */

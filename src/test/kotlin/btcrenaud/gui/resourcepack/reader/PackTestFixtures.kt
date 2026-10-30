@@ -18,6 +18,14 @@ internal object PackTestFixtures {
         ImageIO.write(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, 0xFF000000.toInt() or rgb) }, "png", it)
     }.toByteArray()
 
+    /** A real, decodable square PNG of [side] pixels. */
+    fun pngOfSide(side: Int): ByteArray = ByteArrayOutputStream().also {
+        ImageIO.write(BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB), "png", it)
+    }.toByteArray()
+
+    /** A PNG that announces 16 x 16 but whose image data is cut: what a protected `generated.zip` of ItemsAdder serves. */
+    fun pngUndecodable(): ByteArray = png().copyOf(PngHeader.LENGTH + 4)
+
     /** A real PNG whose IHDR announces [width] x [height] (CRC not recomputed: the editor judges the header before decoding). */
     fun pngAnnouncing(width: Int, height: Int): ByteArray =
         png().copyOf(PngHeader.LENGTH).also { ByteBuffer.wrap(it).putInt(16, width).putInt(20, height) }

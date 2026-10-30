@@ -41,6 +41,15 @@ internal class EditorApi(
         return withContext(Dispatchers.IO) { assets.texture(view, id) }
     }
 
+    /**
+     * The pack plugin rebuilt its pack (`/iazip`): its item icons are read again, and every open editor reloads its
+     * images and vanilla overrides through the existing `guiAssetsUpdate` push.
+     */
+    suspend fun packRebuilt() {
+        packItems.forget()
+        dispatcher.announceAssetChange()
+    }
+
     /** The PNG of a custom image, or null. */
     suspend fun customAsset(name: String): ByteArray? = withContext(Dispatchers.IO) { assets.customAsset(name) }
 

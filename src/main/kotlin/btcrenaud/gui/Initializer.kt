@@ -88,12 +88,18 @@ object Initializer : Initializable {
         // published pages in the background, and the viewport frames the titles read are published
         // once the pack is written.
         // A menu whose title shows a viewport follows its frames: once they are published, its title is resent.
-        GuiPackService.start(plugin, onFramesPublished = MenuSessionService::refreshTitleFollowers)
+        // A pack plugin that is absent, disabled or broken must cost its own part only, never the editor below:
+        // on the L7 bench ItemsAdder disabled itself during startup and its closed class loader threw from here.
+        isolated("the GUI resource pack") {
+            GuiPackService.start(plugin, onFramesPublished = MenuSessionService::refreshTitleFollowers)
+        }
 
         // The web editor host (off by default, gui_editor.yml): reads its file and binds off the game threads.
         // The plugin manager is asked here, before the hop to the IO dispatcher: no IO thread calls Bukkit.
-        val packPlugins = PackItemIcons.resolvePlugins()
-        withContext(Dispatchers.IO) { EditorHostService.start(plugin, packPlugins) }
+        isolated("the web editor") {
+            val packPlugins = PackItemIcons.resolvePlugins()
+            withContext(Dispatchers.IO) { EditorHostService.start(plugin, packPlugins) }
+        }
 
         // Register GUI state providers (discovered via Koin)
         try {
@@ -123,6 +129,22 @@ object Initializer : Initializable {
                 StartupMenuValidation.run(plugin.dataFolder, logger)
             }
         }, 1L)
+    }
+
+    /**
+     * Runs one part of the start-up so that its failure is logged and the next parts still run. A [LinkageError] is
+     * caught too: it is what a plugin whose classes vanished throws, not a failure of the JVM.
+     */
+    internal inline fun isolated(part: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (failure: kotlinx.coroutines.CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            logger.log(Level.WARNING, "[GUI] $part could not start; the rest of OmniGUI goes on", failure)
+        } catch (failure: LinkageError) {
+            logger.log(Level.WARNING, "[GUI] $part could not start (a plugin it reads is broken); the rest of OmniGUI goes on", failure)
+        }
     }
 
     /**

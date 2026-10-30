@@ -59,6 +59,8 @@ object PackCarriers {
                 true
             } catch (_: LinkageError) {
                 true
+            } catch (_: RuntimeException) {
+                true // the closed loader of a plugin disabled meanwhile (see GlyphLoadEvents)
             }
         }
 

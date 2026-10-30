@@ -66,6 +66,21 @@ class GlyphLoadEventsTest {
         assertTrue(warnings.isEmpty())
     }
 
+    /** What Paper hands out for a plugin disabled during startup: its jar is closed (L7 bench, ItemsAdder 5 without NativePackets). */
+    private val closed = object : ClassLoader(null) {
+        override fun loadClass(name: String, resolve: Boolean): Class<*> =
+            throw IllegalStateException("The plugin classloader for ItemsAdder has thrown a zip file error.")
+    }
+
+    @Test
+    fun `a plugin whose class loader is closed is told and skipped, and the next plugin is still registered`() {
+        assertEquals(1, register { name -> if (name == "ItemsAdder") closed else present })
+
+        assertEquals(1, warnings.size)
+        assertTrue("ItemsAdder" in warnings.single() && "zip file error" in warnings.single(), warnings.toString())
+        assertEquals(listOf("net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent"), registered.map { it.first.name })
+    }
+
     @Test
     fun `a plugin that lacks the event is told, and nothing is registered for it`() {
         assertEquals(1, register { name -> if (name == "ItemsAdder") absent else present })

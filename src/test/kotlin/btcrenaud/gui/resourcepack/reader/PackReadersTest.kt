@@ -295,22 +295,32 @@ class PackReadersTest {
     }
 
     @Test
-    fun `ItemsAdder - the icon is read from the content folders, then from the generated pack`() {
+    fun `ItemsAdder - the icon is read from the content packs, then from the generated pack, never undecodable`() {
         val icon = PackTestFixtures.png(0x654321)
         val generated = PackTestFixtures.png(0x0000FF)
         PackTestFixtures.writeFolder(
             folder.resolve("contents"),
             mapOf(
-                "myitems/textures/item/ruby.png" to icon,
-                "myitems/models/item/ruby.json" to """{"textures":{"layer0":"myitems:item/ruby"}}""".toByteArray(),
+                // ItemsAdder 5: contents/<pack>/resourcepack/assets/<namespace>/...
+                "myitems/resourcepack/assets/myitems/textures/item/ruby.png" to icon,
+                "myitems/resourcepack/assets/myitems/models/item/ruby.json" to """{"textures":{"layer0":"myitems:item/ruby"}}""".toByteArray(),
             ),
         )
-        PackTestFixtures.writeZip(folder.resolve("output/generated.zip"), mapOf("assets/myitems/textures/item/ruby_alt.png" to generated))
+        // generated.zip is protected by ItemsAdder: what it holds may not decode, and must then never be served
+        PackTestFixtures.writeZip(
+            folder.resolve("output/generated.zip"),
+            mapOf(
+                "assets/myitems/textures/item/ruby_alt.png" to generated,
+                "assets/myitems/textures/item/ruby.png" to PackTestFixtures.pngUndecodable(),
+                "assets/myitems/textures/item/locked.png" to PackTestFixtures.pngUndecodable(),
+            ),
+        )
         val reader = itemsAdder()
         val hint = reader.describe(id("myitems:ruby"))!!
 
         reader.files().use { assertContentEquals(icon, PackIconResolver.icon(it, id("myitems:ruby"), hint)) }
         reader.files().use { assertContentEquals(generated, PackIconResolver.icon(it, id("myitems:ruby_alt"), PackItemHint(textures = listOf("myitems:item/ruby_alt.png")))) }
+        reader.files().use { assertNull(PackIconResolver.icon(it, id("myitems:locked"), PackItemHint(textures = listOf("myitems:item/locked.png"))), "an undecodable PNG is absent") }
     }
 
     @Test
@@ -319,8 +329,8 @@ class PackReadersTest {
         val elsewhere = PackTestFixtures.writeFolder(
             folder.resolve("elsewhere/contents"),
             mapOf(
-                "myitems/textures/item/ruby.png" to icon,
-                "raw/resourcepack/raw/textures/item/b.png" to icon,
+                "myitems/resourcepack/assets/myitems/textures/item/ruby.png" to icon,
+                "raw/resourcepack/assets/raw/textures/item/b.png" to icon,
             ),
         )
         val data = Files.createDirectories(folder.resolve("itemsadder"))
@@ -341,19 +351,19 @@ class PackReadersTest {
     }
 
     @Test
-    fun `ItemsAdder - a namespace folder that links to another folder of the data folder is refused`() {
+    fun `ItemsAdder - a pack folder that links to another folder of the data folder is refused`() {
         val icon = PackTestFixtures.png(0x123456)
         val data = Files.createDirectories(folder.resolve("itemsadder-ns"))
-        val storage = PackTestFixtures.writeFolder(data.resolve("storage"), mapOf("textures/item/ruby.png" to icon))
+        val storage = PackTestFixtures.writeFolder(data.resolve("storage"), mapOf("resourcepack/assets/myitems/textures/item/ruby.png" to icon))
         val contents = Files.createDirectories(data.resolve("contents"))
         val namespace = contents.resolve("myitems")
         Assume.assumeTrue("this system lets the test create no link", PackTestFixtures.link(namespace, storage))
         try {
             // the control: the same files are served from a real namespace folder
-            PackTestFixtures.writeFolder(contents.resolve("real"), mapOf("textures/item/ruby.png" to icon))
+            PackTestFixtures.writeFolder(contents.resolve("real"), mapOf("resourcepack/assets/real/textures/item/ruby.png" to icon))
             ItemsAdderContentFiles(contents, data).use {
                 assertContentEquals(icon, it.read("assets/real/textures/item/ruby.png", 1024))
-                assertNull(it.read("assets/myitems/textures/item/ruby.png", 1024), "a namespace folder that is a link")
+                assertNull(it.read("assets/myitems/textures/item/ruby.png", 1024), "a pack folder that is a link")
             }
         } finally {
             Files.deleteIfExists(namespace)

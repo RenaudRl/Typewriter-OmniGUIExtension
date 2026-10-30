@@ -198,13 +198,12 @@ class EditorHostVanillaTexturesTest {
 
     @Test
     fun `size - a texture of exactly the limit is served, one byte more is a 404`() {
-        val header = chest.copyOf(PngHeader.LENGTH)
         val limit = VanillaOverrides.MAX_PNG_BYTES
         PackTestFixtures.writeFolder(
             pluginRoot,
             mapOf(
-                texture("gui/container/generic_54") to header + ByteArray(limit - header.size),
-                texture("gui/container/hopper") to header + ByteArray(limit - header.size + 1),
+                texture("gui/container/generic_54") to chest + ByteArray(limit - chest.size), // decodable, padded after IEND
+                texture("gui/container/hopper") to chest + ByteArray(limit - chest.size + 1),
             ),
         )
         val session = login(host(sources = listOf(counted("Folder") { DirectoryPackFiles(pluginRoot) })))
@@ -228,7 +227,7 @@ class EditorHostVanillaTexturesTest {
             pluginRoot,
             mapOf(
                 texture("gui/container/generic_54") to PackTestFixtures.pngAnnouncing(30_000, 30_000),
-                texture("gui/container/hopper") to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE, PngHeader.MAX_SIDE),
+                texture("gui/container/hopper") to PackTestFixtures.pngOfSide(PngHeader.MAX_SIDE),
                 texture("gui/container/furnace") to PackTestFixtures.pngAnnouncing(PngHeader.MAX_SIDE + 1, 1),
                 texture("gui/container/anvil") to PackTestFixtures.pngAnnouncing(0, 16),
             ),

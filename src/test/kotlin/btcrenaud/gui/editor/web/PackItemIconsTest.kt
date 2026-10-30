@@ -143,6 +143,21 @@ class PackItemIconsTest {
     }
 
     @Test
+    fun `after a pack rebuild every answer is asked again, a missing icon included`() {
+        val reader = FakeReader()
+        val icons = icons(reader)
+        assertNotNull(icons.pngOf("default:cap"))
+        assertNull(icons.pngOf("default:new"))
+
+        icons.forget()
+
+        assertEquals(0, icons.cachedCount)
+        assertNotNull(icons.pngOf("default:cap"))
+        assertNull(icons.pngOf("default:new"))
+        assertEquals(4, reader.describeCalls.get(), "each id asked again after the rebuild")
+    }
+
+    @Test
     fun `a read that fails is absent for that request only, nothing is remembered, and the icon is served once reading works`() {
         val reader = FakeReader()
         val icons = icons(reader)
