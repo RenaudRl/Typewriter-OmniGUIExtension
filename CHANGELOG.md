@@ -20,6 +20,22 @@
   key used to stay literal, so every player shared one storage. Items stored before under the literal key stay in the
   artifact but are no longer shown.
 
+### Fixed (bench pass D, full demo)
+
+- The demo menus that play a sound (viewport scroll, open, close, click) open again: their sounds were written as
+  bare strings and the engine refused the whole entry. An `open_gui` entry saved before with string sounds is read
+  too (the sound key, with the default volume and pitch).
+- A book menu opens on Paper 26: `BookMeta.pages(List)` no longer exists there (`NoSuchMethodError`).
+- The brewing stand menu opens on Paper 26 ("Container data count 3 is smaller than expected 4"): it is created
+  through its menu type, like the other workstations.
+- A state's slot override (text, lore, material, model) is shown: the render redrew the slot from its item provider
+  and erased it, so the `master` state of the fact tier demo never appeared. A state that hides a slot hides it too.
+- The editor shows the icon of a pack item whose id has capitals (Nexo keeps the case of its item keys), and asks
+  again for an icon found missing after 30 seconds: Nexo loads its items after the host starts and fires no event.
+- An editor request whose hop to the server thread times out (5 s, a server still busy after a start or a publish)
+  is answered as an error and logged; it used to end the editor's socket without a close frame (browser code 1006),
+  failing every request in flight until the page reconnected.
+
 ### Changed (complete demo pack)
 
 - `/tw omnigui demo` now writes 45 menus instead of 4: an index by category, Vanilla theme textures and nine-patches,
