@@ -28,14 +28,20 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * Answers, found or not, are kept in a memory cache of at most [capacity] entries (least recently used out), never on
  * disk. An answer that depends on a failure (a read that threw, a plugin call that threw or timed out) is NOT kept:
- * it is answered as absent for this request and asked again at the next one.
+ * it is answered as absent for this request and asked again at the next one. A missing icon is kept [MISSING_TTL_NANOS]
+ * only: Nexo loads its items asynchronously after the host starts and fires no load event, so an icon asked before the
+ * end of that load would otherwise stay absent until the next pack rebuild. [now] is the clock, in nanoseconds.
  */
 internal class PackItemIcons(
     private val readers: List<PackReader>,
     private val globalThread: GlobalThread,
     private val capacity: Int = CACHE_CAPACITY,
+    private val now: () -> Long = System::nanoTime,
 ) {
-    private class Cached(val png: ByteArray?)
+    /** [expiresAt] is null for a found icon, which only a rebuild ([forget]) changes. */
+    private class Cached(val png: ByteArray?, val expiresAt: Long?) {
+        fun fresh(now: Long): Boolean = expiresAt == null || now - expiresAt < 0 // a difference: nanoTime may wrap
+    }
 
     // access-ordered: a read refreshes the entry, so a flood of unknown ids evicts the other unknown ids first
     private val cache = object : LinkedHashMap<PackItemId, Cached>(INITIAL_CAPACITY, LOAD_FACTOR, true) {
@@ -59,7 +65,7 @@ internal class PackItemIcons(
     /** The PNG of the icon of [id], or null when there is none or [available] is false. */
     suspend fun png(id: PackItemId): ByteArray? {
         if (!available) return null
-        synchronized(cache) { cache[id] }?.let { return it.png }
+        synchronized(cache) { cache[id] }?.takeIf { it.fresh(now()) }?.let { return it.png }
         var failed = false
         for (reader in readers) {
             val hint = try {
@@ -99,7 +105,7 @@ internal class PackItemIcons(
     }
 
     private fun remember(id: PackItemId, png: ByteArray?) {
-        synchronized(cache) { cache[id] = Cached(png) }
+        synchronized(cache) { cache[id] = Cached(png, if (png == null) now() + MISSING_TTL_NANOS else null) }
     }
 
     /** Once per plugin until it reads again: a damaged pack.zip would otherwise log one line per request. */
@@ -117,6 +123,9 @@ internal class PackItemIcons(
 
     companion object {
         const val CACHE_CAPACITY = 1024
+
+        /** How long a missing icon is remembered: long enough to absorb a page that asks the same id many times, short enough to see a late plugin load. */
+        val MISSING_TTL_NANOS: Long = java.util.concurrent.TimeUnit.SECONDS.toNanos(30)
         private const val INITIAL_CAPACITY = 64
         private const val LOAD_FACTOR = 0.75f
 

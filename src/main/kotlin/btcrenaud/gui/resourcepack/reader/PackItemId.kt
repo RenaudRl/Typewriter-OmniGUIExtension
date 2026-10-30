@@ -3,7 +3,7 @@ package btcrenaud.gui.resourcepack.reader
 /**
  * The id of a custom item of a pack plugin as the editor writes it, `namespace:path` (`default:cap`, `nexo:ruby`,
  * `myitems:ruby`). Only a string of this shape can be built, so a value of this type carries no `..`, no backslash, no
- * empty or `.` segment and no character outside `[a-z0-9_.-]` / `[a-z0-9_./-]`: it can be spliced into a pack path.
+ * empty or `.` segment and no character outside `[A-Za-z0-9_.-]` / `[A-Za-z0-9_./-]`: it can be spliced into a pack path.
  */
 @JvmInline
 internal value class PackItemId private constructor(val value: String) {
@@ -12,7 +12,8 @@ internal value class PackItemId private constructor(val value: String) {
     val path: String get() = value.substringAfter(':')
 
     companion object {
-        private val SHAPE = Regex("^[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}$")
+        // Capitals are allowed: Nexo keeps the case of its item keys. They add no way out of the pack (no '.', '/' or '\').
+        private val SHAPE = Regex("^[A-Za-z0-9_.-]{1,64}:[A-Za-z0-9_./-]{1,128}$")
 
         /** The id, or null when [raw] is not exactly one. */
         fun parse(raw: String?): PackItemId? {

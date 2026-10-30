@@ -143,6 +143,30 @@ class PackItemIconsTest {
     }
 
     @Test
+    fun `a missing icon is asked again once its answer has expired, a found one stays`() {
+        // Nexo loads its items asynchronously and fires no event: an icon asked before the end of that load was absent for good.
+        var clock = 0L
+        val reader = FakeReader(known = emptySet())
+        val icons = PackItemIcons(listOf(reader), RecordingGlobalThread, now = { clock })
+
+        assertNull(icons.pngOf("default:cap"))
+        clock += PackItemIcons.MISSING_TTL_NANOS - 1
+        assertNull(icons.pngOf("default:cap"))
+        assertEquals(1, reader.describeCalls.get(), "still remembered within its lifetime")
+
+        val loaded = FakeReader()
+        val later = PackItemIcons(listOf(loaded), RecordingGlobalThread, now = { clock })
+        assertNotNull(later.pngOf("default:cap"))
+        clock += PackItemIcons.MISSING_TTL_NANOS * 10
+        assertNotNull(later.pngOf("default:cap"))
+        assertEquals(1, loaded.describeCalls.get(), "a found icon does not expire")
+
+        clock += 1
+        assertNull(icons.pngOf("default:cap"))
+        assertEquals(2, reader.describeCalls.get(), "the expired absence is asked again")
+    }
+
+    @Test
     fun `after a pack rebuild every answer is asked again, a missing icon included`() {
         val reader = FakeReader()
         val icons = icons(reader)

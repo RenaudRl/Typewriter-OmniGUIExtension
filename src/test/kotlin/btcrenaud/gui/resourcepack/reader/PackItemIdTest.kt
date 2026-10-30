@@ -18,9 +18,17 @@ class PackItemIdTest {
     }
 
     @Test
+    fun `an id with capitals is an id, as Nexo names its items`() {
+        // Nexo item ids keep the case of their config key (bench pass D: a capitalised Nexo item had no icon).
+        listOf("nexo:Ruby_Sword", "Default:cap", "default:Cap", "MyItems:Armor/Ruby").forEach {
+            assertEquals(it, PackItemId.parse(it)?.value, it)
+        }
+    }
+
+    @Test
     fun `everything else is refused`() {
         listOf(
-            "", "cap", ":cap", "default:", "Default:cap", "default:Cap", "default:cap\n", "default:cap\u0000", " default:cap",
+            "", "cap", ":cap", "default:", "default:cap\n", "default:cap\u0000", " default:cap",
             "../x:y", "a:../b", "a:b/../c", "a:..", "..:b", "a..b:c", "a:b..c", ".:b", "a:./b", "a:b/./c", "a:/b", "a:b/", "a:b//c",
             "a:b\\c", "a:b%2e%2e", "a:b c", "a:b:c", "a:b?x=1", "a:b#x", "é:b", "a:é",
             "${"n".repeat(65)}:p", "n:${"p".repeat(129)}",

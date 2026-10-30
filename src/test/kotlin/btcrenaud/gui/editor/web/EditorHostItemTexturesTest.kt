@@ -156,14 +156,14 @@ class EditorHostItemTexturesTest {
     // --- Hostile ids ---------------------------------------------------------------------------------------------
 
     @Test
-    fun `hostile - traversal, encoded dots and slashes, capitals, bad lengths and shapes are 404 and the reader is never asked`() {
+    fun `hostile - traversal, encoded dots and slashes, bad lengths and shapes are 404 and the reader is never asked`() {
         val reader = CountingReader(pack)
         val host = host(reader)
         val session = login(host)
 
         listOf(
             "", "cap", "default:", ":cap", "..", "../x:y", "a:../b", "a:b/../c", "a:..%2f..%2fetc", "a:%2e%2e/x", "%2e%2e:x", "a:b%2f..%2fc",
-            "Default:cap", "default:Cap", "default%3Acap%0A", "default:cap%00", "a:b%5cc", "a:b\\c", "a:/b", "a:b/", "a:b//c", "a:./b",
+            "default%3Acap%0A", "default:cap%00", "a:b%5cc", "a:b\\c", "a:/b", "a:b/", "a:b//c", "a:./b",
             "${"n".repeat(65)}:p", "n:${"p".repeat(129)}", "a:b%3Fx", "a:b:c", "a:b%20c", "C%3A%5Cwindows:x", "a:%C3%A9",
         ).forEach { id -> assertEquals(404, get(item(id), session).status, id) }
         // no id at all, a repeated one, another name
