@@ -47,16 +47,19 @@ We recommend setting this in CraftEngine's `config.yml`, then restarting:
 network:
   intercept-packets:
     container: false
+    item: false
 ```
 
-With `container: true`, CraftEngine reads `<shift>` and `<image>` tags inside every container title
-after OmniGUI has built it, including text that came from a placeholder. A player whose name, prefix
-or guild name contains `<shift:-300>` could then shift the whole title of a menu. OmniGUI inserts
-placeholder values as plain text, but it cannot stop a later rewrite of the title packet.
+With these set to `true`, CraftEngine reads `<shift>` and `<image>` tags inside every container title
+(`container`) and every item name and lore (`item`) after OmniGUI has built them, including text that
+came from a placeholder. A player whose name, prefix or guild name contains `<shift:-300>` could then
+shift the whole title of a menu, or the name of an item in it. OmniGUI inserts placeholder values as
+plain text, but it cannot stop a later rewrite of the packet.
 
-OmniGUI titles do not need the interception: its own glyphs and shifts are already in the pack.
-The trade-off is that CraftEngine tags written in the titles of other plugins' menus are no longer
-interpreted.
+OmniGUI does not need the interception: its own glyphs and shifts are already in the pack, and
+CraftEngine items keep their model and name with `item: false` (checked with CraftEngine 26.9). The
+trade-off is that CraftEngine tags written in the titles and item texts of other plugins are no
+longer interpreted.
 
 ## Entries
 
