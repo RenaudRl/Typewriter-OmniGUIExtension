@@ -1395,9 +1395,16 @@ code {
   padding: 2px;
 }
 
-/* Réglage que le jeu n'applique pas : grisé, l'infobulle de l'étiquette dit pourquoi. */
-.prop-field-inert {
+/* Réglage que le jeu n'applique pas : grisé, la mention sous le champ (et l'infobulle) dit pourquoi. */
+.prop-field-inert > :not(.prop-inert-hint) {
   opacity: 0.5;
+}
+
+.prop-inert-hint {
+  color: var(--text-dim);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 1.3;
 }
 
 .field-row {

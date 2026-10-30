@@ -223,6 +223,23 @@ describe('profil public : aucun texte français dans les panneaux (L5e)', () => 
   })
 })
 
+describe('PropertiesPanel : mention « sans effet en jeu » visible sous le champ (3.10)', () => {
+  const imageCase = cases.find((item) => item.name === 'PropertiesPanel (image)')!
+  const hintOf = (text: string) => `<small class="prop-inert-hint">${text}</small>`
+
+  it('dit en anglais, sous l’opacité et sous le nom, ce que le jeu ignore', () => {
+    const markup = render(PUBLIC, imageCase)
+    expect(markup).toContain(hintOf('no effect in game'))
+    expect(markup).toContain(hintOf('editor only: the game does not read this setting'))
+  })
+
+  it('reste en français en profil hérité', () => {
+    const markup = render(LEGACY_PROFILE, imageCase)
+    expect(markup).toContain(hintOf('sans effet en jeu'))
+    expect(markup).toContain(hintOf('éditeur seulement : le jeu ne lit pas ce réglage'))
+  })
+})
+
 describe('StatesPanel : un opérateur qui n’est pas du texte (L5e)', () => {
   const statesCase = cases.find((item) => item.name === 'StateEditor')!
 

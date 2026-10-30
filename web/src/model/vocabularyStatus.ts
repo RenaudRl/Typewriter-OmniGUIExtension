@@ -9,6 +9,12 @@ import { ui } from '../net/text'
 
 export type VocabularyStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
+/**
+ * Waits before each retry of `fetchVocabulary`, increasing. Right after a server restart the editor can connect
+ * before the lists are prepared; the first request then times out and the material picker would stay empty.
+ */
+export const VOCABULARY_RETRY_DELAYS_MS: readonly number[] = [2_000, 5_000, 10_000]
+
 /** Ce qu'un champ à liste fermée dit sous lui, ou null quand la liste est là et utilisable. */
 export function vocabularyNotice(status: VocabularyStatus, values: readonly string[] | undefined): string | null {
   switch (status) {

@@ -446,7 +446,7 @@ function resizeTilemap(layer: GuiLayer, cols: number, rows: number): Partial<Gui
   return { tileCols: cols, tileRows: rows, tiles, width: cols * size, height: rows * size }
 }
 
-/** `inert` : le jeu n'applique pas ce réglage (infobulle) ; grisé si le champ n'a aucun usage. */
+/** `inert` : le jeu n'applique pas ce réglage (mention sous le champ et infobulle) ; grisé si le champ n'a aucun usage. */
 function Field({ label, children, inert }: { label: string; children: ReactNode; inert?: InertHint }) {
   return (
     <label
@@ -455,6 +455,7 @@ function Field({ label, children, inert }: { label: string; children: ReactNode;
     >
       <span className="prop-label">{label}</span>
       {children}
+      {inert && <small className="prop-inert-hint">{inert.hint}</small>}
     </label>
   )
 }

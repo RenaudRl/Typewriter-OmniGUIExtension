@@ -8,7 +8,7 @@ import {
 } from '../assets/assetRegistry'
 import { parseLayers, type GuiLayer } from '../model/layers'
 import { attachableViews, releasedViewIds } from '../model/viewLayers'
-import type { VocabularyStatus } from '../model/vocabularyStatus'
+import { VOCABULARY_RETRY_DELAYS_MS, type VocabularyStatus } from '../model/vocabularyStatus'
 import {
   buildMenuData,
   cloneJsonRecord,
@@ -777,23 +777,34 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     /**
-     * Charge une fois par session les ensembles fermés du serveur. Un échec laisse `vocabulary` à
-     * `null` : les champs concernés se désactivent en le disant, plutôt que de redevenir du texte.
+     * Charge une fois par session les ensembles fermés du serveur, avec des relances espacées
+     * (`VOCABULARY_RETRY_DELAYS_MS`) : juste après un redémarrage, le serveur peut ne pas avoir fini de les
+     * préparer. Un échec final laisse `vocabulary` à `null` : les champs concernés se désactivent en le disant,
+     * plutôt que de redevenir du texte. Une session fermée interrompt les relances (`idle`) : la reconnexion
+     * relance le chargement.
      */
     loadVocabulary: async () => {
       // Une reconnexion pendant le premier chargement ne relance pas une seconde requête.
       if (get().vocabulary || get().vocabularyStatus === 'loading') return
       set({ vocabularyStatus: 'loading' })
-      try {
-        const raw = await wsClient.request('fetchVocabulary', {})
-        const parsed = FetchVocabularyResponseSchema.parse(raw)
-        set(parsed.success
-          ? { vocabulary: parsed, vocabularyStatus: 'ready' }
-          : { vocabulary: null, vocabularyStatus: 'failed' })
-      } catch (error) {
-        console.warn('[vocabulary] Server lists unavailable:', error)
-        set({ vocabulary: null, vocabularyStatus: 'failed' })
+      for (let attempt = 0; attempt <= VOCABULARY_RETRY_DELAYS_MS.length; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, VOCABULARY_RETRY_DELAYS_MS[attempt - 1]))
+        if (get().connection !== 'connected') {
+          set({ vocabularyStatus: 'idle' })
+          return
+        }
+        try {
+          const raw = await wsClient.request('fetchVocabulary', {})
+          const parsed = FetchVocabularyResponseSchema.parse(raw)
+          if (parsed.success) {
+            set({ vocabulary: parsed, vocabularyStatus: 'ready' })
+            return
+          }
+        } catch (error) {
+          console.warn('[vocabulary] Server lists unavailable:', error)
+        }
       }
+      set({ vocabulary: null, vocabularyStatus: 'failed' })
     },
 
     vanillaOverrides: {},
