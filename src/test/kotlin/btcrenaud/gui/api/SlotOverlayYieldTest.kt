@@ -48,4 +48,19 @@ class SlotOverlayYieldTest {
 
         assertEquals(cells, SlotOverlay.dropYielding(cells, { it.x }, { it.y }, { it.arrow }, { it.solid }))
     }
+
+    @Test
+    fun `a scrolled layout puts its arrow over its own content on the top row`() {
+        val content = listOf(Cell("row0", 8, 0), Cell("row1", 8, 1))
+        val arrow = listOf(Cell("up", 8, 0, arrow = true))
+
+        assertEquals(listOf("row1"), SlotOverlay.dropCoveredBy(content, arrow, { it.x }, { it.y }).map { it.name })
+    }
+
+    @Test
+    fun `content is untouched when no arrow is shown`() {
+        val content = listOf(Cell("a", 8, 0))
+
+        assertEquals(content, SlotOverlay.dropCoveredBy(content, emptyList(), { it.x }, { it.y }))
+    }
 }

@@ -208,7 +208,10 @@ class ScrollableLayout(
         if (subViewport.x > 0) leftSlot?.let { nav.add(it) }
         if (subViewport.x < vw - subViewport.width) rightSlot?.let { nav.add(it) }
 
-        return filtered + nav
+        // A default arrow takes the cell of this layout's own content: it would otherwise
+        // yield to it (see SlotOverlay.collapse) and be absent whenever the content fills the menu.
+        val arrows = nav.filter { it.tag == SlotOverlay.DEFAULT_ARROW_TAG }
+        return SlotOverlay.dropCoveredBy(filtered, arrows, { it.x }, { it.y }) + nav
     }
 }
 

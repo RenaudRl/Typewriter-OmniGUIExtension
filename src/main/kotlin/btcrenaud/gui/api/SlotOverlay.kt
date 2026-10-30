@@ -104,6 +104,23 @@ object SlotOverlay {
         return slots.filter { !yields(it) || coordKey(xOf(it), yOf(it)) !in taken }
     }
 
+    /**
+     * Drops the [content] slots sitting on a cell of [covering]. A scrollable layout uses it so
+     * its own default arrow stays visible when the content fills the whole menu: the content
+     * cell under the arrow is not lost, it is shown one scroll step earlier or later.
+     * Generic so the rule is unit-testable without Bukkit items.
+     */
+    internal fun <T> dropCoveredBy(
+        content: List<T>,
+        covering: List<T>,
+        xOf: (T) -> Int,
+        yOf: (T) -> Int,
+    ): List<T> {
+        if (covering.isEmpty()) return content
+        val covered = covering.mapTo(HashSet()) { coordKey(xOf(it), yOf(it)) }
+        return content.filter { coordKey(xOf(it), yOf(it)) !in covered }
+    }
+
     private fun report(menuId: String?, x: Int, y: Int, kept: GuiSlot, logger: Logger?) {
         if (logger == null) return
         val menu = menuId ?: "<unknown>"
