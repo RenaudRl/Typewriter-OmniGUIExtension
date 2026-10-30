@@ -665,7 +665,10 @@ data class InputData(
     val placeholder: Var<String> = ConstVar("Value"),
     @Help("Name of the variable to store the input result into.")
     val targetVar: String = "",
-    @Help("Commands executed after input is submitted. Use %value% to reference the player's input.")
+    @Help(
+        "Console commands run after the input is submitted. {input} is the typed text and %player% the player's name. " +
+            "A typed text with a space or one of @ ; \" ' \\ { } [ ] § & is refused: that command does not run."
+    )
     val onInputCommands: List<Var<String>> = emptyList(),
     @Help("Triggers executed after input is submitted.")
     val onInputTriggers: List<Ref<TriggerableEntry>> = emptyList()

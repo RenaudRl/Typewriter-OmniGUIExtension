@@ -26,6 +26,7 @@ import com.typewritermc.engine.paper.entry.TriggerableEntry
 import com.typewritermc.core.entries.Ref
 import com.typewritermc.engine.paper.interaction.PlayerSessionManager
 import com.typewritermc.engine.paper.facts.FactDatabase
+import com.typewritermc.engine.paper.snippets.snippet
 import com.typewritermc.engine.paper.utils.Sound as EngineSound
 import org.koin.java.KoinJavaComponent.get
 import io.papermc.paper.dialog.Dialog
@@ -42,6 +43,12 @@ import net.kyori.adventure.text.minimessage.MiniMessage
 import com.typewritermc.core.interaction.InteractionContext
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
+
+// Rule 13: editable and translatable. Sent once per submit when an input command was refused (see CommandPlaceholders).
+private val inputRefusedMessage: String by snippet(
+    "content.omnigui.input.refused",
+    "<red>This text cannot be used here: type a single word, without spaces or symbols.</red>",
+)
 
 /**
  * Manages active GUI sessions and handles interactions.
@@ -1115,6 +1122,17 @@ object MenuSessionService : Listener {
         render(player, session)
     }
 
+    private val refusedInputCommands = ConcurrentHashMap.newKeySet<String>()
+
+    /** Names the token, never the typed text; once per command, a player retrying must not flood the console. */
+    private fun warnRefusedInputOnce(template: String) {
+        if (!refusedInputCommands.add(template)) return
+        plugin.logger.warning(
+            "[OmniGUI] Input command '$template' was not run: the text typed for ${CommandPlaceholders.INPUT_TOKEN} holds a space " +
+                "or one of @ ; \" ' \\ { } [ ] § & and the console would read it as more command."
+        )
+    }
+
     private fun showInputDialog(player: Player, session: ActiveSession, data: InputData) {
         val title = GuiText.parse(data.title.get(player, context()), player)
         val placeholder = GuiText.parse(data.placeholder.get(player, context()), player)
@@ -1139,11 +1157,19 @@ object MenuSessionService : Listener {
                     // For now, let's keep it consistent with Typewriter patterns if possible.
                     // If no direct modifier for single variable, we might need to handle it.
                     
-                    // 2. Execute onInputCommands
+                    // 2. Execute onInputCommands. %player% goes in first, so a typed "%player%" is never re-read.
+                    var inputRefused = false
                     data.onInputCommands.forEach { cmdVar ->
-                        val cmd = cmdVar.get(player, context()).replace("{input}", input).replace("%player%", player.name)
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd)
+                        val template = cmdVar.get(player, context())
+                        when (val result = CommandPlaceholders.resolveInput(template.replace("%player%", player.name), input)) {
+                            is CommandPlaceholders.Result.Resolved -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), result.command)
+                            is CommandPlaceholders.Result.Refused -> {
+                                inputRefused = true
+                                warnRefusedInputOnce(template)
+                            }
+                        }
                     }
+                    if (inputRefused) player.sendMessage(GuiText.parse(inputRefusedMessage, player))
 
                     // 3. Execute onInputTriggers
                     data.onInputTriggers.triggerEntriesFor(player, context())

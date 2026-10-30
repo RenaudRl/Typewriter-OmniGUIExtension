@@ -55,6 +55,28 @@ class CommandPlaceholdersTest {
     }
 
     @Test
+    fun `a typed word fills every input token of a console command`() {
+        assertEquals(resolved("lp user Eve meta set home abc abc"), CommandPlaceholders.resolveInput("lp user Eve meta set home {input} {input}", "abc"))
+    }
+
+    @Test
+    fun `typed text with a space or a command character refuses the input command`() {
+        for (bad in listOf("a b", "@a", "x;op Eve", "a\"b", "{x}", "&cX")) {
+            assertEquals(CommandPlaceholders.Result.Refused("{input}"), CommandPlaceholders.resolveInput("say {input}", bad), "typed '$bad'")
+        }
+    }
+
+    @Test
+    fun `a line break typed in an input is removed`() {
+        assertEquals(resolved("say abc"), CommandPlaceholders.resolveInput("say {input}", "a\nb\r\nc"))
+    }
+
+    @Test
+    fun `an input command reads only its input token, not placeholders`() {
+        assertEquals(resolved("say %x% abc"), CommandPlaceholders.resolveInput("say %x% {input}", "abc"))
+    }
+
+    @Test
     fun `a token the provider leaves unchanged stays and is never judged`() {
         assertEquals(resolved("say %some thing%"), resolve("say %some thing%", true))
     }
