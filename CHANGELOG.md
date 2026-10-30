@@ -16,11 +16,17 @@
   had scrolled. It now covers the content of its own layout (that cell is shown one scroll step earlier or later) and
   still gives way to a slot of another layout (button, decoration).
 
+### Fixed (contrast check)
+
+- The `text.contrast.low` check composes each transparent pixel over the container background (`#C6C6C6`), reads an
+  unfilled nine-patch centre (`ninePatchCenterMode` none, or fill off) as that background, and no longer skips a layer
+  that is only partly transparent (the former 50 % coverage rule is removed).
+
 ### Changed (demo)
 
 - Three demo texts that ran past the inside of their nine-patch frame are shortened (`small`, `no center`,
   `30 entries, 14 per page`), and the title layout test now fails on such a text.
-- The demo's `button_hover` label is dark and its `no center` label white, so both pass the 4.5:1 contrast check.
+- The demo's `button_hover` label is dark (`#101010`), so it passes the 4.5:1 contrast check.
 - The demo draws three more pictures in code (`demo_frame`, `demo_map`, `demo_skill_tree`, written next to the theme
   textures): the nine-patch modes use a patterned frame, the scrolling viewport shows a sea chart, the viewport-in-views
   menu has a skill tree tab and a map tab, each keeping its scroll. The placeholders menu shows the server time

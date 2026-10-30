@@ -2,6 +2,7 @@ package btcrenaud.gui.editor.validation
 
 import btcrenaud.gui.ButtonTextStyle
 import btcrenaud.gui.editor.assets.GuiAssetStorageService
+import btcrenaud.gui.editor.assets.NinePatchAssetGenerator
 import btcrenaud.gui.editor.validation.MenuValidationService.Issue
 import btcrenaud.gui.editor.validation.MenuValidationService.Severity
 import btcrenaud.gui.viewport.SafeImages
@@ -23,14 +24,14 @@ import kotlin.math.floor
  *
  * Known limits: positions are read from the saved x/y (layers inside a `container` are placed by the browser's
  * flexbox, so they are skipped); the text box stands for the glyphs; the nearest backdrop under the text decides, it is
- * not blended with the ones below it; an image layer is sampled where the text sits, a nine-patch by its whole source.
+ * not blended with the ones below it, except that a layer which paints nothing under the text lets the one below show
+ * through. The backdrop is what the player sees: each pixel is composed over the container background
+ * ([TextContrast.CONTAINER_BACKGROUND]), so a transparent pixel is the container; a nine-patch is read where the text
+ * sits in its source, and the part it leaves unfilled (`ninePatchCenterMode` none, or fill off) is the container.
  */
 internal object TextContrastValidator {
 
     const val CODE = "text.contrast.low"
-
-    /** A backdrop that paints less of the text box than this (a frame around a hole) does not back the text. */
-    private const val MIN_BACKDROP_COVERAGE = 0.5
 
     /** Technical guard: layers read per menu, so a hostile page cannot make the pairwise scan quadratic on thousands of layers. */
     private const val MAX_LAYERS = 512
@@ -82,20 +83,26 @@ internal object TextContrastValidator {
         }
     }
 
-    /** Ratio against the nearest backdrop below [text] (last of [below] first), or null when none can be measured. */
+    /**
+     * Ratio against what the player sees under [text]: the nearest layer below that paints it, or the container
+     * background when the layers below it paint nothing there. Null when no measurable layer lies under the text.
+     */
     private fun ratioUnder(text: Placed, below: List<Placed>, textColor: Int, backdrops: Backdrops): Double? {
+        var unpainted = false
         for (candidate in below.asReversed()) {
             if (candidate.type != "image" && candidate.type != "ninepatch") continue
             if (!sameScreen(candidate.view, text.view)) continue
             val overlap = text.overlap(candidate) ?: continue
             val source = candidate.layer.string("src")?.takeIf(::plausibleTextureId) ?: continue
-            val backdrop = backdrops.measure(source) { image ->
-                if (candidate.type == "ninepatch") intArrayOf(0, 0, image.width, image.height) else candidate.pixelsOf(overlap, image)
-            } ?: continue
-            if (backdrop.coverage < MIN_BACKDROP_COVERAGE) continue
+            val backdrop = backdrops.measure(source, candidate, overlap) ?: continue
+            if (backdrop.coverage == 0.0) {
+                unpainted = true
+                continue
+            }
             return TextContrast.ratio(TextContrast.relativeLuminance(textColor), backdrop.luminance)
         }
-        return null
+        if (!unpainted) return null
+        return TextContrast.ratio(TextContrast.relativeLuminance(textColor), TextContrast.relativeLuminance(TextContrast.CONTAINER_BACKGROUND))
     }
 
     /**
@@ -107,12 +114,12 @@ internal object TextContrastValidator {
         private val measured = HashMap<Region, TextContrast.Backdrop?>()
         private var capReported = false
 
-        /** Average luminance of the pixels [region] picks in the texture [source]; null when it cannot be measured. */
-        fun measure(source: String, region: (BufferedImage) -> IntArray): TextContrast.Backdrop? {
+        /** What the player sees of the texture [source] of [layer] under [overlap]; null when it cannot be measured. */
+        fun measure(source: String, layer: Placed, overlap: DoubleArray): TextContrast.Backdrop? {
             val image = image(source) ?: return null
-            val box = region(image)
-            return measured.getOrPut(Region(source, box[0], box[1], box[2], box[3])) {
-                TextContrast.averageLuminance(image, box[0], box[1], box[2], box[3])
+            val (box, hole) = layer.sourceOf(overlap, image)
+            return measured.getOrPut(Region(source, box.toList(), hole?.toList())) {
+                TextContrast.averageLuminance(image, box[0], box[1], box[2], box[3], hole = hole)
             }
         }
 
@@ -134,7 +141,8 @@ internal object TextContrastValidator {
         }
     }
 
-    private data class Region(val source: String, val x0: Int, val y0: Int, val x1: Int, val y1: Int)
+    /** A measured part of a texture: the region read and the part of it left unfilled (null when all of it is drawn). */
+    private data class Region(val source: String, val box: List<Int>, val hole: List<Int>?)
 
     /** Colour the text is drawn in, or null when it carries its own colour tags or an unreadable colour. */
     private fun effectiveColor(layer: JsonObject, fallback: Int): Int? {
@@ -208,6 +216,36 @@ internal object TextContrastValidator {
             val x1 = maxOf(ceil((overlap[2] - x) / width * image.width).toInt(), x0 + 1)
             val y1 = maxOf(ceil((overlap[3] - y) / height * image.height).toInt(), y0 + 1)
             return intArrayOf(x0, y0, x1, y1)
+        }
+
+        /**
+         * The part of the texture of this layer that [overlap] shows, as (x0, y0, x1, y1), and the part a nine-patch leaves
+         * unfilled (same coordinates) or null. An image is read by [pixelsOf]. A nine-patch is read through its margins,
+         * the way [NinePatchAssetGenerator] draws it: corners keep their size, edges and centre are stretched. A
+         * nine-patch whose margins do not fit its size or its source is read whole, with no hole.
+         */
+        fun sourceOf(overlap: DoubleArray, image: BufferedImage): Pair<IntArray, IntArray?> {
+            if (type != "ninepatch") return pixelsOf(overlap, image) to null
+            val insets = NinePatchAssetGenerator.Insets.from(layer.get("ninePatchInsets")?.takeIf { it.isJsonObject }?.asJsonObject)
+            if (insets.left + insets.right > width || insets.top + insets.bottom > height ||
+                insets.left + insets.right > image.width || insets.top + insets.bottom > image.height
+            ) return intArrayOf(0, 0, image.width, image.height) to null
+            val x0 = floor(sourceAxis(overlap[0] - x, width, insets.left, insets.right, image.width)).toInt().coerceIn(0, image.width - 1)
+            val y0 = floor(sourceAxis(overlap[1] - y, height, insets.top, insets.bottom, image.height)).toInt().coerceIn(0, image.height - 1)
+            val x1 = maxOf(ceil(sourceAxis(overlap[2] - x, width, insets.left, insets.right, image.width)).toInt(), x0 + 1).coerceAtMost(image.width)
+            val y1 = maxOf(ceil(sourceAxis(overlap[3] - y, height, insets.top, insets.bottom, image.height)).toInt(), y0 + 1).coerceAtMost(image.height)
+            // The centre is drawn only when it is filled and its mode is not none (NinePatchAssetGenerator.compose).
+            val fill = layer.get("ninePatchFill")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean != false
+            val centreDrawn = fill && (layer.string("ninePatchCenterMode") ?: "stretch") != "none"
+            val hole = if (centreDrawn) null else intArrayOf(insets.left, insets.top, image.width - insets.right, image.height - insets.bottom)
+            return intArrayOf(x0, y0, x1, y1) to hole
+        }
+
+        /** Position [local] (on a layer side of [size] px, margins [low] and [high]) mapped onto a source side of [source] px. */
+        private fun sourceAxis(local: Double, size: Double, low: Int, high: Int, source: Int): Double = when {
+            local <= low -> local
+            local >= size - high -> source - (size - local)
+            else -> low + (local - low) * (source - low - high) / (size - low - high)
         }
     }
 

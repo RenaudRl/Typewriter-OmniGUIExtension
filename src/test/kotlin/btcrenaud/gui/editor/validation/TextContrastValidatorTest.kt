@@ -120,10 +120,48 @@ class TextContrastValidatorTest {
         )
     }
 
+    /** An 8 x 8 texture: a 2 px frame of [argb] around [centre] (a transparent centre by default). */
+    private fun framed(argb: Int, centre: Int = 0): ByteArray {
+        val image = BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until 8) for (x in 0 until 8) {
+            val edge = x < 2 || y < 2 || x >= 6 || y >= 6
+            image.setRGB(x, y, if (edge) argb else centre)
+        }
+        return ByteArrayOutputStream().also { ImageIO.write(image, "PNG", it) }.toByteArray()
+    }
+
+    private val insets = ",\"ninePatchInsets\":{\"top\":2,\"right\":2,\"bottom\":2,\"left\":2}"
+
     @Test
-    fun `a frame with a transparent middle does not back the text`() {
-        val frame = png(0x10C6C6C6)
-        assertEquals(emptyList(), check("[${image("btc:frame")},${text()}]", mapOf("btc:frame" to frame)))
+    fun `a transparent layer over a dark one lets the dark one back the text`() {
+        val transparent = png(0x00C6C6C6)
+        val textures = mapOf("btc:dark" to dark, "btc:clear" to transparent)
+        assertEquals(emptyList(), check("[${image("btc:dark")},${image("btc:clear", "clear")},${text()}]", textures))
+    }
+
+    @Test
+    fun `a text over transparent layers only reads the container background`() {
+        val found = check("[${image("btc:clear")},${text()}]", mapOf("btc:clear" to png(0x00C6C6C6)))
+        assertEquals(listOf("label"), found.map { it.editorId })
+        assertTrue("1.7" in found.single().message, found.single().message)
+    }
+
+    @Test
+    fun `a nine-patch with a transparent centre shows the container there`() {
+        val textures = mapOf("btc:framed" to framed(0xFF3B4252.toInt()))
+        val layer = image("btc:framed", type = "ninepatch", extra = insets)
+        assertEquals(emptyList(), check("[$layer,${text(extra = ",\"color\":\"#404040\"")}]", textures))
+        assertEquals(1, check("[$layer,${text()}]", textures).size, "the default white text is too close to #C6C6C6")
+    }
+
+    @Test
+    fun `a nine-patch whose centre is not filled shows the container, not the texture under it`() {
+        val textures = mapOf("btc:dark" to dark)
+        val unfilled = image("btc:dark", type = "ninepatch", extra = insets + ",\"ninePatchCenterMode\":\"none\"")
+        assertEquals(1, check("[$unfilled,${text()}]", textures).size)
+        assertEquals(emptyList(), check("[$unfilled,${text(extra = ",\"color\":\"#404040\"")}]", textures))
+        val stretched = image("btc:dark", type = "ninepatch", extra = insets + ",\"ninePatchCenterMode\":\"stretch\"")
+        assertEquals(emptyList(), check("[$stretched,${text()}]", textures))
     }
 
     @Test

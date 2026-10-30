@@ -50,18 +50,28 @@ class TextContrastTest {
     }
 
     @Test
-    fun `a translucent pixel weighs less than an opaque one`() {
+    fun `a translucent pixel shows the container behind it`() {
         val image = BufferedImage(2, 1, BufferedImage.TYPE_INT_ARGB)
         image.setRGB(0, 0, 0xFFFFFFFF.toInt())
-        image.setRGB(1, 0, 0x40000000) // black at 25 % alpha
+        image.setRGB(1, 0, 0x40000000) // black at 64/255 alpha, over #C6C6C6: 198 * 191 / 255 = 148.3, rounded to 148
         val backdrop = assertNotNull(TextContrast.averageLuminance(image, 0, 0, 2, 1))
-        assertEquals(1.0 / 1.25, backdrop.luminance, 1e-2)
-        assertEquals(1.25 / 2, backdrop.coverage, 1e-2)
+        assertEquals((1.0 + TextContrast.relativeLuminance(0x949494)) / 2, backdrop.luminance, 1e-9)
+        assertEquals((1.0 + 64 / 255.0) / 2, backdrop.coverage, 1e-9)
     }
 
     @Test
-    fun `a fully transparent region has no backdrop`() {
-        assertNull(TextContrast.averageLuminance(flat(3, 3, 0x00FFFFFF), 0, 0, 3, 3))
+    fun `a fully transparent region is the container background and no paint`() {
+        val backdrop = assertNotNull(TextContrast.averageLuminance(flat(3, 3, 0x00FFFFFF), 0, 0, 3, 3))
+        assertEquals(TextContrast.relativeLuminance(TextContrast.CONTAINER_BACKGROUND), backdrop.luminance, 1e-9)
+        assertEquals(0.0, backdrop.coverage, 0.0)
+    }
+
+    @Test
+    fun `a pixel inside the hole is not drawn and shows the container`() {
+        val backdrop = assertNotNull(TextContrast.averageLuminance(flat(4, 4, 0xFFFFFFFF.toInt()), 0, 0, 4, 4, hole = intArrayOf(1, 1, 3, 3)))
+        val expected = (12 * TextContrast.relativeLuminance(0xFFFFFF) + 4 * TextContrast.relativeLuminance(TextContrast.CONTAINER_BACKGROUND)) / 16
+        assertEquals(expected, backdrop.luminance, 1e-9)
+        assertEquals(12.0 / 16, backdrop.coverage, 1e-9)
     }
 
     @Test

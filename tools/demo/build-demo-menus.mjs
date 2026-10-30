@@ -354,7 +354,7 @@ function themeMenu() {
       np('demo_frame', 6, 20, 80, 40, { ins: 8 }), txt('stretch', 6, 36, 80),
       np('demo_frame', 90, 20, 80, 40, { ins: 8, edge: 'repeat', center: 'repeat' }), txt('repeat', 90, 36, 80),
       np('demo_frame', 6, 64, 80, 40, { ins: 8, edge: 'round', center: 'round' }), txt('round', 6, 80, 80),
-      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('no center', 90, 80, 80, 'center', WHITE),
+      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('no center', 98, 80, 64, 'center', DARK),
     ] },
   ]
   return viewsMenu('theme', specs.map((s) => ({ ...s, slots: nav(s.id) })))
