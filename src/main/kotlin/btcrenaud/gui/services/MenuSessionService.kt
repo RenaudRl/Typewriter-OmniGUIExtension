@@ -1008,12 +1008,9 @@ object MenuSessionService : Listener {
                 }
             }
             cmd == "gui:back" -> {
+                // An empty history does nothing, as the editor preview shows (drawnSlots.ts): no hidden fallback menu.
                 if (session.history.isNotEmpty()) {
                     register(player, session.history.pop(), pushHistory = false)
-                } else {
-                    // No history — navigate to hub as fallback
-                    val hubRef = Ref("menu_demo_hub", TriggerableEntry::class)
-                    listOf(hubRef).triggerEntriesFor(player, interactionContext)
                 }
             }
             cmd == "gui:close" -> {

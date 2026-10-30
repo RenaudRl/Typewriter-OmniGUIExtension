@@ -5,6 +5,7 @@ import btcrenaud.gui.GuiConfigEntry
 import btcrenaud.gui.demo.StagingLock
 import btcrenaud.gui.editor.assets.CustomAssetStore
 import btcrenaud.gui.editor.pack.PackSettings
+import btcrenaud.gui.resourcepack.adapters.StandaloneRPProvider
 import btcrenaud.gui.resourcepack.font.GuiTitleTags
 import btcrenaud.gui.resourcepack.reader.PackItemId
 import com.typewritermc.core.entries.Query
@@ -75,8 +76,10 @@ internal class EditorApi(
         /** The production wiring over the running Typewriter and server. */
         fun create(plugin: Plugin, packPlugins: Map<String, PackPlugin>): EditorApi {
             val globalThread = SchedulerGlobalThread(plugin)
-            val pack = PackView(GuiTitleTags.registry, globalThread)
-            val customAssets = CustomAssetStore(assetsDir(plugin))
+            val assetsDir = assetsDir(plugin)
+            // The editor lists the theme textures with the codepoint and texture id the pack gives them.
+            val pack = PackView(GuiTitleTags.registry, globalThread, StandaloneRPProvider(assetsDir))
+            val customAssets = CustomAssetStore(assetsDir)
             val assets = EditorAssetBridgeService(customAssets)
             val hub = EditorSessionHub()
             // [packPlugins] were resolved by the caller before this runs on the IO dispatcher: no request thread asks Bukkit.

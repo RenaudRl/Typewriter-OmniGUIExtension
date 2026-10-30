@@ -1,7 +1,9 @@
 package btcrenaud.gui.resourcepack.adapters
 
 import btcrenaud.gui.editor.assets.FontGenerator
+import btcrenaud.gui.editor.assets.TextureIds
 import btcrenaud.gui.resourcepack.AssetInfo
+import btcrenaud.gui.resourcepack.BitmapGlyphWidth
 import btcrenaud.gui.resourcepack.GlyphInfo
 import btcrenaud.gui.resourcepack.ResourcePackProvider
 import com.google.gson.Gson
@@ -9,21 +11,23 @@ import com.google.gson.reflect.TypeToken
 import com.typewritermc.engine.paper.logger
 import java.nio.file.Files
 import java.nio.file.Path
+import javax.imageio.ImageIO
 
 /**
- * Fallback provider that reads assets from the local filesystem.
+ * Fallback provider that reads the textures of `generated/` under [assetsDir]: the Vanilla theme and
+ * whatever the admin dropped there.
  *
- * Scans [assetsDir] for PNG textures and a glyph_widths.json cache.
- * When no PNGs are found, delegates to [FontGenerator] to create
- * basic Minecraft-font glyphs at runtime.
+ * What it answers is what the web editor copies into a compiled title, so it must match the pack:
+ *  - `path` is the texture id the pack serves the file under (`minecraft:gui/<name>.png`, see
+ *    `GuiPackAssembler`), not a disk path: the editor writes it in the `file` of a font provider;
+ *  - the codepoint comes from the texture id ([stableCodepoints]), not from its rank in the folder:
+ *    by rank, adding one texture moved the character of every texture after it, and a title
+ *    compiled before drew another picture;
+ *  - width, height and advance are read from the PNG ([BitmapGlyphWidth]), so the editor places the
+ *    glyph and moves its cursor as the client does.
  *
- * Expected directory layout:
- * ```
- * plugins/Typewriter/gui/assets/
- *   fonts/          <- TTF/OTF files for FontGenerator
- *   generated/      <- auto-generated PNG textures
- *   glyph_widths.json
- * ```
+ * Reads the disk: for the editor and the pack build only, never a game thread (it is not in the title
+ * registry).
  */
 class StandaloneRPProvider(
     private val assetsDir: Path
@@ -35,9 +39,9 @@ class StandaloneRPProvider(
 
     private val gson = Gson()
     private val fontGenerator = FontGenerator()
-    private var cachedAssets: List<AssetInfo>? = null
+    private var cachedTextures: List<Texture>? = null
     private var cachedGlyphWidths: Map<Int, Int>? = null
-    private var lastAssetScanTime = 0L
+    private var lastTextureScanTime = 0L
     private var lastGlyphWidthsScanTime = 0L
 
     companion object {
@@ -45,33 +49,15 @@ class StandaloneRPProvider(
         const val PACK_FORMAT = btcrenaud.gui.GuiConstants.PACK_FORMAT
     }
 
-    /** Base Unicode codepoint for sequential glyph assignment (Private Use Area). */
-    private val GLYPH_UNICODE_BASE = 0xE000
+    private class Texture(val name: String, val codepoint: Int, val width: Int, val height: Int, val advance: Int) {
+        val id get() = "standalone:$name"
+        val textureId get() = "minecraft:gui/$name.png"
+    }
 
     override fun isAvailable(): Boolean = true
 
-    override fun getGlyphs(): Collection<GlyphInfo> {
-        val generated = assetsDir.resolve("generated")
-        if (!Files.isDirectory(generated)) return emptyList()
-
-        return Files.list(generated).use { stream ->
-            stream
-                .filter { it.fileName.toString().endsWith(".png") }
-                .toList()
-                .sortedBy { it.fileName.toString() }
-                .mapIndexed { index, path ->
-                    val name = path.fileName.toString().removeSuffix(".png")
-                    val unicode = (GLYPH_UNICODE_BASE + index).toChar()
-                    GlyphInfo(
-                        id = "standalone:$name",
-                        name = name,
-                        path = path.toString(),
-                        unicode = unicode,
-                        width = 16,
-                        height = 16
-                    )
-                }
-        }
+    override fun getGlyphs(): Collection<GlyphInfo> = textures().map {
+        GlyphInfo(it.id, it.name, it.textureId, it.codepoint.toChar(), it.width, it.height, it.advance)
     }
 
     override fun getGlyphTexture(glyphId: String): ByteArray? {
@@ -105,37 +91,67 @@ class StandaloneRPProvider(
         return cachedGlyphWidths!!
     }
 
-    override fun getAssets(): Collection<AssetInfo> {
+    override fun getAssets(): Collection<AssetInfo> = textures().map {
+        AssetInfo(it.id, it.name, it.textureId, "\\u%04X".format(it.codepoint))
+    }
+
+    /** The PNGs of `generated/` that make a valid texture id and decode, read again after 30 s. */
+    private fun textures(): List<Texture> {
         val now = System.currentTimeMillis()
-        if (cachedAssets != null && (now - lastAssetScanTime) < 30_000) {
-            return cachedAssets!!
-        }
-        lastAssetScanTime = now
+        cachedTextures?.takeIf { now - lastTextureScanTime < 30_000 }?.let { return it }
+        lastTextureScanTime = now
 
         val generated = assetsDir.resolve("generated")
-        if (!Files.isDirectory(generated)) {
-            cachedAssets = emptyList()
-            return cachedAssets!!
+        val files = if (!Files.isDirectory(generated)) emptyList() else Files.list(generated).use { stream ->
+            stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".png") }.toList()
         }
-
-        cachedAssets = Files.list(generated).use { stream ->
-            stream
-                .filter { it.fileName.toString().endsWith(".png") }
-                .toList()
-                .sortedBy { it.fileName.toString() }
-                .mapIndexed { index, path ->
-                    val name = path.fileName.toString().removeSuffix(".png")
-                    val unicode = "\\u%04X".format(GLYPH_UNICODE_BASE + index)
-                    AssetInfo(
-                        id = "standalone:$name",
-                        name = name,
-                        path = path.toString(),
-                        unicode = unicode
-                    )
-                }
+        // A name that is no texture id (capital, space) would make the client drop the whole font.
+        val named = files.associateBy { it.fileName.toString().removeSuffix(".png") }
+            .filterKeys { TextureIds.isValid("minecraft:gui/$it.png") }
+        val codepoints = stableCodepoints(named.keys.map { "standalone:$it" })
+        val textures = named.entries.sortedBy { it.key }.mapNotNull { (name, file) ->
+            val codepoint = codepoints["standalone:$name"] ?: return@mapNotNull null
+            val image = runCatching { ImageIO.read(file.toFile()) }.getOrNull() ?: return@mapNotNull null
+            val metrics = BitmapGlyphWidth.metrics(image, 1, 1, image.height)
+            Texture(name, codepoint, image.width, image.height, metrics.advance)
         }
-
-        logger.info("[GUI-Editor] Loaded ${cachedAssets!!.size} standalone assets from $assetsDir")
-        return cachedAssets!!
+        cachedTextures = textures
+        logger.info("[GUI-Editor] Loaded ${textures.size} standalone assets from $assetsDir")
+        return textures
     }
+}
+
+/** First codepoint of the standalone glyphs: after the MagicDigit positive spaces (E000-E0FF), before the negative ones (F000). */
+internal const val STABLE_GLYPH_BASE = 0xE800
+
+/** E800-EFFF. */
+internal const val STABLE_GLYPH_CAPACITY = 2048
+
+/**
+ * Codepoint of each id, derived from the id (FNV-1a) so it does not move when another texture is added
+ * or removed. A collision is resolved by linear probing in id order; beyond [STABLE_GLYPH_CAPACITY] ids
+ * the next ones get none. Same scheme as the demo pack generator (`tools/demo/build-demo-menus.mjs`).
+ */
+internal fun stableCodepoints(ids: Collection<String>): Map<String, Int> {
+    val taken = HashSet<Int>()
+    val result = LinkedHashMap<String, Int>()
+    for (id in ids.distinct().sorted()) {
+        var slot = Math.floorMod(fnv1a(id), STABLE_GLYPH_CAPACITY)
+        for (probe in 0 until STABLE_GLYPH_CAPACITY) {
+            if (taken.add(slot)) {
+                result[id] = STABLE_GLYPH_BASE + slot
+                break
+            }
+            slot = (slot + 1) % STABLE_GLYPH_CAPACITY
+        }
+    }
+    return result
+}
+
+private fun fnv1a(value: String): Int {
+    var hash = 0x811C9DC5.toInt()
+    for (byte in value.toByteArray(Charsets.UTF_8)) {
+        hash = (hash xor (byte.toInt() and 0xFF)) * 0x01000193
+    }
+    return hash
 }

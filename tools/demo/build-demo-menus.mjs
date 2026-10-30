@@ -48,12 +48,14 @@ const THEME = {
   tilemap_grid: { w: 176, h: 90, adv: 177 },
 }
 
-// Stable codepoints U+E800-EFFF by asset id (the scheme of the BTC standalone registry), so a texture
-// keeps the same character on every page; the nine-patch glyphs live in plane 15, far from it.
+// Stable codepoints U+E800-EFFF by asset id: StandaloneRPProvider.stableCodepoints, probed over every file
+// the Vanilla theme writes (VanillaTheme.NAMES, paddings included), so the editor offers the same character
+// and re-saving a demo menu keeps its title. The nine-patch glyphs live in plane 15, far from it.
+const THEME_FILES = [...Object.keys(THEME), 'padding_1', 'padding_8']
 const CODEPOINTS = (() => {
   const taken = new Set()
   const result = {}
-  for (const id of Object.keys(THEME).map((name) => `standalone:${name}`).sort()) {
+  for (const id of THEME_FILES.map((name) => `standalone:${name}`).sort()) {
     let slot = fnv1a(id) % 2048
     while (taken.has(slot)) slot = (slot + 1) % 2048
     taken.add(slot)
