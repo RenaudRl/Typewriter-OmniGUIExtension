@@ -14,6 +14,8 @@ import btcrenaud.gui.resourcepack.ResourcePackRegistry
 internal class PackView(
     private val registry: ResourcePackRegistry,
     private val globalThread: GlobalThread,
+    /** The pack's own textures (Vanilla theme): read from disk, not Bukkit, so always available; kept out of [registry], which titles read on game threads. */
+    private val standalone: ResourcePackProvider? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private class Probe(val at: Long, val availableIds: Set<String>)
@@ -25,6 +27,7 @@ internal class PackView(
         val availableIds = availableIds()
         return ResourcePackRegistry().also { view ->
             registry.getAllProviders().forEach { view.register(Probed(it, it.providerId in availableIds)) }
+            standalone?.let(view::register)
             registry.getExternalGlyphs().forEach(view::registerExternalGlyph)
         }
     }

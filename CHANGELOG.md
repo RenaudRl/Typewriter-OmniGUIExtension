@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Changed (complete demo pack)
+
+- `/tw omnigui demo` now writes 45 menus instead of 4: an index by category, Vanilla theme textures and nine-patches,
+  title lines with PlaceholderAPI values (`%player_name%`, plus a `%luckperms_prefix%` injection check), a simulated
+  camera, a scrolling viewport (alone and inside views, over the player inventory), views with history and
+  breadcrumb, paginated, scrollable and flex layouts, click types, permissions, cooldowns and sounds, a menu template,
+  and one menu per container type. The four first ids are kept, so nothing is retired. The menus are written by
+  `tools/demo/build-demo-menus.mjs`; `docs/demo-inventory.md` maps them to the custom showcase.
+- The web editor now lists the textures of the pack folder (`generated/`, the Vanilla theme) and can draw them in a
+  title: the Standalone provider gives each one the texture id the pack serves it under (`minecraft:gui/<name>.png`,
+  it used to be a disk path), a character derived from its id (U+E800-EFFF, it used to shift with the folder order)
+  and its real size and advance (it used to be 16 x 16).
+- `gui:back` with an empty history does nothing, as the editor preview shows; it used to trigger an entry
+  `menu_demo_hub` left over from an old demo.
+
 ### Fixed (bench L7, pass A)
 
 - The demo menu `omnigui_demo_index` no longer logs a "Slot overlap" warning on first display (its second row of

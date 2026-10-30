@@ -95,7 +95,7 @@ class DemoPackTest {
     }
 
     @Test
-    fun `no id is retired in v1`() {
+    fun `no id is retired while the first demo ids are all kept`() {
         assertTrue(DemoPackNames.RETIRED_IDS.isEmpty())
     }
 
@@ -201,8 +201,11 @@ class DemoPackTest {
     @Test
     fun `the shipped menus follow the naming contract`() {
         val menus = DemoPackResources.load()
-        assertEquals(4, menus.size)
+        val ids = menus.map { it.get("id").asString }
+        assertEquals(45, menus.size)
         assertTrue(menus.all { DemoPackNames.isOwnName(it.get("id").asString) })
+        // The four menus of the first demo keep their ids, so nothing has to be retired.
+        assertTrue(ids.containsAll(listOf("omnigui_demo_index", "omnigui_demo_styles", "omnigui_demo_views", "omnigui_demo_hopper")))
     }
 
     @Test
@@ -221,9 +224,9 @@ class DemoPackTest {
 
         val staging = FakeStaging()
         val real = DemoPackInstaller(staging = { staging })
-        assertEquals(DemoPackResult.Installed(4, 0, 0, 0), real.install())
+        assertEquals(DemoPackResult.Installed(menus.size, 0, 0, 0), real.install())
         val before = staging.pages.mapValues { it.value.deepCopy() }
-        assertEquals(DemoPackResult.Installed(0, 0, 4, 0), real.install())
+        assertEquals(DemoPackResult.Installed(0, 0, menus.size, 0), real.install())
         assertEquals(before, staging.pages.toMap())
     }
 
