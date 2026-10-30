@@ -91,18 +91,16 @@ class StateAwareLayout(
 
     private fun applyOverrides(slot: GuiSlot, overrides: Map<String, LayerOverride>, viewer: Player): GuiSlot {
         val override = slotOverride(overrides, slot.x, slot.y, virtualWidth) ?: return slot
+        return overridden(slot, override, { item, target -> restyle(item, override, target) }) { restyle(it, override, viewer) }
+    }
 
-        val item = slot.item.clone()
-
-        // Apply visibility override — if not visible, return AIR
-        if (override.visible == false) {
-            return slot.copy(item = ItemStack(Material.AIR))
-        }
-
+    /** [base] with the content fields of [override] (material, amount, model, name, lore); [base] itself when it has no meta. */
+    private fun restyle(base: ItemStack, override: LayerOverride, viewer: Player): ItemStack {
+        val item = base.clone()
         override.material?.let { item.type = it }
         override.amount?.coerceIn(1, item.maxStackSize)?.let { item.amount = it }
 
-        val meta: ItemMeta = item.itemMeta ?: return slot
+        val meta: ItemMeta = item.itemMeta ?: return base
 
         // Apply custom model data for texture swap
         (override.customModelData?.toString() ?: override.src)?.let { source ->
@@ -127,11 +125,7 @@ class StateAwareLayout(
         }
 
         item.itemMeta = meta
-        return slot.copy(
-            x = override.x?.toInt() ?: slot.x,
-            y = override.y?.toInt() ?: slot.y,
-            item = item,
-        )
+        return item
     }
 
     /** Same path as the name and lore of a slot: the player's placeholders, italic removed. */
@@ -139,6 +133,31 @@ class StateAwareLayout(
         runCatching { GuiText.item(text, viewer) }.getOrDefault(Component.text(text))
 
     companion object {
+        /**
+         * [slot] under [override]: moved, hidden, or its item restyled: the item of the moment by [restyleNow], and
+         * every item its provider draws later by [restyleFor], with the viewer of that render. The render paints a
+         * slot from its `itemProvider` when it has one (every slot parsed from an entry does, so names and lore
+         * refresh): restyling the item of the moment alone was painted over at once.
+         */
+        internal fun overridden(
+            slot: GuiSlot,
+            override: LayerOverride,
+            restyleFor: (ItemStack, Player) -> ItemStack,
+            restyleNow: (ItemStack) -> ItemStack,
+        ): GuiSlot {
+            if (override.visible == false) return slot.copy(item = ItemStack(Material.AIR), itemProvider = null)
+            return slot.copy(
+                x = override.x?.toInt() ?: slot.x,
+                y = override.y?.toInt() ?: slot.y,
+                item = restyleNow(slot.item),
+                itemProvider = restyled(slot.itemProvider, restyleFor),
+            )
+        }
+
+        /** [provider] followed by [restyle]; generic so that the lambda carries no null check on the viewer. */
+        private fun <V> restyled(provider: ((V) -> ItemStack)?, restyle: (ItemStack, V) -> ItemStack): ((V) -> ItemStack)? =
+            provider?.let { draw -> { viewer -> restyle(draw(viewer), viewer) } }
+
         /** Inheritance chain of [state], root first; a cycle is cut. */
         internal fun stateChain(states: Map<String, MenuStateDefinition>, state: MenuStateDefinition): List<MenuStateDefinition> {
             val chain = mutableListOf<MenuStateDefinition>()
