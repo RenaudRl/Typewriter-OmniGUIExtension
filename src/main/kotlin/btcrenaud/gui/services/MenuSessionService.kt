@@ -1280,11 +1280,7 @@ object MenuSessionService : Listener {
 
     private fun playSound(player: Player, sound: EngineSound?, context: com.typewritermc.core.interaction.InteractionContext?) {
         if (sound == null) return
-        try {
-            player.playSound(player.location, sound.soundId.toString(),
-                sound.volume.get(player, null),
-                sound.pitch.get(player, null))
-        } catch (_: Exception) { }
+        MenuSounds.play(player, sound, context) { plugin.logger.warning(it) }
     }
 
     @EventHandler
