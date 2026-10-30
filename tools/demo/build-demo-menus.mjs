@@ -344,7 +344,7 @@ function themeMenu() {
     ] },
     { id: 'ninepatch', name: 'Nine-patch sizes', elements: [
       heading('Nine-patch: three sizes'),
-      np('button_default', 8, 20, 36, 18), txt('36x18', 8, 25, 36),
+      np('button_default', 8, 20, 36, 18), txt('small', 8, 25, 36),
       np('button_default', 50, 20, 72, 36), txt('72x36', 50, 34, 72),
       np('button_default', 8, 60, 160, 40), txt('160 x 40, margins of 4 px', 8, 76, 160),
     ] },
@@ -354,7 +354,7 @@ function themeMenu() {
       np('demo_frame', 6, 20, 80, 40, { ins: 8 }), txt('stretch', 6, 36, 80),
       np('demo_frame', 90, 20, 80, 40, { ins: 8, edge: 'repeat', center: 'repeat' }), txt('repeat', 90, 36, 80),
       np('demo_frame', 6, 64, 80, 40, { ins: 8, edge: 'round', center: 'round' }), txt('round', 6, 80, 80),
-      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('empty center', 90, 80, 80, 'center', DARK),
+      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('no center', 90, 80, 80, 'center', DARK),
     ] },
   ]
   return viewsMenu('theme', specs.map((s) => ({ ...s, slots: nav(s.id) })))
@@ -581,7 +581,7 @@ function paginatedMenu() {
     ],
   } }
   // The title is drawn over the items: pictures stay off the rows that hold entries.
-  const elements = banner('Pages: 30 entries, 14 per page')
+  const elements = banner('30 entries, 14 per page')
   const c = compile(elements, CHEST, 'paginated')
   return menu('paginated', {
     title: c.title, layers: c.layers, providers: c.providers, main: 'main',

@@ -127,8 +127,28 @@ object DemoTitles {
             if (type == "text" && '%' !in layer.get("text").asString && ink > layer.get("width").asInt) {
                 problems += "${scope.name}: text $label is $ink px wide, its box ${layer.get("width").asInt} px"
             }
+            if (type == "text" && '%' !in layer.get("text").asString) {
+                val left = element.x + origin
+                frameInnersAround(scope, layer).filter { left < it.first || left + ink > it.second }.forEach {
+                    problems += "${scope.name}: text $label spans x=$left..${left + ink}, past the inside of its nine-patch frame (x=${it.first}..${it.second})"
+                }
+            }
         }
         return problems
+    }
+
+    /** Horizontal inside (x range past the insets) of every nine-patch of [scope] whose box holds the box of [text]. */
+    private fun frameInnersAround(scope: TitleScope, text: JsonObject): List<Pair<Int, Int>> =
+        scope.layers.filter { it.get("type").asString == "ninepatch" && holds(it, text) }.map { frame ->
+            val insets = frame.getAsJsonObject("ninePatchInsets")
+            val x = frame.get("x").asInt
+            (x + insets.get("left").asInt) to (x + frame.get("width").asInt - insets.get("right").asInt)
+        }
+
+    private fun holds(outer: JsonObject, inner: JsonObject): Boolean {
+        fun edge(layer: JsonObject, name: String) = layer.get(name).asInt
+        return edge(outer, "x") <= edge(inner, "x") && edge(inner, "x") + edge(inner, "width") <= edge(outer, "x") + edge(outer, "width") &&
+            edge(outer, "y") <= edge(inner, "y") && edge(inner, "y") + edge(inner, "height") <= edge(outer, "y") + edge(outer, "height")
     }
 
     private fun kindMatches(type: String, font: Key) = when (type) {

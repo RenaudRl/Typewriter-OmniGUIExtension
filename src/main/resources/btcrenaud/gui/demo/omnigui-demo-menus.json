@@ -2126,7 +2126,7 @@
    {
     "id": "ninepatch",
     "name": "Nine-patch sizes",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: three sizes</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󺌼</font></color><shift:-37><gui_line:-12:center:36:minecraft:default><color:#FFFFFF>36x18</color></gui_line><shift:42><color:#FFFFFF><font:gui:ascent_neg7>󺶱</font></color><shift:-73><gui_line:-21:center:72:minecraft:default><color:#FFFFFF>72x36</color></gui_line><shift:-42><color:#FFFFFF><font:gui:ascent_neg47>󽌅</font></color><shift:-161><gui_line:-63:center:160:minecraft:default><color:#FFFFFF>160 x 40, margins of 4 px</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: three sizes</color></gui_line><color:#FFFFFF><font:gui:ascent_neg7>󺌼</font></color><shift:-37><gui_line:-12:center:36:minecraft:default><color:#FFFFFF>small</color></gui_line><shift:42><color:#FFFFFF><font:gui:ascent_neg7>󺶱</font></color><shift:-73><gui_line:-21:center:72:minecraft:default><color:#FFFFFF>72x36</color></gui_line><shift:-42><color:#FFFFFF><font:gui:ascent_neg47>󽌅</font></color><shift:-161><gui_line:-63:center:160:minecraft:default><color:#FFFFFF>160 x 40, margins of 4 px</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "ninepatch_content"
@@ -2136,7 +2136,7 @@
    {
     "id": "modes",
     "name": "Nine-patch modes",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge, center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󷿤</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󵼱</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󿲨</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󳭫</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#404040>empty center</color></gui_line><shift:-82>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge, center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󷿤</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󵼱</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󿲨</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󳭫</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#404040>no center</color></gui_line><shift:-82>",
     "parentId": "",
     "frames": {
      "content": "modes_content"
@@ -2461,7 +2461,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "36x18",
+    "text": "small",
     "color": "#FFFFFF",
     "textFont": "minecraft:default",
     "viewId": "ninepatch"
@@ -2750,7 +2750,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "empty center",
+    "text": "no center",
     "color": "#404040",
     "textFont": "minecraft:default",
     "viewId": "modes"
@@ -9879,7 +9879,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<color:#FFFFFF><font:gui:ascent_neg6>󴎙</font></color><shift:-161><gui_line:-10:center:160:minecraft:default><color:#FFFFFF>Pages: 30 entries, 14 per page</color></gui_line>",
+  "title": "<color:#FFFFFF><font:gui:ascent_neg6>󴎙</font></color><shift:-161><gui_line:-10:center:160:minecraft:default><color:#FFFFFF>30 entries, 14 per page</color></gui_line>",
   "mainLayoutId": "main",
   "layoutPool": [
    {
@@ -10708,7 +10708,7 @@
     "children": [],
     "lockToViewport": false,
     "opacity": 1,
-    "text": "Pages: 30 entries, 14 per page",
+    "text": "30 entries, 14 per page",
     "color": "#FFFFFF",
     "textFont": "minecraft:default"
    }

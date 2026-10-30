@@ -9,8 +9,17 @@
   advances by 1 px where the server measured 4 (the first provider that defines a character wins). The `space` provider
   now comes first, as in the client's `minecraft:default`; the pack built at the next load or publish carries it.
 
+### Fixed (scrollable layouts)
+
+- The default arrow of a `scrollable` layout whose content fills the whole menu is no longer hidden. The arrow gave way
+  to every slot on its cell, its own content included, so the "up" arrow at the top right never showed once the content
+  had scrolled. It now covers the content of its own layout (that cell is shown one scroll step earlier or later) and
+  still gives way to a slot of another layout (button, decoration).
+
 ### Changed (demo)
 
+- Three demo texts that ran past the inside of their nine-patch frame are shortened (`small`, `no center`,
+  `30 entries, 14 per page`), and the title layout test now fails on such a text.
 - The demo draws three more pictures in code (`demo_frame`, `demo_map`, `demo_skill_tree`, written next to the theme
   textures): the nine-patch modes use a patterned frame, the scrolling viewport shows a sea chart, the viewport-in-views
   menu has a skill tree tab and a map tab, each keeping its scroll. The placeholders menu shows the server time
