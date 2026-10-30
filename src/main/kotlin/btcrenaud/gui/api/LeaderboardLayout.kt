@@ -9,10 +9,11 @@ import com.typewritermc.core.interaction.InteractionContext
 import com.typewritermc.core.utils.point.World
 import com.typewritermc.engine.paper.entry.entries.GroupId
 import com.typewritermc.engine.paper.entry.entries.ReadableFactEntry
-import com.typewritermc.engine.paper.utils.asMini
 import com.typewritermc.engine.paper.utils.item.Item
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
-import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -264,8 +265,12 @@ class LeaderboardLayout(
         val safeStack = stack.takeUnless { it.type.isAir } ?: ItemStack(Material.PAPER)
         val meta = safeStack.itemMeta ?: return safeStack
         val tokens = row.tokens(rank)
-        meta.displayName(entry.rowName.get(subject, context).replaceTokens(tokens).asMini().decoration(TextDecoration.ITALIC, false))
-        val lore = entry.rowLore.map { it.get(subject, context).replaceTokens(tokens).asMini().decoration(TextDecoration.ITALIC, false) }
+        fun text(template: String): Component {
+            val (body, resolvers) = rowTemplate(template, tokens)
+            return GuiText.parseWith(body, subject, resolvers).decoration(TextDecoration.ITALIC, false)
+        }
+        meta.displayName(text(entry.rowName.get(subject, context)))
+        val lore = entry.rowLore.map { text(it.get(subject, context)) }
         if (lore.isNotEmpty()) meta.lore(lore)
         safeStack.itemMeta = meta
         return safeStack
@@ -294,27 +299,37 @@ internal fun LeaderboardSourceRow.toRow(): LeaderboardRow = LeaderboardRow(
     values = values,
 )
 
-private fun escapeMini(text: String): String = MiniMessage.miniMessage().escapeTags(text)
-
 /**
- * The tokens of a displayed row. The texts of a source come from its data, possibly typed by players (names, profile labels): they are
- * escaped here so that no tag in them can restyle the menu, whatever the source did.
+ * The tokens of a displayed row, as plain text. Their values come from player data (names, profile labels of a source, a world name),
+ * so they are never read as MiniMessage: [rowTemplate] hands each one to the render as a literal.
  */
 internal fun LeaderboardRow.tokens(rank: Int): Map<String, String> = buildMap {
-    val text: (String) -> String = if (key is LeaderboardRowKey.Source) ::escapeMini else { plain -> plain }
     put("{rank}", rank.toString())
-    put("{name}", text(name))
-    put("{score}", text(scoreText))
+    put("{name}", name)
+    put("{score}", scoreText)
     put("{score_raw}", score.toString())
     put("{group}", groupId?.id.orEmpty())
     put("{world}", world?.let { it.displayTokenName() }.orEmpty())
     factScores.forEach { (factId, value) -> put("{score_$factId}", value.toString()) }
     // Explicit receiver: inside buildMap a bare `values` is the map being built.
-    this@tokens.values.forEach { (valueKey, value) -> put("{value_$valueKey}", text(value)) }
+    this@tokens.values.forEach { (valueKey, value) -> put("{value_$valueKey}", value) }
 }
 
 private fun World.displayTokenName(): String = runCatching {
     Bukkit.getWorld(UUID.fromString(identifier))?.name
 }.getOrNull() ?: identifier
 
-private fun String.replaceTokens(tokens: Map<String, String>): String = tokens.entries.fold(this) { value, (token, replacement) -> value.replace(token, replacement) }
+/**
+ * [template] with each `{token}` it uses swapped for a `<gui_row_N>` tag, and the resolvers that give those tags their value as literal
+ * text (never MiniMessage). The author's own tags stay interpreted.
+ */
+internal fun rowTemplate(template: String, tokens: Map<String, String>): Pair<String, List<TagResolver>> {
+    val resolvers = mutableListOf<TagResolver>()
+    val body = tokens.entries.fold(template) { text, (token, value) ->
+        if (!text.contains(token)) return@fold text
+        val tag = "gui_row_${resolvers.size}"
+        resolvers += Placeholder.unparsed(tag, value)
+        text.replace(token, "<$tag>")
+    }
+    return body to resolvers
+}

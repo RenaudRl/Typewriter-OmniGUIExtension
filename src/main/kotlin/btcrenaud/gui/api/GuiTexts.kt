@@ -3,8 +3,6 @@ package btcrenaud.gui.api
 import btcrenaud.gui.entries.GuiSettingEntry
 import btcrenaud.gui.entries.GuiTextSettings
 import com.typewritermc.core.entries.Query
-import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
-import com.typewritermc.engine.paper.utils.asMini
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 
@@ -45,5 +43,6 @@ object GuiTexts {
             ),
         )
 
-    private fun render(player: Player, text: String): Component = text.parsePlaceholders(player).asMini()
+    /** Placeholder values stay literal text ([GuiText]): a profile name must not restyle a button. */
+    private fun render(player: Player, text: String): Component = GuiText.parse(text, player)
 }

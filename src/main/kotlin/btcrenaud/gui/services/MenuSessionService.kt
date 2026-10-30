@@ -26,7 +26,6 @@ import com.typewritermc.engine.paper.entry.TriggerableEntry
 import com.typewritermc.core.entries.Ref
 import com.typewritermc.engine.paper.interaction.PlayerSessionManager
 import com.typewritermc.engine.paper.facts.FactDatabase
-import com.typewritermc.engine.paper.utils.asMini
 import com.typewritermc.engine.paper.utils.Sound as EngineSound
 import org.koin.java.KoinJavaComponent.get
 import io.papermc.paper.dialog.Dialog
@@ -69,6 +68,10 @@ object MenuSessionService : Listener {
     private fun isCustomCommand(cmd: String): Boolean {
         return customCommandHandlers.keys.any { cmd.startsWith(it) }
     }
+
+    /** True when [template] ends up in the console (not a `gui:` or custom-handler command): see [CommandPlaceholders]. */
+    internal fun runsAsConsoleCommand(template: String): Boolean =
+        !template.startsWith("gui:") && !isCustomCommand(template)
 
     /**
      * Register a custom command handler for a specific prefix.
@@ -1113,8 +1116,8 @@ object MenuSessionService : Listener {
     }
 
     private fun showInputDialog(player: Player, session: ActiveSession, data: InputData) {
-        val title = data.title.get(player, context()).asMini()
-        val placeholder = data.placeholder.get(player, context()).asMini()
+        val title = GuiText.parse(data.title.get(player, context()), player)
+        val placeholder = GuiText.parse(data.placeholder.get(player, context()), player)
         
         val dialog = Dialog.create { builder ->
             val instances = DialogInstancesProvider.instance()

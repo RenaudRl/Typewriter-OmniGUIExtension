@@ -28,11 +28,15 @@ import org.bukkit.entity.Player
 object GuiText {
 
     /** Title, book page: the template as is. */
-    fun parse(template: String, viewer: Pointered?): Component {
+    fun parse(template: String, viewer: Pointered?): Component = parseWith(template, viewer, emptyList())
+
+    /** [parse] with [extra] resolvers (internal tokens whose values must stay literal, see `LeaderboardText`). */
+    internal fun parseWith(template: String, viewer: Pointered?, extra: List<TagResolver>): Component {
         val player = viewer as? Player
         val audience = viewer as? Audience
         return parse(template, player?.let { p -> { token: String -> token.parsePlaceholders(p) } }) { body, resolvers ->
-            if (audience != null) body.asMiniWithResolvers(audience, *resolvers) else body.asMiniWithResolvers(*resolvers)
+            val all = (resolvers.toList() + extra).toTypedArray()
+            if (audience != null) body.asMiniWithResolvers(audience, *all) else body.asMiniWithResolvers(*all)
         }
     }
 
@@ -91,7 +95,7 @@ object GuiText {
     fun resolvers(): List<TagResolver> = GuiTitleTags.resolvers()
 
     /** As wide as PlaceholderAPI's own (`%[^%]+%`, so `%some placeholder%` resolves), minus what could open or close a tag. */
-    private val PLACEHOLDER = Regex("%[^%<>\\r\\n]+%")
+    internal val PLACEHOLDER = Regex("%[^%<>\\r\\n]+%")
 
     /** What a value may hold where it lands in a tag argument (`<color:%x%>`): a word, a hex colour, a number. */
     private val TAG_ARGUMENT_VALUE = Regex("^[A-Za-z0-9#_.+-]*$")

@@ -9,7 +9,6 @@ import com.typewritermc.core.interaction.InteractionContext
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.Material
-import com.typewritermc.engine.paper.utils.asMini
 import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
 
 object LayoutParser {
@@ -107,7 +106,7 @@ object LayoutParser {
             ?.takeUnless { it == Item.Empty }
             ?.build(player, context)?.clone()?.takeUnless { it.type.isAir }
             ?: ItemStack(Material.ARROW)
-        stack.editMeta { it.displayName(spec.name.asMiniItem()) }
+        stack.editMeta { it.displayName(GuiText.item(spec.name, player)) }
         return GuiSlot(
             x = spec.x,
             y = spec.y,

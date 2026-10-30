@@ -1,6 +1,8 @@
 package btcrenaud.gui.api
 
 import btcrenaud.gui.entries.LeaderboardSourceRow
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import java.util.UUID
@@ -63,18 +65,47 @@ class LeaderboardSourceTest {
         assertEquals("01:23", tokens["{value_best}"])
     }
 
+    /** The path of a row text: tokens as literals, then the GuiText render (OmniGUI tags registered). */
+    private fun rendered(template: String, tokens: Map<String, String>): Component {
+        val (body, extra) = rowTemplate(template, tokens)
+        return GuiText.parse(body, null) { text, resolvers -> MiniMessage.miniMessage().deserialize(text, *(resolvers.toList() + extra).toTypedArray()) }
+    }
+
+    private fun fonts(component: Component): Int =
+        (if (component.font() != null) 1 else 0) + component.children().sumOf(::fonts)
+
+    private fun styled(component: Component): Boolean =
+        component.color() != null || component.decorations().values.any { it == TextDecoration.State.TRUE } ||
+            component.children().any(::styled)
+
     @Test
-    fun `a name, a score text and values cannot inject MiniMessage tags`() {
+    fun `a name, a score text and values are literal text in a row, whatever tags they carry`() {
         val tokens = LeaderboardService.rowsFromSource("test") {
-            listOf(row("a", "<rainbow>Eve", 1, scoreText = "<obf>9", values = mapOf("label" to "<font:x>big</font>")))
+            listOf(row("a", "<shift:-300>Eve", 1, scoreText = "<red>9", values = mapOf("label" to "<font:x>big</font>")))
         }.single().tokens(1)
 
-        val plain = PlainTextComponentSerializer.plainText()
-        val mini = MiniMessage.miniMessage()
-        assertEquals("<rainbow>Eve", plain.serialize(mini.deserialize(tokens.getValue("{name}"))))
-        assertEquals("<obf>9", plain.serialize(mini.deserialize(tokens.getValue("{score}"))))
-        assertEquals("<font:x>big</font>", plain.serialize(mini.deserialize(tokens.getValue("{value_label}"))))
-        assertEquals("1", tokens["{score_raw}"])
+        val component = rendered("{name} {score} {value_label}", tokens)
+
+        assertEquals("<shift:-300>Eve <red>9 <font:x>big</font>", PlainTextComponentSerializer.plainText().serialize(component))
+        assertEquals(0, fonts(component), "no shift, no font")
+        assertEquals(false, styled(component))
+    }
+
+    @Test
+    fun `a token that holds a click tag runs nothing`() {
+        val component = rendered("{world}", mapOf("{world}" to "<click:run_command:'/op x'>w"))
+
+        assertEquals(null, component.clickEvent())
+        assertEquals("<click:run_command:'/op x'>w", PlainTextComponentSerializer.plainText().serialize(component))
+    }
+
+    @Test
+    fun `the tags the author wrote in a row template stay interpreted`() {
+        val component = rendered("<red>{name}</red><shift:-300>{rank}", mapOf("{name}" to "Eve", "{rank}" to "3"))
+
+        assertEquals(true, styled(component), "the author's <red> colours the name")
+        assertEquals(true, fonts(component) > 0, "the author's <shift> still shifts")
+        assertEquals(true, PlainTextComponentSerializer.plainText().serialize(component).let { "Eve" in it && "3" in it })
     }
 
     @Test
@@ -86,11 +117,11 @@ class LeaderboardSourceTest {
     }
 
     @Test
-    fun `escaping happens when a row is shown, so a row cut by the limit is never escaped`() {
+    fun `the ranking and the tokens both work on the plain text`() {
         val ranked = rank(listOf(row("a", "<red>a", 3), row("b", "<red>b", 2)), LeaderboardOrder.DESCENDING, limit = 1)
 
-        assertEquals(listOf("<red>a"), ranked.map { it.name }, "the ranking works on the plain text")
-        assertEquals("\\<red>a", ranked.single().tokens(1)["{name}"], "the displayed row is escaped")
+        assertEquals(listOf("<red>a"), ranked.map { it.name })
+        assertEquals("<red>a", ranked.single().tokens(1)["{name}"], "escaping is the render's job, not the token's")
     }
 
     @Test

@@ -21,8 +21,6 @@ import com.typewritermc.engine.paper.entry.entries.Var
 import com.typewritermc.core.interaction.InteractionContext
 import com.typewritermc.engine.paper.entry.matches
 import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
-import com.typewritermc.engine.paper.utils.asMini
-import com.typewritermc.engine.paper.utils.asMiniWithResolvers
 import io.papermc.paper.inventory.ItemRarity
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
@@ -365,6 +363,32 @@ object GuiSlotBuilder {
             repeatY = data.repeatY,
         )
 
+    private val commandLogger = Logger.getLogger("Typewriter-OmniGUIExtension")
+    private val refusedCommands = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * The commands of [interaction] with their placeholders filled ([btcrenaud.gui.api.CommandPlaceholders]).
+     * A command whose value is refused is left out, the others of the click still run; the warning
+     * names the placeholder (never its value) once per command.
+     */
+    private fun resolveCommands(player: Player, context: InteractionContext, data: GuiItemData, interaction: InteractionData): MutableList<String> {
+        val commands = mutableListOf<String>()
+        for (template in interaction.commands.map { it.get(player, context) }) {
+            val console = btcrenaud.gui.services.MenuSessionService.runsAsConsoleCommand(template)
+            when (val result = btcrenaud.gui.api.CommandPlaceholders.resolve(template, console) { it.parsePlaceholders(player) }) {
+                is btcrenaud.gui.api.CommandPlaceholders.Result.Resolved -> commands += result.command
+                is btcrenaud.gui.api.CommandPlaceholders.Result.Refused ->
+                    if (refusedCommands.add("$template|${result.placeholder}")) {
+                        commandLogger.warning(
+                            "[OmniGUI] Command '$template' (item at x=${data.x}, y=${data.y}) was not run: the value of " +
+                                "${result.placeholder} holds a space or one of @ ; \" ' \\ { } [ ] § & and the console would read it as more command."
+                        )
+                    }
+            }
+        }
+        return commands
+    }
+
     fun build(
         player: Player,
         context: InteractionContext,
@@ -412,7 +436,7 @@ object GuiSlotBuilder {
             // slot must then still do what the author configured. Dropping them here turned every
             // mistyped buttonType into a dead item that clicks in silence, with no console error.
             val taggedInteractions = data.interactionList.associate { interactionData ->
-                val cmds = interactionData.commands.map { it.get(player, context).parsePlaceholders(player) }.toMutableList()
+                val cmds = resolveCommands(player, context, data, interactionData)
                 if (interactionData.closeMenu) cmds.add("gui:close")
                 if (interactionData.executeReturn) cmds.add("gui:back")
                 interactionData.type to btcrenaud.gui.api.GuiSlotInteraction(
@@ -470,7 +494,7 @@ object GuiSlotBuilder {
         val liveDraw = btcrenaud.gui.api.SlotRoll.LiveDraw<org.bukkit.inventory.ItemStack>(data.rollPerSlot)
 
         val allInteractions = data.interactionList.associate { interactionData ->
-            val cmds = interactionData.commands.map { it.get(player, context).parsePlaceholders(player) }.toMutableList()
+            val cmds = resolveCommands(player, context, data, interactionData)
             if (interactionData.closeMenu) cmds.add("gui:close")
             if (interactionData.executeReturn) cmds.add("gui:back")
             interactionData.type to btcrenaud.gui.api.GuiSlotInteraction(
@@ -981,26 +1005,8 @@ internal class EntryTitle(val raw: String?, val component: Component?)
 internal fun entryTitle(template: String, parse: (String) -> Component): EntryTitle =
     if (template.isEmpty()) EntryTitle(null, null) else EntryTitle(template, parse(template))
 
-/**
- * Parses a MiniMessage string with the GUI tags (`<shift>`, `<gui_line>`, `<gui_viewport>`).
- *
- * The resolvers come from [btcrenaud.gui.resourcepack.font.GuiTitleTags]: `<shift:N>` is resolved by
- * the extension's own Magic Digit font, so a compiled title keeps its alignment whatever pack
- * plugin the server runs.
- */
-private fun String.asMiniCE(): net.kyori.adventure.text.Component =
-    asMiniWithResolvers(*btcrenaud.gui.resourcepack.font.GuiTitleTags.resolvers().toTypedArray())
-
 /** The `gui_settings` default sounds; none when the entry does not exist or cannot be read. */
 private fun globalAudioDefaults(): btcrenaud.gui.api.MenuAudioConfig =
     runCatching {
         com.typewritermc.core.entries.Query.find<btcrenaud.gui.entries.GuiSettingEntry>().firstOrNull()?.audioDefaults
     }.getOrNull() ?: btcrenaud.gui.api.MenuAudioConfig()
-
-/**
- * Item name / lore variant of [asMiniCE]. Minecraft forces custom item text to italic by
- * default; here we render it upright by default so menus look clean. Authors who *want*
- * italic simply add the `<italic>` MiniMessage tag, which wins over this root default.
- */
-internal fun String.asMiniItem(): net.kyori.adventure.text.Component =
-    asMiniCE().decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
