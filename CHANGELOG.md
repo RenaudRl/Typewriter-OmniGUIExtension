@@ -20,6 +20,7 @@
 
 - Three demo texts that ran past the inside of their nine-patch frame are shortened (`small`, `no center`,
   `30 entries, 14 per page`), and the title layout test now fails on such a text.
+- The demo's `button_hover` label is dark and its `no center` label white, so both pass the 4.5:1 contrast check.
 - The demo draws three more pictures in code (`demo_frame`, `demo_map`, `demo_skill_tree`, written next to the theme
   textures): the nine-patch modes use a patterned frame, the scrolling viewport shows a sea chart, the viewport-in-views
   menu has a skill tree tab and a map tab, each keeping its scroll. The placeholders menu shows the server time

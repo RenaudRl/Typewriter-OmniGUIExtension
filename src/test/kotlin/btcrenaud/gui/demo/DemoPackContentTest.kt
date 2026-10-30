@@ -13,6 +13,8 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -198,6 +200,27 @@ class DemoPackContentTest {
                 .map { "${menu.id()}: ${it.code} ${it.message}" }
         }
         assertEquals(emptyList(), warnings)
+    }
+
+    @Test
+    fun `no shipped menu raises a text contrast warning on the Vanilla theme textures`() {
+        EngineLoggerStub.install()
+        val byId = entries.associateBy { it.id() }
+        val textures = VanillaTheme.images().mapValues { (_, image) ->
+            ByteArrayOutputStream().use { out -> ImageIO.write(image, "PNG", out); out.toByteArray() }
+        }
+        val previous = MenuValidationService.textureLoader
+        MenuValidationService.textureLoader = { id -> textures[id.removePrefix("standalone:")] }
+        try {
+            val warnings = menus.flatMap { menu ->
+                MenuValidationService.validate(menu, byId::get).issues
+                    .filter { it.code == "text.contrast.low" }
+                    .map { "${menu.id()}: ${it.message}" }
+            }
+            assertEquals(emptyList(), warnings)
+        } finally {
+            MenuValidationService.textureLoader = previous
+        }
     }
 
     /** [provider] read the way the pack reads it (escaped character decoded). */

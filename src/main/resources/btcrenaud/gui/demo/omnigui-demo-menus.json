@@ -1127,7 +1127,7 @@
   "containerType": "CHEST_6_ROW",
   "guiType": "CUSTOM",
   "size": "SIZE_54",
-  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
+  "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#101010>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
   "mainLayoutId": "root",
   "layoutPool": [
    {
@@ -2096,7 +2096,7 @@
    {
     "id": "buttons",
     "name": "Buttons",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#FFFFFF>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Theme: buttons and small pieces</color></gui_line><shift:-8><color:#FFFFFF><font:gui:ascent_neg7></font></color><shift:-177><gui_line:-12:center:176:minecraft:default><color:#FFFFFF>button_default 176 x 18</color></gui_line><color:#FFFFFF><font:gui:ascent_neg29></font></color><shift:-177><gui_line:-34:center:176:minecraft:default><color:#101010>button_hover 176 x 18</color></gui_line><shift:8><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:5><color:#FFFFFF><font:gui:ascent_neg53></font></color><shift:-62><gui_line:-75:left:160:minecraft:default><color:#404040>Arrows and slot highlight</color></gui_line>",
     "parentId": "",
     "frames": {
      "content": "buttons_content"
@@ -2136,7 +2136,7 @@
    {
     "id": "modes",
     "name": "Nine-patch modes",
-    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge, center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󷿤</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󵼱</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󿲨</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󳭫</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#404040>no center</color></gui_line><shift:-82>",
+    "title": "<gui_line:7:left:160:minecraft:default><color:#404040>Nine-patch: edge, center modes</color></gui_line><shift:-2><color:#FFFFFF><font:gui:ascent_neg7>󷿤</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>stretch</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg7>󵼱</font></color><shift:-81><gui_line:-23:center:80:minecraft:default><color:#FFFFFF>repeat</color></gui_line><shift:-84><color:#FFFFFF><font:gui:ascent_neg51>󿲨</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>round</color></gui_line><shift:84><color:#FFFFFF><font:gui:ascent_neg51>󳭫</font></color><shift:-81><gui_line:-67:center:80:minecraft:default><color:#FFFFFF>no center</color></gui_line><shift:-82>",
     "parentId": "",
     "frames": {
      "content": "modes_content"
@@ -2237,7 +2237,7 @@
     "lockToViewport": false,
     "opacity": 1,
     "text": "button_hover 176 x 18",
-    "color": "#FFFFFF",
+    "color": "#101010",
     "textFont": "minecraft:default",
     "viewId": "buttons"
    },
@@ -2751,7 +2751,7 @@
     "lockToViewport": false,
     "opacity": 1,
     "text": "no center",
-    "color": "#404040",
+    "color": "#FFFFFF",
     "textFont": "minecraft:default",
     "viewId": "modes"
    }

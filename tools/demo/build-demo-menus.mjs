@@ -330,7 +330,7 @@ function themeMenu() {
     { id: 'buttons', name: 'Buttons', elements: [
       heading('Theme: buttons and small pieces'),
       img('button_default', 0, 20), txt('button_default 176 x 18', 0, 25, 176),
-      img('button_hover', 0, 42), txt('button_hover 176 x 18', 0, 47, 176),
+      img('button_hover', 0, 42), txt('button_hover 176 x 18', 0, 47, 176, 'center', '#101010'),
       img('scroll_up', 8, 66), img('scroll_down', 30, 66), img('slot_highlight', 52, 66),
       txt('Arrows and slot highlight', 8, 88, 160, 'left', DARK),
     ] },
@@ -354,7 +354,7 @@ function themeMenu() {
       np('demo_frame', 6, 20, 80, 40, { ins: 8 }), txt('stretch', 6, 36, 80),
       np('demo_frame', 90, 20, 80, 40, { ins: 8, edge: 'repeat', center: 'repeat' }), txt('repeat', 90, 36, 80),
       np('demo_frame', 6, 64, 80, 40, { ins: 8, edge: 'round', center: 'round' }), txt('round', 6, 80, 80),
-      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('no center', 90, 80, 80, 'center', DARK),
+      np('demo_frame', 90, 64, 80, 40, { ins: 8, center: 'none' }), txt('no center', 90, 80, 80, 'center', WHITE),
     ] },
   ]
   return viewsMenu('theme', specs.map((s) => ({ ...s, slots: nav(s.id) })))
