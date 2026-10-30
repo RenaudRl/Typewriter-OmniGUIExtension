@@ -41,6 +41,11 @@ Detail:
   unfilled nine-patch centre (`ninePatchCenterMode` none, or fill off) as that background, and no longer skips a layer
   that is only partly transparent (the former 50 % coverage rule is removed).
 
+### Fixed (menu items)
+
+- Items without an explicit rarity no longer break menu building (`We don't have rarity!`). A button name now reads the
+  rarity from the item's data component, which carries the default of its type.
+
 ### Changed (demo)
 
 - Three demo texts that ran past the inside of their nine-patch frame are shortened (`small`, `no center`,

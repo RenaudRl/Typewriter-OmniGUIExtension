@@ -21,10 +21,10 @@ import com.typewritermc.engine.paper.entry.entries.Var
 import com.typewritermc.core.interaction.InteractionContext
 import com.typewritermc.engine.paper.entry.matches
 import com.typewritermc.engine.paper.extensions.placeholderapi.parsePlaceholders
-import io.papermc.paper.inventory.ItemRarity
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemRarity
 import org.bukkit.inventory.MerchantRecipe
 import java.util.logging.Logger
 
@@ -420,7 +420,7 @@ object GuiSlotBuilder {
                     val name = GuiText.item(it, player)
                     // A name with no colour of its own takes the configured button colour (gui_config.buttonText); an item
                     // that is rarer than common already carries its vanilla rarity colour, kept unless an override asks otherwise.
-                    val rarityColoured = stack.rarity != ItemRarity.COMMON
+                    val rarityColoured = stack.effectiveRarity() != ItemRarity.COMMON
                     meta.displayName(configuredButtonText().styleName(name, effectiveButtonType, rarityColoured))
                 }
                 data.lore.map { GuiText.item(it.get(player, context), player) }
