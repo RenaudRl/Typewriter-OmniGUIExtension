@@ -217,6 +217,22 @@ stored is dropped at the player's location on Escape, a real close, or disconnec
 transitions do not trigger the drop. A `SHIFT_RIGHT` with an item on the cursor deposits the
 compatible stack; with an empty cursor it keeps the take-stack behavior.
 
+## Placeholders in texts and commands
+
+**Texts** (title, item name and lore, book page, dialog buttons, leaderboard rows): the tags you write
+(`<red>`, `<shift:-300>`, `<gui_line>`) are interpreted; the VALUE of a PlaceholderAPI placeholder or of a
+leaderboard token (`{name}`, `{value_x}`) is inserted as plain text and is never read as MiniMessage. A prefix
+`<shift:-300>` or `<click:run_command:...>` therefore shows as typed. `&` codes, `&#rrggbb` and `§` codes of a
+placeholder value are still honoured. A packet plugin that rewrites item or title text afterwards (CraftEngine
+interception, see above) can still read tags in the final text: OmniGUI cannot prevent that.
+
+**Button commands** (`commands` of an interaction) are run by the console. Each `%placeholder%` is filled one at a time;
+your command text is never changed. In every value, line breaks and control characters are removed. If a value
+holds a space or one of `@ ; " ' \ { } [ ] § &`, the command is NOT run (the other actions of the click still
+are) and the console shows one warning naming the placeholder. A vanilla name (`A-Z a-z 0-9 _`) always passes. A
+command run as the player (none today) would take the value as is, after the line-break rule. `gui:` commands and
+commands of a registered handler are not sent to the console and are not checked.
+
 ## Fact leaderboards
 
 Create one `gui_leaderboard` entry and reference it from a `leaderboard` layout in an `open_gui`

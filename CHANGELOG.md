@@ -20,6 +20,17 @@
   key used to stay literal, so every player shared one storage. Items stored before under the literal key stay in the
   artifact but are no longer shown.
 
+### Fixed (bench pass F)
+
+- Every menu text now takes a PlaceholderAPI value or a leaderboard token as plain text, never as MiniMessage: the
+  dialog buttons and storage progress line (`GuiTexts`), the default scroll arrow name, the anvil input title and
+  placeholder, and the leaderboard row names and lore (`{name}`, `{score}`, `{value_x}`...: they were escaped and then
+  parsed, they are now inserted as literals). The tags the author wrote keep working. A test now fails if a source
+  outside `GuiText` reads MiniMessage text again.
+- Button commands: each `%placeholder%` is filled on its own; line breaks and control characters are removed from the
+  value, and a console command whose value holds a space or one of `@ ; " ' \ { } [ ] § &` is not run (one warning
+  names the placeholder; the other actions of the click run). See the README, "Placeholders in texts and commands".
+
 ### Fixed (bench pass E)
 
 - A menu plays its sounds (open, close, click, scroll): the key sent to the player was the text of the sound id
