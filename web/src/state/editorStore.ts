@@ -53,6 +53,7 @@ import {
 } from '../protocol/messages'
 import { wsClient, type ConnectionStatus } from '../net/wsClient'
 import { isPublicProfile } from '../net/health'
+import { closeSession } from '../net/session'
 import { newMenuId } from '../model/menuId'
 import { describeError, failureOf, ui } from '../net/text'
 
@@ -189,6 +190,11 @@ export interface EditorState {
 
   // Actions — data
   bootstrap: () => void
+  /**
+   * « Sign out » de cette page : ferme la session sur le serveur, passe à l'écran de connexion et oublie ce que la
+   * session avait chargé (menus, documents, images). Une session expirée, elle, garde le travail à l'écran.
+   */
+  signOut: () => Promise<void>
   loadMenus: () => Promise<void>
   loadAssets: () => Promise<void>
   selectMenu: (pageId: string, entryId: string) => void
@@ -417,6 +423,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (parsed.success) {
           set({ assets: buildRegistry(parsed.data), assetsLoaded: true })
         }
+        // Also pushed after the pack plugin rebuilt its pack (`/iazip`): the vanilla textures it repaints may have changed.
+        void get().loadVanillaOverrides()
       })
       wsClient.on('resourcePackStatus', (data) => {
         if (typeof data !== 'object' || data === null) return
@@ -425,6 +433,30 @@ export const useEditorStore = create<EditorState>((set, get) => {
         set({ resourcePackStatus: { player: event.player, status: event.status } })
       })
       wsClient.connect()
+    },
+
+    signOut: async () => {
+      await closeSession()
+      wsClient.sessionExpired()
+      set({
+        pages: [],
+        menuAliases: {},
+        menusError: null,
+        selectedMenu: null,
+        entrySchema: null,
+        docs: {},
+        selectedLayerId: null,
+        selectedPoolItemId: null,
+        selectedLayoutId: null,
+        navigationStack: [],
+        migrationReport: null,
+        liveCompile: null,
+        liveViewCompiles: {},
+        saveError: null,
+        assets: EMPTY_REGISTRY,
+        assetsLoaded: false,
+        vanillaOverrides: {},
+      })
     },
 
     loadMenus: async () => {
@@ -492,7 +524,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
         inheritedOwners: Record<string, string> = {},
       ): MenuDoc => {
         const layers = parseLayers(rawLayers)
-        const pool = ensureEditorIds(parsePool(rawPool))
+        // Opening writes nothing: the missing editorIds are given here, the baseline stays the staged pool, so the
+        // first save writes them with the edit (and its `test` guards match the server).
+        const baselinePool = parsePool(rawPool)
+        const pool = ensureEditorIds(baselinePool)
+        // Ids alone are not a migration to ask for: they are given above, without a click.
+        const legacy = migrationReason === 'missingIds' ? null : migrationReason
         return {
           inheritedPool,
           inheritedOwners,
@@ -504,13 +541,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
           layers,
           baselineLayers: layers,
           pool,
-          baselinePool: pool,
+          baselinePool,
           mainLayoutId,
           baselineMainLayoutId: mainLayoutId,
           settings,
           baselineSettings: settings,
-          needsMigration,
-          migrationReason,
+          needsMigration: needsMigration && migrationReason !== 'missingIds',
+          migrationReason: legacy,
           validation,
           states: {},
           baselineStates: {},

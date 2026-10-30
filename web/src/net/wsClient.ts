@@ -48,6 +48,15 @@ class WsClient {
   private awaitingReload = false
   private ownerOfflineFlag = false
   private restartedAfterPublishFlag = false
+  private sessionClosedFlag = false
+
+  /**
+   * True when the server closed this page's session (1008): signed out in another tab, or ended by the host. The
+   * sign-in screen says so, instead of a bare form under a page that seemed connected. Cleared when a socket opens.
+   */
+  get sessionClosed(): boolean {
+    return this.sessionClosedFlag
+  }
 
   /**
    * True when the sign-in state follows a publish started from this page: the host restarted its editor and lost the
@@ -125,6 +134,7 @@ class WsClient {
       this.reconnectAttempt = 0
       this.awaitingReload = false
       this.restartedAfterPublishFlag = false
+      this.sessionClosedFlag = false
       this.ownerOfflineFlag = false
       this.setStatus('connected')
     }
@@ -148,6 +158,7 @@ class WsClient {
       )
       // 1008 = policy violation → invalid token or closed session, don't hammer the server.
       if (event.code === 1008) {
+        this.sessionClosedFlag = !this.awaitingReload
         this.signOutAfterReload()
         return
       }

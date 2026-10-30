@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useEditorStore } from '../state/editorStore'
 import { isPublicProfile, usesSessionAuth } from '../net/health'
 import { ClientJarPanel } from './ClientJarPanel'
-import { closeSession } from '../net/session'
 import { OWNER_OFFLINE_TEXT, ui } from '../net/text'
 import { wsClient } from '../net/wsClient'
 
@@ -41,7 +40,9 @@ export function StatusBar() {
   }
 
   const handleSignOut = () => {
-    void closeSession().then(() => wsClient.sessionExpired())
+    const unsaved = Object.values(useEditorStore.getState().docs).some((doc) => doc.dirty)
+    if (unsaved && !window.confirm('Unsaved changes will be lost. Sign out anyway?')) return
+    void useEditorStore.getState().signOut()
   }
 
   return (

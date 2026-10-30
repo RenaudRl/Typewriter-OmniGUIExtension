@@ -103,6 +103,30 @@ describe('session mode (public profile)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('says the session was closed by the server on a 1008, until a socket opens again', () => {
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+    expect(wsClient.sessionClosed).toBe(false)
+
+    lastSocket().drop(1008)
+
+    expect(statuses.at(-1)).toBe('unauthorized')
+    expect(wsClient.sessionClosed).toBe(true)
+    wsClient.connect()
+    lastSocket().open()
+    expect(wsClient.sessionClosed).toBe(false)
+  })
+
+  it('does not call a sign-out of this page a closed session', () => {
+    setProfile(PUBLIC)
+    wsClient.connect()
+    lastSocket().open()
+    wsClient.sessionExpired()
+    expect(statuses.at(-1)).toBe('unauthorized')
+    expect(wsClient.sessionClosed).toBe(false)
+  })
+
   it('keeps the session on a 1013 close and reconnects only after a pause of at least 5 s', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ capabilities: ['auth.session'], authenticated: true })))
     setProfile(PUBLIC)

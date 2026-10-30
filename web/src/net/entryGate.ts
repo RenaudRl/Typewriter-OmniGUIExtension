@@ -1,8 +1,11 @@
 import { fetchHealth, isPublicProfile, setProfile, usesSessionAuth } from './health'
 import { openSession, takeLinkCode, type SessionOutcome } from './session'
 
-/** Why the sign-in screen shows: a refused sign-in, or the editor having restarted after a publish. */
-export type SignInNotice = Exclude<SessionOutcome, { ok: true }>['reason'] | 'restarted'
+/**
+ * Why the sign-in screen shows: a refused sign-in, the editor having restarted after a publish, or the server having
+ * closed the session of an open page (`closed`).
+ */
+export type SignInNotice = Exclude<SessionOutcome, { ok: true }>['reason'] | 'restarted' | 'closed'
 
 /** Where the page goes after its first look at the server. */
 export type Entry =

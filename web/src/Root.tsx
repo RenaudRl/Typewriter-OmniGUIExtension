@@ -81,7 +81,8 @@ export default function Root() {
     return <LoginScreen key={loginNotice} notice={loginNotice} onSignedIn={() => setEntry({ phase: 'ready' })} />
   }
   // After a publish started from this page the host restarts and forgets every session: say so, rather than a bare form.
-  const notice = wsClient.restartedAfterPublish ? 'restarted' : linkNotice
+  // A session closed by the server (another tab signed out) is said too, not left to a bare form.
+  const notice = wsClient.restartedAfterPublish ? 'restarted' : wsClient.sessionClosed ? 'closed' : linkNotice
   return (
     <>
       <App />

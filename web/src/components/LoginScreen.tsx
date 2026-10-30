@@ -10,6 +10,8 @@ const NOTICES: Record<SignInNotice, string> = {
   unreachable: 'The editor server cannot be reached.',
   failed: 'Sign-in failed.',
   restarted: 'The editor restarted after publishing: run /tw omnigui editor in game for a new link.',
+  closed:
+    'This editor session was closed: signed out in another tab, or ended by the server. Run /tw omnigui editor in game for a new link.',
 }
 
 const NO_NOTICE = 'Run /tw omnigui editor in game and open the link it prints, or enter the access token below.'
