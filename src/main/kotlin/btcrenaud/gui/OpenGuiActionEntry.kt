@@ -601,6 +601,9 @@ private fun mapInteractionKey(key: String): btcrenaud.gui.api.InteractionType {
     }
 }
 
+// The engine only registers its own DataSerializers: the annotation is what makes Gson use this one (old entries
+// stored each sound as a plain string).
+@com.google.gson.annotations.JsonAdapter(btcrenaud.gui.serializers.GuiAudioDataSerializer::class)
 data class GuiAudioData(
     @Help("Sound played when the GUI opens.")
     val onOpen: Sound? = null,

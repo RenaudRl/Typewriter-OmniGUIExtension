@@ -204,6 +204,8 @@ const back = (x, y, target = INDEX, label = 'Back to the index') =>
 const filler = (x, y, count = 1, material = 'GRAY_STAINED_GLASS_PANE') =>
   ({ ...slot(x, y, material, '<dark_gray> '), ...(count > 1 ? { count, direction: 'right' } : {}) })
 const simple = (id, items) => ({ case: 'simple', value: { id, items } })
+// The engine reads a menu sound as a Typewriter `Sound` object, the shape the web editor writes: a bare string fails the entry.
+const menuSound = (id) => ({ soundId: { type: 'default', value: id }, soundSource: { type: 'self' }, track: 'MASTER', volume: 1.0, pitch: 1.0 })
 
 function menu(key, o) {
   const m = {
@@ -472,7 +474,7 @@ function viewportMenu() {
     ]),
     back(8, 5),
   ]
-  return titledMenu('viewport', elements, { pool: [simple('main', slots)], extra: { audio: { onScroll: 'minecraft:item.book.page_turn' } } })
+  return titledMenu('viewport', elements, { pool: [simple('main', slots)], extra: { audio: { onScroll: menuSound('minecraft:item.book.page_turn') } } })
 }
 
 function viewportViewsMenu() {
@@ -631,7 +633,7 @@ function interactionsMenu() {
   return menu('interactions', {
     title: '<dark_gray>Clicks, sounds, permissions and slots',
     pool: [simple('main', slots)],
-    extra: { audio: { onOpen: 'minecraft:block.chest.open', onClose: 'minecraft:block.chest.close', onClick: 'minecraft:ui.button.click' } },
+    extra: { audio: { onOpen: menuSound('minecraft:block.chest.open'), onClose: menuSound('minecraft:block.chest.close'), onClick: menuSound('minecraft:ui.button.click') } },
   })
 }
 

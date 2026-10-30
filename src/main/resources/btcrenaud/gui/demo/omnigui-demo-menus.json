@@ -7727,7 +7727,18 @@
   "autoRefreshTicks": 0,
   "baseMenuId": "",
   "audio": {
-   "onScroll": "minecraft:item.book.page_turn"
+   "onScroll": {
+    "soundId": {
+     "type": "default",
+     "value": "minecraft:item.book.page_turn"
+    },
+    "soundSource": {
+     "type": "self"
+    },
+    "track": "MASTER",
+    "volume": 1,
+    "pitch": 1
+   }
   },
   "_visual_layers": [
    {
@@ -12291,9 +12302,42 @@
   "autoRefreshTicks": 0,
   "baseMenuId": "",
   "audio": {
-   "onOpen": "minecraft:block.chest.open",
-   "onClose": "minecraft:block.chest.close",
-   "onClick": "minecraft:ui.button.click"
+   "onOpen": {
+    "soundId": {
+     "type": "default",
+     "value": "minecraft:block.chest.open"
+    },
+    "soundSource": {
+     "type": "self"
+    },
+    "track": "MASTER",
+    "volume": 1,
+    "pitch": 1
+   },
+   "onClose": {
+    "soundId": {
+     "type": "default",
+     "value": "minecraft:block.chest.close"
+    },
+    "soundSource": {
+     "type": "self"
+    },
+    "track": "MASTER",
+    "volume": 1,
+    "pitch": 1
+   },
+   "onClick": {
+    "soundId": {
+     "type": "default",
+     "value": "minecraft:ui.button.click"
+    },
+    "soundSource": {
+     "type": "self"
+    },
+    "track": "MASTER",
+    "volume": 1,
+    "pitch": 1
+   }
   },
   "_visual_layers": [],
   "_gui_states": {},

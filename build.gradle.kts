@@ -69,6 +69,9 @@ dependencies {
     // Same Paper API the engine is compiled against; it is compile-only in the engine metadata, so absent at test runtime.
     testRuntimeOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation("com.google.code.gson:gson:2.13.1")
+    // The engine's entry Gson (AlgebraicSerializationFactory) reads sealed classes through kotlin-reflect, which the
+    // server provides: DemoPackEngineParseTest parses the demo entries with that Gson.
+    testRuntimeOnly(kotlin("reflect"))
     // Same Adventure line the engine resolves: lets the tests prove that source texts cannot inject tags.
     testImplementation("net.kyori:adventure-text-minimessage:5.1.1")
     testImplementation("net.kyori:adventure-text-serializer-plain:5.1.1")
