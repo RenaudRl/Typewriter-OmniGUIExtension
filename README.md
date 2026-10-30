@@ -39,6 +39,25 @@ without closing the inventory and can optionally participate in the history stac
 The extension is published as module `renaud:GuiAndDialogs`; other extensions (Shops, Quest Codex)
 declare it as a dependency.
 
+### Using CraftEngine
+
+We recommend setting this in CraftEngine's `config.yml`, then restarting:
+
+```yaml
+network:
+  intercept-packets:
+    container: false
+```
+
+With `container: true`, CraftEngine reads `<shift>` and `<image>` tags inside every container title
+after OmniGUI has built it, including text that came from a placeholder. A player whose name, prefix
+or guild name contains `<shift:-300>` could then shift the whole title of a menu. OmniGUI inserts
+placeholder values as plain text, but it cannot stop a later rewrite of the title packet.
+
+OmniGUI titles do not need the interception: its own glyphs and shifts are already in the pack.
+The trade-off is that CraftEngine tags written in the titles of other plugins' menus are no longer
+interpreted.
+
 ## Entries
 
 | Entry | Id | Role |
