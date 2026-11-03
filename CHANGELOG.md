@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22 — 2026-11-04
+
+- Added: `gui_leaderboard` `display: SINGLE_ITEM` shows the whole ranking on one item. Its lore (`summaryLore`) lists
+  one `summaryLine` per ranked row where a line holds only `{rows}`; `summaryName` names the item and `limit` sets the
+  number of lines. `ROWS`, the default, keeps one item per row.
+- Fixed: a `gui_leaderboard` created in the web editor started with empty row texts and a limit of 0; it now starts
+  with the documented defaults.
+- Compatibility: extensions built against 0.21 (Dungeon, Shops, Quest Codex, Numerical Storage) run on 0.22 unchanged.
+
 ## 0.21.1 — 2026-10-31
 
 - Fixed: the web editor failed with `crypto.randomUUID is not a function` when opened over plain HTTP from another
