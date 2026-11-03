@@ -1155,6 +1155,14 @@ public final class btcrenaud/gui/api/LayoutTypeKt {
 	public static synthetic fun applyLayout$default (Lbtcrenaud/gui/api/MenuBuilder;Lbtcrenaud/gui/api/MenuLayoutType;Ljava/util/List;ILjava/lang/String;Lbtcrenaud/gui/api/GuiSlot;Lbtcrenaud/gui/api/GuiSlot;IIILjava/lang/Object;)V
 }
 
+public final class btcrenaud/gui/api/LeaderboardDisplay : java/lang/Enum {
+	public static final field ROWS Lbtcrenaud/gui/api/LeaderboardDisplay;
+	public static final field SINGLE_ITEM Lbtcrenaud/gui/api/LeaderboardDisplay;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lbtcrenaud/gui/api/LeaderboardDisplay;
+	public static fun values ()[Lbtcrenaud/gui/api/LeaderboardDisplay;
+}
+
 public final class btcrenaud/gui/api/LeaderboardLayout : btcrenaud/gui/api/MenuLayout {
 	public fun <init> (Lbtcrenaud/gui/entries/GuiLeaderboardEntry;Lcom/typewritermc/core/interaction/InteractionContext;Ljava/util/List;Lbtcrenaud/gui/api/GuiSlot;Lbtcrenaud/gui/api/GuiSlot;Ljava/lang/String;)V
 	public synthetic fun <init> (Lbtcrenaud/gui/entries/GuiLeaderboardEntry;Lcom/typewritermc/core/interaction/InteractionContext;Ljava/util/List;Lbtcrenaud/gui/api/GuiSlot;Lbtcrenaud/gui/api/GuiSlot;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2607,8 +2615,9 @@ public final class btcrenaud/gui/editor/validation/StartupMenuValidation {
 
 public final class btcrenaud/gui/entries/GuiLeaderboardEntry : com/typewritermc/engine/paper/entry/ManifestEntry {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScope;Lcom/typewritermc/core/entries/Ref;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScoreMode;Lbtcrenaud/gui/api/LeaderboardOrder;IZLcom/typewritermc/engine/paper/entry/entries/Var;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScope;Lcom/typewritermc/core/entries/Ref;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScoreMode;Lbtcrenaud/gui/api/LeaderboardOrder;IZLcom/typewritermc/engine/paper/entry/entries/Var;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScope;Lcom/typewritermc/core/entries/Ref;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScoreMode;Lbtcrenaud/gui/api/LeaderboardOrder;IZLbtcrenaud/gui/api/LeaderboardDisplay;Lcom/typewritermc/engine/paper/entry/entries/Var;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;Lcom/typewritermc/engine/paper/entry/entries/Var;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScope;Lcom/typewritermc/core/entries/Ref;Lcom/typewritermc/core/entries/Ref;Ljava/util/List;Lbtcrenaud/gui/api/LeaderboardScoreMode;Lbtcrenaud/gui/api/LeaderboardOrder;IZLbtcrenaud/gui/api/LeaderboardDisplay;Lcom/typewritermc/engine/paper/entry/entries/Var;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;Lcom/typewritermc/engine/paper/entry/entries/Var;Ljava/util/List;Lcom/typewritermc/engine/paper/entry/entries/Var;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDisplay ()Lbtcrenaud/gui/api/LeaderboardDisplay;
 	public final fun getFacts ()Ljava/util/List;
 	public final fun getGroup ()Lcom/typewritermc/core/entries/Ref;
 	public fun getId ()Ljava/lang/String;
@@ -2623,6 +2632,9 @@ public final class btcrenaud/gui/entries/GuiLeaderboardEntry : com/typewritermc/
 	public final fun getScope ()Lbtcrenaud/gui/api/LeaderboardScope;
 	public final fun getScoreMode ()Lbtcrenaud/gui/api/LeaderboardScoreMode;
 	public final fun getSource ()Lcom/typewritermc/core/entries/Ref;
+	public final fun getSummaryLine ()Lcom/typewritermc/engine/paper/entry/entries/Var;
+	public final fun getSummaryLore ()Ljava/util/List;
+	public final fun getSummaryName ()Lcom/typewritermc/engine/paper/entry/entries/Var;
 	public final fun getWorlds ()Ljava/util/List;
 }
 

@@ -28,6 +28,9 @@ enum class LeaderboardScope { PLAYER, WORLD, GROUP }
 enum class LeaderboardScoreMode { SUM, MAX }
 enum class LeaderboardOrder { ASCENDING, DESCENDING }
 
+/** How a leaderboard occupies its layout: one item per row, or one item listing every row in its lore. */
+enum class LeaderboardDisplay { ROWS, SINGLE_ITEM }
+
 /** Typed identity of a leaderboard row; UUIDs stay implementation data and are never a token. */
 sealed interface LeaderboardRowKey {
     val stableKey: String
@@ -241,9 +244,19 @@ class LeaderboardLayout(
     override val virtualHeight: Int = (positions.maxOfOrNull { it.second } ?: 5) + 1
 
     override fun getSlots(session: MenuSessionService.ActiveSession, viewport: Viewport): List<GuiSlot> {
+        if (positions.isEmpty()) return emptyList()
         val rows = LeaderboardService.rank(entry, session.player, context)
+        return when (entry.display) {
+            LeaderboardDisplay.ROWS -> rowSlots(session, rows)
+            LeaderboardDisplay.SINGLE_ITEM -> {
+                val (x, y) = positions.first()
+                listOf(GuiSlot(x, y, buildSummaryItem(session.player, rows)))
+            }
+        }
+    }
+
+    private fun rowSlots(session: MenuSessionService.ActiveSession, rows: List<LeaderboardRow>): List<GuiSlot> {
         val pageSize = positions.size
-        if (pageSize == 0) return emptyList()
         val pageCount = ((rows.size + pageSize - 1) / pageSize).coerceAtLeast(1)
         val page = (session.pageStates[stateId] ?: 0).coerceIn(0, pageCount - 1)
         session.pageStates[stateId] = page
@@ -260,21 +273,67 @@ class LeaderboardLayout(
         // A row describes its own subject, so its Vars must resolve against that player and not
         // against whoever opened the menu — otherwise every row renders the viewer's values.
         val subject = row.subject() ?: viewer
+        val stack = baseStack(subject)
+        val meta = stack.itemMeta ?: return stack
+        val tokens = row.tokens(rank)
+        meta.displayName(text(entry.rowName.get(subject, context), subject, tokens))
+        val lore = entry.rowLore.map { text(it.get(subject, context), subject, tokens) }
+        if (lore.isNotEmpty()) meta.lore(lore)
+        stack.itemMeta = meta
+        return stack
+    }
+
+    /** The single item of [LeaderboardDisplay.SINGLE_ITEM]: its texts speak to the viewer, each row line to the row's own player. */
+    private fun buildSummaryItem(viewer: Player, rows: List<LeaderboardRow>): ItemStack {
+        val stack = baseStack(viewer)
+        val meta = stack.itemMeta ?: return stack
+        meta.displayName(text(entry.summaryName.get(viewer, context), viewer, emptyMap()))
+        val lore = summaryLore(entry.summaryLore.map { it.get(viewer, context) }, rows.size).map { line ->
+            when (line) {
+                is SummaryLine.Text -> text(line.template, viewer, emptyMap())
+                is SummaryLine.Row -> {
+                    val row = rows[line.index]
+                    val subject = row.subject() ?: viewer
+                    text(entry.summaryLine.get(subject, context), subject, row.tokens(line.index + 1))
+                }
+            }
+        }
+        if (lore.isNotEmpty()) meta.lore(lore)
+        stack.itemMeta = meta
+        return stack
+    }
+
+    private fun baseStack(subject: Player): ItemStack {
         val blueprint = entry.rowItem.get(subject, context)
         val stack = if (blueprint == Item.Empty) ItemStack(Material.PAPER) else blueprint.build(subject, context).clone()
-        val safeStack = stack.takeUnless { it.type.isAir } ?: ItemStack(Material.PAPER)
-        val meta = safeStack.itemMeta ?: return safeStack
-        val tokens = row.tokens(rank)
-        fun text(template: String): Component {
-            val (body, resolvers) = rowTemplate(template, tokens)
-            return GuiText.parseWith(body, subject, resolvers).decoration(TextDecoration.ITALIC, false)
-        }
-        meta.displayName(text(entry.rowName.get(subject, context)))
-        val lore = entry.rowLore.map { text(it.get(subject, context)) }
-        if (lore.isNotEmpty()) meta.lore(lore)
-        safeStack.itemMeta = meta
-        return safeStack
+        return stack.takeUnless { it.type.isAir } ?: ItemStack(Material.PAPER)
     }
+
+    private fun text(template: String, subject: Player, tokens: Map<String, String>): Component {
+        val (body, resolvers) = rowTemplate(template, tokens)
+        return GuiText.parseWith(body, subject, resolvers).decoration(TextDecoration.ITALIC, false)
+    }
+}
+
+/** One lore line of a single-item leaderboard, before rendering. */
+internal sealed interface SummaryLine {
+    data class Text(val template: String) : SummaryLine
+
+    /** The line of the ranked row at [index] (0-based, so its rank is index + 1). */
+    data class Row(val index: Int) : SummaryLine
+}
+
+private const val ROWS_MARKER = "{rows}"
+
+/**
+ * The lore plan of a single-item leaderboard: each [template] line as is, except a line holding only `{rows}`,
+ * which becomes one line per ranked row. Without such a line the rows go at the end, so a lore written as a plain
+ * header still shows the ranking.
+ */
+internal fun summaryLore(template: List<String>, rowCount: Int): List<SummaryLine> {
+    val rowLines = List(rowCount) { SummaryLine.Row(it) }
+    if (template.none { it.trim() == ROWS_MARKER }) return template.map { SummaryLine.Text(it) } + rowLines
+    return template.flatMap { if (it.trim() == ROWS_MARKER) rowLines else listOf(SummaryLine.Text(it)) }
 }
 
 /**
