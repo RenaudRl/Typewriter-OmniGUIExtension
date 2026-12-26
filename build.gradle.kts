@@ -13,9 +13,9 @@ plugins {
 }
 
 group = "btcrenaud"
-version = "0.22"
+version = "0.23"
 
-val typewriterEngineVersion = "0.9.0-beta-177"
+val typewriterEngineVersion = "0.9.0-beta-178"
 
 repositories {
     mavenCentral()

@@ -33,7 +33,7 @@ without closing the inventory and can optionally participate in the history stac
 
 | Dependency | Required | Notes |
 |:---|:---|:---|
-| [Typewriter](https://github.com/gabber235/Typewriter) | ✓ | Engine `0.9.0-beta-177`, Paper server |
+| [Typewriter](https://github.com/gabber235/Typewriter) | ✓ | Engine `0.9.0-beta-178`, Paper server |
 | PacketEvents | Only for `extendToPlayerInventory` | Already required by Typewriter |
 
 The extension is published as module `renaud:GuiAndDialogs`; other extensions (Shops, Quest Codex)
